@@ -254,18 +254,41 @@ func TestGapPRPFiles(t *testing.T) {
 	c := svtest.StreamLE("AMU1", 12000)
 	c.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
 
+	// Объединённый поток A+B — вид LRE, как prp0: он даёт свой разрыв.
+	// Кадры по обе стороны паузы из одной LAN (первые копии — из A) дают
+	// SeqNr и PUBLISHER_PAUSE, из разных LAN — SeqNr нет, остаётся
+	// WHOLE_SECOND_SKIP.
+	pauseDef := svtest.Defect{Kind: svtest.DefectPause, At: 6000, Dur: time.Second}
 	t.Run("пауза 1 с", func(t *testing.T) {
-		eth0, eth1, prp0 := svtest.SplitPRP(svtest.Generate(c,
-			svtest.Defect{Kind: svtest.DefectPause, At: 6000, Dur: time.Second}))
+		eth0, eth1, prp0 := svtest.SplitPRP(svtest.Generate(c, pauseDef))
 		res := runNamed(t, DefaultConfig(), []string{"eth0", "eth1", "prp0"}, eth0, eth1, prp0)
 		want := map[Source]Code{
-			{0, LANA}:    CodePublisherPause,
-			{1, LANB}:    CodePublisherPause,
-			{2, LANNone}: CodeWholeSecondSkip,
+			{0, LANA}:             CodePublisherPause,
+			{1, LANB}:             CodePublisherPause,
+			{2, LANNone}:          CodeWholeSecondSkip,
+			{CombinedFile, LANAB}: CodePublisherPause,
 		}
 		evs := gapEvents(res)
 		if len(evs) != len(want) {
-			t.Fatalf("событий разрыва %d, ожидается %d", len(evs), len(want))
+			t.Fatalf("событий разрыва %d, ожидается %d: %+v", len(evs), len(want), evs)
+		}
+		for _, ev := range evs {
+			if want[ev.Source] != ev.Code || ev.Seconds != 1 {
+				t.Errorf("%+v: %s N=%d, ожидается %s N=1", ev.Source, ev.Code, ev.Seconds, want[ev.Source])
+			}
+		}
+	})
+	t.Run("пауза 1 с, первый кадр после неё только в LAN B", func(t *testing.T) {
+		eth0, eth1, _ := svtest.SplitPRP(svtest.Generate(c, pauseDef, lossIn(svtest.LanA, 6000, 1)))
+		res := runNamed(t, DefaultConfig(), []string{"eth0", "eth1"}, eth0, eth1)
+		want := map[Source]Code{
+			{0, LANA}:             CodePublisherPause,
+			{1, LANB}:             CodePublisherPause,
+			{CombinedFile, LANAB}: CodeWholeSecondSkip,
+		}
+		evs := gapEvents(res)
+		if len(evs) != len(want) {
+			t.Fatalf("событий разрыва %d, ожидается %d: %+v", len(evs), len(want), evs)
 		}
 		for _, ev := range evs {
 			if want[ev.Source] != ev.Code || ev.Seconds != 1 {
