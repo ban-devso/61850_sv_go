@@ -123,12 +123,15 @@ const (
 	jitterStream = 0x5356_7465_7374 // "SVtest"
 )
 
-// StreamLE возвращает типовой поток объектов из [05, 11.1]: 9-2LE, 4000 отсч./с,
+// StreamLE возвращает типовой поток объектов из [05, 11.1]: адреса DstMAC
+// и SrcMAC (заданы явно, чтобы их можно было менять побайтно), 9-2LE, 4000 отсч./с,
 // noASDU 1, 8 каналов, VLAN priority 4 VID 0, APPID 0x4000, smpSynch 1,
 // confRev 1, дублирование по LAN A и B (SeqNr с 0, без сдвига LAN B).
 func StreamLE(svID string, frames int) StreamConfig {
 	return StreamConfig{
 		SvID:     svID,
+		Src:      SrcMAC,
+		Dst:      DstMAC,
 		APPID:    0x4000,
 		VLANs:    []VLAN{{Priority: 4}},
 		Rate:     defaultRate,

@@ -644,7 +644,8 @@ func TestStreamLEAndSplitPRP(t *testing.T) {
 
 	cfg := svtest.StreamLE("AMU1", 8)
 	if cfg.Rate != 4000 || cfg.NoASDU != 1 || cfg.Channels != 8 || cfg.SmpSynch != 1 ||
-		cfg.ConfRev != 1 || cfg.APPID != 0x4000 || len(cfg.VLANs) != 1 || cfg.PRP == nil {
+		cfg.ConfRev != 1 || cfg.APPID != 0x4000 || len(cfg.VLANs) != 1 || cfg.PRP == nil ||
+		cfg.Src != svtest.SrcMAC || cfg.Dst != svtest.DstMAC {
 		t.Fatalf("StreamLE: %+v", cfg)
 	}
 	eth0, eth1, prp0 := svtest.SplitPRP(svtest.Generate(cfg))
