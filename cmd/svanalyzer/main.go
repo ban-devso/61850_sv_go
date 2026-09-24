@@ -31,7 +31,9 @@ const usageText = `svanalyzer — анализатор дампов SV-пото�
 Команды:
   dump     построчный разбор кадров SV (JSON Lines):
            dump <файл> [--limit N] [--svid ID]
-  analyze  анализ дампа, отчёт в JSON / xlsx
+  analyze  анализ дампа (файлы одного захвата: eth0, eth1, prp0), JSON:
+           analyze <файл>... [--json out.json] [--config cfg.yaml]
+           [--print-config]
   serve    локальный web-интерфейс
   version  версия сборки
 `
@@ -60,7 +62,10 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	case "dump":
 		log := slog.New(slog.NewTextHandler(errOut, nil))
 		return runDump(ctx, args[1:], out, errOut, log)
-	case "analyze", "serve":
+	case "analyze":
+		log := slog.New(slog.NewTextHandler(errOut, nil))
+		return runAnalyze(ctx, args[1:], out, errOut, log)
+	case "serve":
 		return fmt.Errorf("%s: %w", args[0], errNotImplemented)
 	case "help", "-h", "--help":
 		return usage(out)
