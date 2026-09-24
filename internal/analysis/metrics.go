@@ -39,6 +39,36 @@ func (e *Engine) streamMetrics() []StreamMetrics {
 	return out
 }
 
+// SmpCntZerosMax — лимит списка моментов smpCnt = 0 на поток: сутки
+// захвата при одном моменте в секунду (≈ 0,7 МБ на поток).
+const SmpCntZerosMax = 86400
+
+// SmpCntZeros — моменты smpCnt = 0 потока [02, 3.5 P0]: «все» моменты,
+// а не только последний. Момент бывает раз в секунду на поток, поэтому
+// список полный до SmpCntZerosMax (сутки), дальше ведутся только Count
+// и Last, выставляется Truncated.
+type SmpCntZeros struct {
+	Count       uint64
+	First, Last int64   // нс Unix; 0 — моментов не было
+	Times       []int64 // нс Unix, по порядку потока
+	Truncated   bool    // Times содержит не все моменты
+}
+
+// Add учитывает кадр с ASDU smpCnt = 0 (метка ts), храня не больше limit
+// меток. Аллоцирует при росте списка — раз в секунду потока, не на кадр.
+func (z *SmpCntZeros) Add(ts int64, limit int) {
+	if z.Count == 0 {
+		z.First = ts
+	}
+	z.Count++
+	z.Last = ts
+	if len(z.Times) < limit {
+		z.Times = append(z.Times, ts)
+	} else {
+		z.Truncated = true
+	}
+}
+
 // fileMetrics собирает сведения о файлах.
 func (e *Engine) fileMetrics() []FileInfo {
 	out := make([]FileInfo, len(e.files))
