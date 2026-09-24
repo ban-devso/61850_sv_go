@@ -1,0 +1,65 @@
+# Пороги анализа svanalyzer: svanalyzer analyze --config <файл>.
+# Незаданные ключи берутся по умолчанию; длительности — строки Go
+# ("5ms", "1.2s", "300us"). Ссылки: [02] — docs/02-sv-analyzer-business-logic.md,
+# [05] — docs/05-iec61850-sv-reference.md, [PLAN] — docs/PLAN.md.
+
+# Прогрев потока до вывода частоты: до первого переноса smpCnt,
+# но не дольше этого времени захвата [PLAN 2.2].
+warmup_max_duration: "1.2s"
+
+# Прогрев потока: не больше этого числа ASDU [PLAN 2.2].
+warmup_max_asdu: 20000
+
+# Допустимое расхождение оценок частоты по smpCnt и по медиане
+# интервала, доля; сверх — флаг RateMismatch в метриках [02, 3.3].
+rate_mismatch: 0.05
+
+# STREAM_LOST: dt > k·Δt_frame, k при noASDU = 1 (эвристика) [02, 3.4], [05, 12.3].
+stream_lost_k1: 5
+
+# STREAM_LOST: k при noASDU ≥ 2 (эвристика) [02, 3.4], [05, 12.3].
+stream_lost_kn: 3
+
+# WHOLE_SECOND_SKIP: |dt − N с| меньше этого допуска, N ≥ 1
+# [02, 3.4], [05, 11.3].
+whole_second_tol: "5ms"
+
+# PUBLISHER_PAUSE: разрыв PRP SeqNr источника не больше этого
+# значения [02, 3.4], [05, 12.3].
+publisher_pause_seq_max: 2
+
+# CAPTURE_LOSS: окно сопоставления разрывов между потоками
+# файла (эвристика) [02, 3.4], [05, 11.4].
+capture_loss_window: "1ms"
+
+# CAPTURE_LOSS: доля потоков файла с разрывом в окне, (0, 1]
+# (эвристика) [02, 3.4].
+capture_loss_share: 0.5
+
+# CAPTURE_LOSS: не меньше этого числа потоков (эвристика) [02, 3.4].
+capture_loss_min_streams: 2
+
+# CAPTURE_LOSS в первые это время файла — «артефакт старта захвата»
+# [02, 3.4], [05, 11.4].
+start_artifact: "50ms"
+
+# TIME_JITTER: |dt − Δt_frame| ≥ max(jitter_min, Δt_frame)
+# (эвристика) [02, 3.4], [05, 11.6].
+jitter_min: "300us"
+
+# TIME_JITTER: агрегация за это время [02, 3.4], [05, 11.6].
+jitter_aggregate: "5s"
+
+# SMPCNT0_PHASE W: размах φ синхронных потоков или скачок φ больше
+# этого значения (эвристика) [02, 3.4], [05, 11.5].
+phase_warn: "1ms"
+
+# SMPCNT0_PHASE E: размах φ больше этого значения (эвристика) [02, 3.4].
+phase_error: "10ms"
+
+# SMPCNT0_PHASE: окно кругового среднего φ для скачков [PLAN 2.4].
+phase_window: "1s"
+
+# Лимит событий в памяти; сверх него ведутся только счётчики
+# и выставляется флаг переполнения [PLAN 2.5].
+max_events: 1000000
