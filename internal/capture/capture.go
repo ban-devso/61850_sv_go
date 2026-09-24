@@ -21,6 +21,9 @@ var (
 	ErrBadHeader = errors.New("повреждённый заголовок дампа")
 	// ErrTruncated — запись кадра обрезана (конец файла внутри записи).
 	ErrTruncated = errors.New("обрезанная запись кадра")
+	// ErrBadRecord — повреждённая запись или блок: недопустимая длина,
+	// ссылка на несуществующий интерфейс pcapng и т. п.
+	ErrBadRecord = errors.New("повреждённая запись кадра")
 )
 
 // FrameError — ошибка чтения конкретного кадра.
@@ -34,6 +37,18 @@ func (e *FrameError) Error() string {
 }
 
 func (e *FrameError) Unwrap() error { return e.Err }
+
+// SourceError — ошибка источника при слиянии (Merger).
+type SourceError struct {
+	Source int // индекс источника в NewMerger
+	Err    error
+}
+
+func (e *SourceError) Error() string {
+	return fmt.Sprintf("источник %d: %v", e.Source, e.Err)
+}
+
+func (e *SourceError) Unwrap() error { return e.Err }
 
 // Frame — прочитанный кадр.
 type Frame struct {
@@ -59,6 +74,9 @@ type Stats struct {
 	Frames    uint64 // выдано кадров Ethernet
 	Skipped   uint64 // пропущено кадров других linktype
 	BytesRead int64  // прочитано байт файла (для прогресса)
+	// Backwards — кадров Ethernet с меткой меньше, чем у предыдущего
+	// кадра Ethernet того же файла; порядок таких кадров не меняется.
+	Backwards uint64
 }
 
 // Source — источник кадров. Next возвращает io.EOF по окончании.
@@ -67,49 +85,28 @@ type Source interface {
 	Stats() Stats
 }
 
-// Reader читает pcap (оба порядка байт, мкс и нс) и pcapng (несколько
-// интерфейсов со своим linktype и разрешением времени) потоково.
-type Reader struct {
-	// заполняется реализацией
-	_ struct{}
-}
-
-// NewReader определяет формат по magic и читает заголовок файла.
-func NewReader(r io.Reader) (*Reader, error) {
-	return nil, errors.New("capture: NewReader не реализован")
-}
-
-// Next читает следующий кадр Ethernet в f. Возвращает io.EOF в конце файла,
-// *FrameError при обрезанной или повреждённой записи.
-func (r *Reader) Next(f *Frame) error {
-	return errors.New("capture: Next не реализован")
-}
-
-// Stats возвращает счётчики чтения.
-func (r *Reader) Stats() Stats { return Stats{} }
-
-// Merger сливает несколько источников по времени (k-way merge). Порядок
-// кадров внутри источника сохраняется, даже если метки идут назад. При
-// равных метках раньше выдаётся кадр источника с меньшим индексом.
-type Merger struct {
-	_ struct{}
-}
-
-// NewMerger создаёт слияние; индекс источника в srcs попадает в Frame.Source.
-func NewMerger(srcs ...Source) *Merger {
-	return &Merger{}
-}
-
-// Next выдаёт следующий по времени кадр; io.EOF — все источники исчерпаны.
-func (m *Merger) Next(f *Frame) error {
-	return errors.New("capture: Merger.Next не реализован")
-}
-
-// Stats возвращает сумму счётчиков источников.
-func (m *Merger) Stats() Stats { return Stats{} }
-
 // Each читает src до конца, вызывая fn для каждого кадра, и проверяет ctx
 // не реже чем раз в 4096 кадров. io.EOF не считается ошибкой.
 func Each(ctx context.Context, src Source, fn func(*Frame) error) error {
-	return errors.New("capture: Each не реализован")
+	var f Frame
+	for n := 0; ; n++ {
+		if n%eachCtxEvery == 0 {
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
+		err := src.Next(&f)
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if err := fn(&f); err != nil {
+			return err
+		}
+	}
 }
+
+// eachCtxEvery — как часто (в кадрах) Each проверяет ctx.
+const eachCtxEvery = 4096
