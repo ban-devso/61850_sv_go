@@ -90,6 +90,8 @@ func TestParseConfigFull(t *testing.T) {
 	c.CaptureLossWindow, c.CaptureLossShare, c.CaptureLossMinStreams = 2*time.Millisecond, 0.6, 3
 	c.StartArtifact, c.JitterMin, c.JitterAggregate = 40*time.Millisecond, 200*time.Microsecond, 10*time.Second
 	c.PhaseWarn, c.PhaseError, c.PhaseWindow, c.MaxEvents = 2*time.Millisecond, 20*time.Millisecond, 2*time.Second, 500
+	c.SmpCntRestartMax, c.PhasePeriodTol = 20*time.Millisecond, 30*time.Microsecond
+	c.PhaseWindowMinShare, c.PRPPairWindow = 0.7, 3*time.Millisecond
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {

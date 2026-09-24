@@ -169,6 +169,10 @@ func (c *Config) Validate() error {
 	}
 	add(positiveDur("phase_window", c.PhaseWindow))
 	add(minInt("max_events", c.MaxEvents, 0))
+	add(nonNegDur("smpcnt_restart_max", c.SmpCntRestartMax))
+	add(positiveDur("phase_period_tol", c.PhasePeriodTol))
+	add(share("phase_window_min_share", c.PhaseWindowMinShare, false))
+	add(positiveDur("prp_pair_window", c.PRPPairWindow))
 	return errors.Join(errs...)
 }
 
@@ -241,6 +245,14 @@ var configDocs = map[string]string{
 	"phase_window": "SMPCNT0_PHASE: окно кругового среднего φ для скачков [PLAN 2.4].",
 	"max_events": "Лимит событий в памяти; сверх него ведутся только счётчики\n" +
 		"и выставляется флаг переполнения [PLAN 2.5].",
+	"smpcnt_restart_max": "SMPCNT_BACK: перезапуск MU — smpCnt после шага назад не больше\n" +
+		"частота·smpcnt_restart_max (счёт начат заново) (эвристика) [02, 3.4], [05, 12.3].",
+	"phase_period_tol": "SMPCNT0_PHASE: расхождение φ с медианой группы кратно периоду\n" +
+		"отсчёта с этим допуском [PLAN, уточнения п. 4].",
+	"phase_window_min_share": "SMPCNT0_PHASE: окно скачков учитывается, если в нём не меньше\n" +
+		"этой доли номинального числа кадров (эвристика) [02, 3.4].",
+	"prp_pair_window": "PRP_LAN_MISSING: ожидание второй копии отсчёта в объединённом\n" +
+		"потоке A+B, время захвата (эвристика) [02, 3.2, 3.4], [05, 11.1].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями
