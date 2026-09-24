@@ -37,7 +37,8 @@ type timingStream struct {
 // Все длительности — в нс.
 type TimingMetrics struct {
 	// Intervals — интервалов в статистике: dt > 0 без кадров с меткой
-	// назад и без пауз (dt > k·Δt_frame), паузы описаны отдельно.
+	// назад и без пауз (dt > k·Δt_frame), паузы описаны отдельно; задержка
+	// кадра без потерь по счётчику — не пауза [PLAN, уточнения п. 7].
 	Intervals uint64 `json:"intervals"`
 	// DtMin, DtMax — точные; DtP50, DtP99 — по гистограмме (погрешность
 	// не больше половины корзины, ≤ 1/256 значения).
@@ -52,7 +53,7 @@ type TimingMetrics struct {
 	// окон агрегации).
 	Jitter uint64 `json:"jitter"`
 	// Pauses — пауз (dt > k·Δt_frame, в том числе позже признанных потерями
-	// захвата); PauseTime — суммарное время без потока Σ(dt − Δt_frame);
+	// захвата, без задержек кадра при непрерывном smpCnt); PauseTime — суммарное время без потока Σ(dt − Δt_frame);
 	// WholeSecondPauses — из них пауз в целые секунды (|dt − N с| <
 	// WholeSecondTol, N ≥ 1).
 	Pauses            uint64 `json:"pauses"`

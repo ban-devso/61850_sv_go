@@ -8,7 +8,8 @@ package analysis
 
 // gapStream — состояние классификатора на уровне потока.
 type gapStream struct {
-	// pause — последний переход стал паузой по времени (dt > k·Δt_frame);
+	// pause — последний переход стал паузой по времени (dt > k·Δt_frame,
+	// кроме задержки кадра без потерь по счётчику, см. classifyGap);
 	// event — стал событием разрыва (пауза или SMPCNT_GAP); timeOK — dt
 	// перехода пригоден для временных детекторов. Читает timing.onTransition.
 	pause, event, timeOK bool
@@ -73,6 +74,10 @@ func isTimeGap(cfg *Config, rate int, tr *frameTransition) bool {
 //     «не видит» паузу: lostByTime − lostByCnt = N·частота с допуском
 //     WholeSecondTol·частота + noASDU, то есть smpCnt формально непрерывен
 //     и расходится со временем ровно на N секунд [05, 11.3];
+//     - задержка кадра без потерь: smpCnt непрерывен (lostByCnt = 0) —
+//     не разрыв, а джиттер [PLAN, уточнения п. 7]: pause сбрасывается,
+//     переход идёт в TIME_JITTER и в гистограмму интервалов (timing.go)
+//     как обычный интервал;
 //     - иначе STREAM_LOST.
 //  3. Без паузы — SMPCNT_GAP при шаге счётчика вперёд 1 < CntStep <
 //     частота/2; шаги назад и дубли — группа «счётчик».
@@ -103,6 +108,8 @@ func classifyGap(cfg *Config, rate int, tr *frameTransition) gapClass {
 		g.code = CodePublisherPause
 	case g.pause && g.whole && cntBlind(cfg, rate, tr.NoASDU, &g):
 		g.code = CodeWholeSecondSkip
+	case g.pause && g.lostByCnt == 0:
+		g.pause, g.whole, g.seconds = false, false, 0
 	case g.pause:
 		g.code = CodeStreamLost
 	case forward:
