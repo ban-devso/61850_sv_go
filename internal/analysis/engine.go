@@ -41,9 +41,20 @@ type Source struct {
 	LAN  LAN
 }
 
-// FileInfo — сведения о входном файле.
+// FileInfo — сведения о входном файле. Name задаёт вызывающий, остальное
+// заполняет Finish.
 type FileInfo struct {
 	Name string // имя файла (по нему определяется интерфейс eth0/eth1/prp0)
+
+	Frames   uint64 // кадров Ethernet
+	SVFrames uint64 // из них SV (df != nil)
+	// FirstTS и LastTS — метки первого и последнего кадра файла, нс Unix.
+	FirstTS, LastTS int64
+	// Backwards — кадров с меткой меньше, чем у предыдущего кадра файла.
+	Backwards uint64
+
+	Timing  TimingFileMetrics  // группа «время» (timing.go)
+	Capture CaptureFileMetrics // группа «межпотоковые» (cross.go)
 }
 
 // RateSource — чем определена номинальная частота [02, 3.3].
@@ -57,8 +68,32 @@ const (
 	RateInterval            // нестандартная: max smpCnt + 1, сверка по медиане dt
 )
 
+// RateFlags — уточнения вывода частоты (warmup.go).
+type RateFlags uint8
+
+// Флаги вывода частоты.
+const (
+	// RateNoWrap — прогрев закончился без переноса smpCnt через 0 (дамп
+	// короче секунды или лимит буфера); частота — по медиане dt.
+	RateNoWrap RateFlags = 1 << iota
+	// RateSnapped — частота взята из стандартной таблицы по оценке медианы
+	// dt, а не как max smpCnt + 1 (интерпретация [02, 3.3] шаг 3).
+	RateSnapped
+	// RateSmpRateUnused — поле smpRate есть, но не дало частоту: smpMod = 0
+	// (отсчётов на номинальный период, номинал сети неизвестен), smpMod = 2
+	// с smpRate ≠ 1, другое smpMod или smpRate = 0.
+	RateSmpRateUnused
+	// RateConfirmed — частота, привязанная к таблице по медиане dt
+	// (RateSnapped), подтверждена переносом smpCnt частота−1 → 0 после
+	// прогрева: шаг 2 [02, 3.3] выполнен по потоку, RateBy = RateWrap.
+	// Буфер прогрева короче секунды паузы, поэтому секундная пауза на
+	// переносе в начале потока иначе оставила бы RateInterval.
+	RateConfirmed
+)
+
 // StreamMetrics — метрики потока по одному источнику [02, 3.5 P0].
-// Состав расширяется на этапе 2.6.
+// Базовые поля заполняет ядро (metrics.go), вложенные структуры — группы
+// детекторов в своих файлах.
 type StreamMetrics struct {
 	Key    StreamKey
 	Source Source
@@ -67,6 +102,26 @@ type StreamMetrics struct {
 	Rate   int
 	RateBy RateSource
 	NoASDU int
+
+	// RateEstimate — оценка частоты noASDU / медиана dt по буферу прогрева,
+	// отсч./с; 0 — не оценивалась (меньше двух кадров) [02, 3.3].
+	RateEstimate float64
+	// RateMismatch — оценки по smpCnt (max + 1) и по медиане dt расходятся
+	// больше Config.RateMismatch [02, 3.3]. Кода события для этого в
+	// [02, 3.4] нет, поэтому это флаг метрик.
+	RateMismatch bool
+	RateFlags    RateFlags
+	// MaxSmpCnt — максимальный smpCnt в буфере прогрева.
+	MaxSmpCnt int
+	// FirstTS и LastTS — метки первого и последнего кадра потока, нс Unix.
+	FirstTS, LastTS int64
+
+	Counter CounterMetrics // format_counter.go
+	Timing  TimingMetrics  // gap.go, timing.go
+	Sync    SyncMetrics    // sync.go
+	PRP     PRPMetrics     // prp.go
+	Phase   PhaseMetrics   // cross.go
+	Capture CaptureMetrics // cross.go
 }
 
 // Result — результат анализа.
@@ -82,23 +137,180 @@ type Result struct {
 }
 
 // Engine ведёт потоковый анализ: кадры подаются по одному в порядке
-// времени (после capture.Merge), результат — Finish.
-type Engine struct{}
+// времени (после capture.Merger), результат — Finish.
+//
+// Порядок обработки кадра в Feed (фиксирован, группы детекторов на него
+// опираются):
+//
+//  1. Файл: счётчики, метки, e.onFileFrame (timing.go: CAPTURE_TIME_BACK).
+//     Кадр не SV (df == nil) дальше не идёт, кроме шага 7.
+//  2. Формат: e.onFormatProblem при df.Problems ≠ 0 (format_counter.go).
+//  3. ASDU кадра делятся на серии по svID (невалидные пропускаются), для
+//     каждой серии находится поток (StreamKey × Source) и строится
+//     наблюдение кадра frameObs с валидными ASDU.
+//  4. PRP по src MAC: при первой серии кадра с RCT — e.prpOnMACFrame
+//     (prp.go), затем обновление счётчика кадров MAC для seqGap.
+//  5. Поток: в прогреве наблюдение копируется в буфер; по окончании
+//     прогрева выводится частота и буфер прогоняется через dispatch
+//     в исходном порядке. После прогрева dispatch вызывается сразу.
+//     dispatch (stream.go) вызывает детекторы в порядке:
+//     counter.onFrame → counter.onASDU для каждого ASDU (переходы
+//     prev→cur внутри кадра и между кадрами) → gap.onTransition →
+//     timing.onTransition → sync.onFrame → prp.onFrame → phase.onFrame.
+//  6. Объединённый поток: для серий LAN A/B — e.prpCombine (prp.go);
+//     группа PRP сама отдаёт отобранные кадры в e.feedStream объединённого
+//     потока, который проходит тот же шаг 5.
+//  7. Межпотоковые: e.crossOnFileFrame (cross.go) с водяным знаком файла.
+//
+// Finish: prpFinish → завершение прогрева всех потоков → counterFinish →
+// timingFinish → syncFinish → phaseFinish → crossFinish → sinkFinish →
+// сборка метрик.
+type Engine struct {
+	cfg   Config
+	files []*fileState
+	// comb — псевдофайл объединённых потоков (Source.File = CombinedFile).
+	comb fileState
+
+	// Интернирование svID: индекс по строке и строки по индексу.
+	svidIdx   map[string]uint32
+	svidNames []string
+	streams   map[streamID]*stream
+	order     []*stream // в порядке создания: детерминированный вывод
+	keys      map[keyID]*keyState
+	macs      map[macID]*macState
+
+	// Переиспользуемые буферы кадра: наблюдение и его ASDU.
+	obs   frameObs
+	asdus []asduObs
+	// pool — буферы прогрева завершивших прогрев потоков.
+	pool []warmBuf
+	// dts — буфер интервалов для медианы dt при выводе частоты.
+	dts []int64
+
+	// Состояния групп детекторов на уровне движка.
+	counter counterEngine //nolint:unused // заготовка группы, format_counter.go
+	timing  timingEngine  //nolint:unused // заготовка группы, timing.go
+	sync    syncEngine    //nolint:unused // заготовка группы, sync.go
+	prp     prpEngine     //nolint:unused // заготовка группы, prp.go
+	cross   crossEngine   //nolint:unused // заготовка группы, cross.go
+	sink    sink          // sink.go
+
+	// spy — наблюдатель dispatch для тестов (nil в работе): получает
+	// переход каждого кадра после детекторов.
+	spy func(s *stream, tr *frameTransition)
+
+	result *Result
+}
 
 // NewEngine создаёт анализ для набора файлов одного захвата.
 func NewEngine(cfg Config, files []FileInfo) *Engine {
-	panic("analysis: NewEngine не реализован")
+	e := &Engine{
+		cfg:     cfg,
+		svidIdx: make(map[string]uint32),
+		streams: make(map[streamID]*stream),
+		keys:    make(map[keyID]*keyState),
+		macs:    make(map[macID]*macState),
+	}
+	e.comb = fileState{idx: CombinedFile}
+	for i := range files {
+		e.addFile(files[i])
+	}
+	e.sink.init(&e.cfg)
+	return e
+}
+
+// addFile добавляет состояние файла с индексом len(e.files).
+func (e *Engine) addFile(fi FileInfo) {
+	e.files = append(e.files, &fileState{idx: len(e.files), info: fi})
+}
+
+// file возвращает состояние файла i; неизвестные индексы добавляются.
+func (e *Engine) file(i int) *fileState {
+	for i >= len(e.files) {
+		e.addFile(FileInfo{})
+	}
+	return e.files[i]
 }
 
 // Feed обрабатывает кадр. df == nil — кадр не SV (учитывается только
 // время для CAPTURE_TIME_BACK и счётчики файла). Данные cf и df после
 // возврата не используются.
 func (e *Engine) Feed(cf *capture.Frame, df *decode.Frame) {
-	panic("analysis: Engine.Feed не реализован")
+	fs := e.file(max(cf.Source, 0))
+	back := fs.account(cf.TS)
+	e.onFileFrame(fs, cf, back)
+	if df != nil {
+		fs.svFrames++
+		if df.Problems != 0 {
+			e.onFormatProblem(fs, cf, df)
+		}
+		e.feedSV(fs, cf, df, back)
+	}
+	e.crossOnFileFrame(fs, cf)
+}
+
+// feedSV делит ASDU кадра на серии по svID и отдаёт их потокам.
+func (e *Engine) feedSV(fs *fileState, cf *capture.Frame, df *decode.Frame, back bool) {
+	src := Source{File: fs.idx, LAN: lanOf(df)}
+	macDone := false
+	for i := 0; i < len(df.ASDUs); {
+		first := &df.ASDUs[i]
+		if !first.Valid {
+			i++
+			continue
+		}
+		s := e.streamOf(fs, src, df, first.SvID)
+		fr := e.buildObs(cf, df, first.SvID, &i, back)
+		if df.PRP.Present && !macDone {
+			e.macFrame(s.mac, s, fr)
+			macDone = true
+		}
+		if s.mac != nil {
+			fr.MacN = s.mac.n
+		}
+		e.feedStream(s, fr, e.asdus)
+		if src.LAN == LANA || src.LAN == LANB {
+			e.prpCombine(s.ks, s, fr, e.asdus)
+		}
+	}
+	if df.PRP.Present && !macDone {
+		// Кадр без валидных ASDU тоже расходует SeqNr источника.
+		e.obs = frameObs{
+			Num:  cf.Num,
+			TS:   cf.TS,
+			File: int32(fs.idx), //nolint:gosec // индекс файла мал
+			LAN:  src.LAN,
+		}
+		e.obs.setRCT(&df.PRP)
+		e.macFrame(e.macOf(src, df.Src), nil, &e.obs)
+	}
 }
 
 // Finish завершает анализ: сбрасывает буферы прогрева и задержанные
 // разрывы, считает межпотоковые метрики и возвращает результат.
+// Повторный вызов возвращает тот же результат.
 func (e *Engine) Finish() *Result {
-	panic("analysis: Engine.Finish не реализован")
+	if e.result != nil {
+		return e.result
+	}
+	e.prpFinish()
+	for _, s := range e.order {
+		if s.warming {
+			e.endWarmup(s)
+		}
+	}
+	e.counterFinish()
+	e.timingFinish()
+	e.syncFinish()
+	e.phaseFinish()
+	e.crossFinish()
+	e.sinkFinish()
+
+	res := &Result{
+		Files:   e.fileMetrics(),
+		Streams: e.streamMetrics(),
+	}
+	e.sink.fill(res)
+	e.result = res
+	return res
 }
