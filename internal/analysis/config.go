@@ -62,6 +62,13 @@ type Config struct {
 	// окна с секундной паузой пропускаются (эвристика) [02, 3.4].
 	PhasePeriodTol      time.Duration `yaml:"phase_period_tol"`
 	PhaseWindowMinShare float64       `yaml:"phase_window_min_share"`
+
+	// PRPPairWindow — сколько времени захвата объединённый поток A+B ждёт
+	// вторую копию отсчёта, прежде чем признать его пришедшим только по
+	// одной LAN (PRP_LAN_MISSING) (эвристика) [02, 3.2, 3.4]. На 23 парах
+	// eth0/eth1 [05, 11.1] задержка копии B относительно A — от −80 до
+	// +153 мкс (2,19 млн пар); окно с запасом больше чем в 30 раз.
+	PRPPairWindow time.Duration `yaml:"prp_pair_window"`
 }
 
 // DefaultConfig возвращает пороги по умолчанию.
@@ -94,5 +101,6 @@ func DefaultConfig() Config {
 
 		PhasePeriodTol:      20 * time.Microsecond, // [PLAN, уточнения п. 4]
 		PhaseWindowMinShare: 0.5,                   // эвристика
+		PRPPairWindow:       5 * time.Millisecond,  // эвристика [02, 3.2], [05, 11.1]
 	}
 }
