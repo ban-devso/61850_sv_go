@@ -1,0 +1,80 @@
+package analysis
+
+import "time"
+
+// Config — пороги анализа. Все эвристики [02, 3.4] задаются здесь; значения
+// по умолчанию — DefaultConfig. Теги yaml — для файла --config.
+type Config struct {
+	// Буфер прогрева на поток до вывода частоты [PLAN 2.2]: до первого
+	// переноса smpCnt, но не дольше WarmupMaxDuration времени захвата
+	// и не больше WarmupMaxASDU ASDU.
+	WarmupMaxDuration time.Duration `yaml:"warmup_max_duration"`
+	WarmupMaxASDU     int           `yaml:"warmup_max_asdu"`
+	// RateMismatch — допустимое расхождение оценок частоты по smpCnt и по
+	// медиане интервала, доля [02, 3.3].
+	RateMismatch float64 `yaml:"rate_mismatch"`
+
+	// STREAM_LOST: dt > k·Δt_frame; k = StreamLostK1 при noASDU = 1,
+	// StreamLostKN при noASDU ≥ 2 (эвристика) [02, 3.4], [05, 12.3].
+	StreamLostK1 float64 `yaml:"stream_lost_k1"`
+	StreamLostKN float64 `yaml:"stream_lost_kn"`
+	// WHOLE_SECOND_SKIP: |dt − N с| < WholeSecondTol, N ≥ 1 [05, 11.3].
+	WholeSecondTol time.Duration `yaml:"whole_second_tol"`
+	// PUBLISHER_PAUSE: разрыв PRP SeqNr источника ≤ PublisherPauseSeqMax
+	// [02, 3.4], [05, 12.3].
+	PublisherPauseSeqMax int `yaml:"publisher_pause_seq_max"`
+
+	// CAPTURE_LOSS: разрывы задерживаются на CaptureLossWindow и
+	// сопоставляются между потоками одного источника; при доле
+	// ≥ CaptureLossShare, но не меньше CaptureLossMinStreams потоков —
+	// потери захвата; в первые StartArtifact файла — «артефакт старта»
+	// (эвристика) [02, 3.4], [05, 11.4].
+	CaptureLossWindow     time.Duration `yaml:"capture_loss_window"`
+	CaptureLossShare      float64       `yaml:"capture_loss_share"`
+	CaptureLossMinStreams int           `yaml:"capture_loss_min_streams"`
+	StartArtifact         time.Duration `yaml:"start_artifact"`
+
+	// TIME_JITTER: |dt − Δt_frame| ≥ max(JitterMin, Δt_frame), агрегация
+	// за JitterAggregate (эвристика) [02, 3.4], [05, 11.6].
+	JitterMin       time.Duration `yaml:"jitter_min"`
+	JitterAggregate time.Duration `yaml:"jitter_aggregate"`
+
+	// SMPCNT0_PHASE: W — размах φ синхронных потоков или скачок φ потока
+	// > PhaseWarn; E — размах > PhaseError; скачки ищутся в окне PhaseWindow
+	// (эвристика) [02, 3.4], [05, 11.5].
+	PhaseWarn   time.Duration `yaml:"phase_warn"`
+	PhaseError  time.Duration `yaml:"phase_error"`
+	PhaseWindow time.Duration `yaml:"phase_window"`
+
+	// MaxEvents — лимит событий в памяти; сверх него ведутся только
+	// счётчики и выставляется флаг переполнения [PLAN 2.5].
+	MaxEvents int `yaml:"max_events"`
+}
+
+// DefaultConfig возвращает пороги по умолчанию.
+func DefaultConfig() Config {
+	return Config{
+		WarmupMaxDuration: 1200 * time.Millisecond, // [PLAN 2.2]
+		WarmupMaxASDU:     20000,                   // [PLAN 2.2]
+		RateMismatch:      0.05,                    // [02, 3.3]
+
+		StreamLostK1:         5,                    // [02, 3.4]
+		StreamLostKN:         3,                    // [02, 3.4]
+		WholeSecondTol:       5 * time.Millisecond, // [02, 3.4], [05, 11.3]
+		PublisherPauseSeqMax: 2,                    // [02, 3.4], [05, 11.3]
+
+		CaptureLossWindow:     time.Millisecond,      // [02, 3.4]
+		CaptureLossShare:      0.5,                   // [02, 3.4]
+		CaptureLossMinStreams: 2,                     // [02, 3.4]
+		StartArtifact:         50 * time.Millisecond, // [02, 3.4], [05, 11.4]
+
+		JitterMin:       300 * time.Microsecond, // [02, 3.4], [05, 10] (DigSubAnalyzer)
+		JitterAggregate: 5 * time.Second,        // [02, 3.4], [05, 10]
+
+		PhaseWarn:   time.Millisecond,      // [02, 3.4]
+		PhaseError:  10 * time.Millisecond, // [02, 3.4]
+		PhaseWindow: time.Second,           // [PLAN 2.4]
+
+		MaxEvents: 1_000_000, // [PLAN 2.5]
+	}
+}
