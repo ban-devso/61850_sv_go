@@ -1,6 +1,14 @@
 package svtest
 
-import "time"
+import (
+	"cmp"
+	"encoding/binary"
+	"hash/crc32"
+	"math"
+	"math/rand/v2"
+	"slices"
+	"time"
+)
 
 // Epoch — граница секунды по умолчанию для синтетических потоков
 // (2022-11-01 00:00:00 UTC), в нс Unix.
@@ -101,31 +109,422 @@ type Packet struct {
 	Seq   uint16 // PRP SeqNr
 	// Stream — индекс потока в Mix; Index — индекс кадра потока до дефектов.
 	Stream, Index int
+	// Dup — копия, внедрённая DefectDuplicate (а не копия другой LAN).
+	Dup bool
+}
+
+// Значения StreamConfig по умолчанию (9-2LE MSVCB01 [05, 2]).
+const (
+	defaultRate     = 4000
+	defaultChannels = 8
+	// defaultDupDelay — интервал дубля, как у утечки дубля в prp0 [05, 11.2].
+	defaultDupDelay = 27 * time.Microsecond
+	// jitterStream — второе слово состояния PCG; первое — StreamConfig.Seed.
+	jitterStream = 0x5356_7465_7374 // "SVtest"
+)
+
+// StreamLE возвращает типовой поток объектов из [05, 11.1]: 9-2LE, 4000 отсч./с,
+// noASDU 1, 8 каналов, VLAN priority 4 VID 0, APPID 0x4000, smpSynch 1,
+// confRev 1, дублирование по LAN A и B (SeqNr с 0, без сдвига LAN B).
+func StreamLE(svID string, frames int) StreamConfig {
+	return StreamConfig{
+		SvID:     svID,
+		APPID:    0x4000,
+		VLANs:    []VLAN{{Priority: 4}},
+		Rate:     defaultRate,
+		NoASDU:   1,
+		Channels: defaultChannels,
+		SmpSynch: 1,
+		ConfRev:  1,
+		Frames:   frames,
+		PRP:      &PRPConfig{Lans: []uint8{LanA, LanB}},
+	}
 }
 
 // Generate строит кадры потока с внедрёнными дефектами, упорядоченные по времени.
+//
+// Нулевые Rate, NoASDU и Channels означают 4000, 1 и 8; нулевые Dst и Src —
+// DstMAC и SrcMAC. Если Channels = 0 и у ASDU шаблона задан SeqData, берётся он.
+// Нулевые Length и NoASDU шаблона означают верные значения (как −1). HSR SeqNr
+// шаблона увеличивается на Packet.Index.
+//
+// Дефекты источника (Pause, SmpCntBack, SmpSynch, ConfRev, PhaseShift)
+// действуют на все LAN; сетевые (Loss, Duplicate, Reorder, TimeBack) — на LAN
+// Defect.Lan, а при Lan = 0 — на все. Пауза пропускает round(Dur / период
+// кадра) кадров. Loss с N ≤ 0 теряет один кадр.
 func Generate(cfg StreamConfig, defects ...Defect) []Packet {
-	panic("svtest: Generate не реализован")
+	cfg = normalize(cfg)
+	src := sourceFrames(&cfg, defects)
+	enc := newEncoder(&cfg)
+
+	lans := []uint8{0}
+	if cfg.PRP != nil && len(cfg.PRP.Lans) > 0 {
+		lans = cfg.PRP.Lans
+	}
+	items := make([]item, 0, len(src)*len(lans))
+	for _, lan := range lans {
+		var skew int64
+		if lan == LanB {
+			skew = cfg.PRP.LanSkew.Nanoseconds()
+		}
+		pkts := make([]Packet, len(src))
+		for i := range src {
+			seq := uint16(0)
+			if lan != 0 {
+				seq = cfg.PRP.SeqStart + uint16(i&0xFFFF)
+			}
+			pkts[i] = Packet{
+				TS:    src[i].ts + skew,
+				Data:  enc.encode(i, &src[i], lan, seq),
+				Lan:   lan,
+				Seq:   seq,
+				Index: i,
+			}
+		}
+		items = applyNetwork(items, pkts, lan, defects)
+	}
+
+	// Сортировка по меткам до TimeBack: кадр с меткой назад остаётся на месте.
+	slices.SortStableFunc(items, func(a, b item) int { return cmp.Compare(a.TS, b.TS) })
+	out := make([]Packet, len(items))
+	for i, it := range items {
+		out[i] = it.Packet
+		out[i].TS -= it.back
+	}
+	return out
+}
+
+func normalize(cfg StreamConfig) StreamConfig {
+	if cfg.Rate <= 0 {
+		cfg.Rate = defaultRate
+	}
+	if cfg.NoASDU <= 0 {
+		cfg.NoASDU = 1
+	}
+	if cfg.Epoch == 0 {
+		cfg.Epoch = Epoch
+	}
+	if cfg.Dst == (MAC{}) {
+		cfg.Dst = DstMAC
+	}
+	if cfg.Src == (MAC{}) {
+		cfg.Src = SrcMAC
+	}
+	cfg.Frames = max(cfg.Frames, 0)
+	return cfg
+}
+
+// srcFrame — кадр в том виде, в каком его публикует MU.
+type srcFrame struct {
+	ts       int64 // метка захвата с джиттером
+	smpCnt   int   // smpCnt первого ASDU до взятия по модулю Rate
+	smpSynch uint8
+	confRev  uint32
+}
+
+// sourceState — состояние MU, меняемое дефектами источника.
+type sourceState struct {
+	skip     int   // кадров, пропущенных паузами
+	cntOff   int   // сдвиг smpCnt относительно номера отсчёта
+	delay    int64 // задержка MU + сети, нс
+	smpSynch uint8
+	confRev  uint32
+}
+
+func (st *sourceState) apply(cfg *StreamConfig, d *Defect, i int) {
+	switch d.Kind {
+	case DefectPause:
+		// Кадров за Dur с округлением до ближайшего.
+		frameNs := int64(cfg.NoASDU) * 1e9
+		if m := (d.Dur.Nanoseconds()*int64(cfg.Rate) + frameNs/2) / frameNs; m > 0 {
+			st.skip += int(m)
+		}
+	case DefectSmpCntBack:
+		switch {
+		case d.N != 0:
+			st.cntOff -= d.N
+		case d.Value >= 0:
+			// Перезапуск MU: первый ASDU кадра i получает smpCnt = Value.
+			st.cntOff = d.Value - cfg.StartSmpCnt - (i+st.skip)*cfg.NoASDU
+		}
+	case DefectSmpSynch:
+		st.smpSynch = uint8(d.Value & 0xFF)
+	case DefectConfRev:
+		st.confRev = uint32(d.Value & 0xFFFF_FFFF)
+	case DefectPhaseShift:
+		st.delay += d.Dur.Nanoseconds()
+	default:
+		// Сетевые дефекты применяются в applyNetwork.
+	}
+}
+
+// sourceFrames строит кадры MU по модели времени StreamConfig с дефектами
+// источника и джиттером.
+func sourceFrames(cfg *StreamConfig, defects []Defect) []srcFrame {
+	ds := slices.Clone(defects)
+	slices.SortStableFunc(ds, func(a, b Defect) int { return cmp.Compare(a.At, b.At) })
+	rng := rand.New(rand.NewPCG(uint64(cfg.Seed), jitterStream)) //nolint:gosec // тестовые данные
+	jitter := cfg.Jitter.Nanoseconds()
+
+	st := sourceState{delay: cfg.Delay.Nanoseconds(), smpSynch: cfg.SmpSynch, confRev: cfg.ConfRev}
+	out := make([]srcFrame, cfg.Frames)
+	prev := int64(math.MinInt64)
+	d := 0
+	for i := range out {
+		for ; d < len(ds) && ds[d].At <= i; d++ {
+			st.apply(cfg, &ds[d], i)
+		}
+		k0 := (i + st.skip) * cfg.NoASDU
+		last := int64(cfg.StartSmpCnt + k0 + cfg.NoASDU - 1)
+		ts := cfg.Epoch + last*1e9/int64(cfg.Rate) + st.delay
+		if jitter > 0 {
+			ts += rng.Int64N(2*jitter+1) - jitter
+		}
+		ts = max(ts, prev) // метки внутри потока не убывают
+		prev = ts
+		out[i] = srcFrame{
+			ts:       ts,
+			smpCnt:   cfg.StartSmpCnt + k0 + st.cntOff,
+			smpSynch: st.smpSynch,
+			confRev:  st.confRev,
+		}
+	}
+	return out
+}
+
+// encoder собирает кадры потока по шаблону.
+type encoder struct {
+	rate  int
+	frame Frame
+	asdu  ASDU
+	asdus []ASDU
+	hsr   HSR
+	prp   PRP
+}
+
+func newEncoder(cfg *StreamConfig) *encoder {
+	e := &encoder{rate: cfg.Rate}
+	if cfg.Template != nil {
+		e.frame = *cfg.Template
+	}
+	if len(e.frame.ASDUs) > 0 {
+		e.asdu = e.frame.ASDUs[0]
+	}
+	if e.frame.Length == 0 {
+		e.frame.Length = -1
+	}
+	if e.frame.NoASDU == 0 {
+		e.frame.NoASDU = -1
+	}
+	e.frame.Dst, e.frame.Src = cfg.Dst, cfg.Src
+	e.frame.APPID = cfg.APPID
+	e.frame.VLANs = cfg.VLANs
+	e.frame.PRP = nil
+	if e.frame.HSR != nil {
+		e.hsr = *e.frame.HSR
+		e.frame.HSR = &HSR{}
+	}
+	e.asdu.SvID = cfg.SvID
+	switch {
+	case cfg.Channels > 0:
+		e.asdu.SeqData = SeqData(cfg.Channels)
+	case e.asdu.SeqData == nil:
+		e.asdu.SeqData = SeqData(defaultChannels)
+	}
+	e.asdus = make([]ASDU, cfg.NoASDU)
+	e.frame.ASDUs = e.asdus
+	return e
+}
+
+func (e *encoder) encode(i int, sf *srcFrame, lan uint8, seq uint16) []byte {
+	for j := range e.asdus {
+		a := e.asdu
+		a.SmpCnt = uint16(mod(sf.smpCnt+j, e.rate) & 0xFFFF)
+		a.SmpSynch = sf.smpSynch
+		a.ConfRev = sf.confRev
+		e.asdus[j] = a
+	}
+	if e.frame.HSR != nil {
+		*e.frame.HSR = e.hsr
+		e.frame.HSR.SeqNr += uint16(i & 0xFFFF)
+	}
+	e.frame.PRP = nil
+	if lan != 0 {
+		e.prp = PRP{SeqNr: seq, LanID: lan, LSDUSize: -1}
+		e.frame.PRP = &e.prp
+	}
+	return e.frame.Encode()
+}
+
+// mod — остаток от деления, неотрицательный при m > 0.
+func mod(x, m int) int {
+	return (x%m + m) % m
+}
+
+// item — кадр до применения TimeBack: сортировка идёт по TS, back вычитается
+// после неё.
+type item struct {
+	Packet
+	back int64
+}
+
+func lanMatch(d *Defect, lan uint8) bool {
+	return d.Lan == 0 || d.Lan == lan
+}
+
+// applyNetwork внедряет сетевые дефекты в копии одной LAN (pkts[i] — кадр i)
+// и дописывает результат к items.
+func applyNetwork(items []item, pkts []Packet, lan uint8, defects []Defect) []item {
+	n := len(pkts)
+	drop := make([]bool, n)
+	back := make([]int64, n)
+	dups := make(map[int][]time.Duration)
+	for k := range defects {
+		d := &defects[k]
+		if !lanMatch(d, lan) || d.At < 0 || d.At >= n {
+			continue
+		}
+		switch d.Kind {
+		case DefectReorder:
+			if a := d.At; a+1 < n {
+				// Меняется содержимое, метки остаются на местах.
+				pkts[a].TS, pkts[a+1].TS = pkts[a+1].TS, pkts[a].TS
+				pkts[a], pkts[a+1] = pkts[a+1], pkts[a]
+			}
+		case DefectLoss:
+			for j := d.At; j < min(d.At+max(d.N, 1), n); j++ {
+				drop[j] = true
+			}
+		case DefectDuplicate:
+			dur := d.Dur
+			if dur == 0 {
+				dur = defaultDupDelay
+			}
+			dups[d.At] = append(dups[d.At], dur)
+		case DefectTimeBack:
+			back[d.At] += d.Dur.Nanoseconds()
+		default:
+			// Дефекты источника применены в sourceFrames.
+		}
+	}
+	for i, p := range pkts {
+		if drop[i] {
+			continue
+		}
+		items = append(items, item{Packet: p, back: back[i]})
+		for _, dur := range dups[i] {
+			q := p
+			q.TS += dur.Nanoseconds()
+			q.Dup = true
+			items = append(items, item{Packet: q})
+		}
+	}
+	return items
 }
 
 // Mix объединяет потоки в один захват, сортируя кадры по времени (устойчиво),
 // и проставляет Packet.Stream.
+//
+// Слияние k-путевое: порядок кадров внутри потока сохраняется, поэтому кадр
+// с меткой назад (DefectTimeBack) остаётся после своих предшественников.
+// При равных метках первым идёт поток с меньшим индексом.
 func Mix(streams ...[]Packet) []Packet {
-	panic("svtest: Mix не реализован")
+	total := 0
+	for _, s := range streams {
+		total += len(s)
+	}
+	out := make([]Packet, 0, total)
+	pos := make([]int, len(streams))
+	for len(out) < total {
+		best := -1
+		for s, pkts := range streams {
+			if pos[s] < len(pkts) &&
+				(best < 0 || pkts[pos[s]].TS < streams[best][pos[best]].TS) {
+				best = s
+			}
+		}
+		p := streams[best][pos[best]]
+		p.Stream = best
+		out = append(out, p)
+		pos[best]++
+	}
+	return out
 }
 
 // DropWindow удаляет все кадры с меткой в [from, from+dur) — потеря на стороне
 // захвата у всех потоков сразу [05, 11.4].
 func DropWindow(pkts []Packet, from int64, dur time.Duration) []Packet {
-	panic("svtest: DropWindow не реализован")
+	to := from + dur.Nanoseconds()
+	return filterPackets(pkts, func(p *Packet) bool { return p.TS < from || p.TS >= to })
 }
 
 // FilterLan оставляет копии одной LAN (файл eth0 или eth1).
 func FilterLan(pkts []Packet, lan uint8) []Packet {
-	panic("svtest: FilterLan не реализован")
+	return filterPackets(pkts, func(p *Packet) bool { return p.Lan == lan })
+}
+
+// filterPackets возвращает новый срез из кадров, для которых keep — истина.
+func filterPackets(pkts []Packet, keep func(p *Packet) bool) []Packet {
+	out := make([]Packet, 0, len(pkts))
+	for i := range pkts {
+		if keep(&pkts[i]) {
+			out = append(out, pkts[i])
+		}
+	}
+	return out
 }
 
 // ToLRE имитирует выход LRE (prp0): одна копия каждого кадра, RCT снят.
+//
+// Из копий кадра (Stream, Index) остаётся первая в срезе (для среза,
+// отсортированного по времени, — первая по времени). Дубль DefectDuplicate
+// считается отдельным кадром и проходит LRE — это утечка дубля prp0 [05, 11.2].
+// RCT снимается и при FCS: FCS пересчитывается. Lan и Seq обнуляются.
 func ToLRE(pkts []Packet) []Packet {
-	panic("svtest: ToLRE не реализован")
+	type key struct {
+		stream, index int
+		dup           bool
+	}
+	seen := make(map[key]bool, len(pkts))
+	out := make([]Packet, 0, len(pkts))
+	for _, p := range pkts {
+		k := key{p.Stream, p.Index, p.Dup}
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		if p.Lan != 0 {
+			p.Data = stripRCT(p.Data)
+			p.Lan, p.Seq = 0, 0
+		}
+		out = append(out, p)
+	}
+	return out
+}
+
+// stripRCT возвращает копию кадра без RCT PRP-1. Сначала проверяется кадр
+// с FCS (RCT перед последними 4 байтами, CRC сходится), затем без FCS.
+func stripRCT(b []byte) []byte {
+	n := len(b)
+	if n >= rctLen+fcsLen && hasFCS(b) &&
+		binary.BigEndian.Uint16(b[n-fcsLen-2:]) == PRPSuffix {
+		out := slices.Clone(b[:n-fcsLen-rctLen])
+		return binary.LittleEndian.AppendUint32(out, crc32.ChecksumIEEE(out))
+	}
+	if n >= rctLen && binary.BigEndian.Uint16(b[n-2:]) == PRPSuffix {
+		return slices.Clone(b[:n-rctLen])
+	}
+	return b
+}
+
+// hasFCS сообщает, что последние 4 байта — верный CRC32 Ethernet.
+func hasFCS(b []byte) bool {
+	n := len(b) - fcsLen
+	return crc32.ChecksumIEEE(b[:n]) == binary.LittleEndian.Uint32(b[n:])
+}
+
+// SplitPRP раскладывает поток с RCT на файлы объекта [05, 11.1]: eth0 (LAN A),
+// eth1 (LAN B) и prp0 (выход LRE).
+func SplitPRP(pkts []Packet) (eth0, eth1, prp0 []Packet) {
+	return FilterLan(pkts, LanA), FilterLan(pkts, LanB), ToLRE(pkts)
 }
