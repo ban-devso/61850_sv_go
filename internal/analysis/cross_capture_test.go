@@ -2,7 +2,6 @@ package analysis
 
 import (
 	"fmt"
-	"math"
 	"slices"
 	"testing"
 	"time"
@@ -11,50 +10,6 @@ import (
 )
 
 // CAPTURE_LOSS [02, 3.4], [05, 11.4], [PLAN 2.4, уточнения п. 2].
-
-// attachTestGaps подключает временный классификатор разрывов группы
-// «межпотоковые»: наблюдатель dispatch строит событие разрыва по приоритету
-// [PLAN, уточнения п. 1] и отдаёт его в e.gapEvent, как gap.go. Нужен, пока
-// классификатора группы «время» нет в пакете; после слияния с gap.go его
-// следует убрать (иначе разрывы придут дважды).
-func attachTestGaps(e *Engine) {
-	cfg := &e.cfg
-	e.spy = func(s *stream, tr *frameTransition) {
-		if tr.Prev == nil || tr.Cur.Back || tr.Dt <= 0 {
-			return
-		}
-		k := cfg.StreamLostK1
-		if tr.NoASDU >= 2 {
-			k = cfg.StreamLostKN
-		}
-		lost := float64(tr.Dt) > k*float64(tr.FrameDt)
-		if !lost && tr.CntStep == 1 {
-			return
-		}
-		code := CodeSmpCntGap
-		sec := math.Round(float64(tr.Dt) / 1e9)
-		switch {
-		case !lost:
-		case tr.HasSeq && tr.SeqGap <= int32(cfg.PublisherPauseSeqMax): //nolint:gosec // порог мал
-			code = CodePublisherPause
-		case sec >= 1 && math.Abs(float64(tr.Dt)-sec*1e9) < float64(cfg.WholeSecondTol.Nanoseconds()):
-			code = CodeWholeSecondSkip
-		default:
-			code = CodeStreamLost
-		}
-		ev := tr.event(s, code)
-		e.gapEvent(s, &ev)
-	}
-}
-
-// runGaps — run с временным классификатором разрывов.
-func runGaps(t testing.TB, cfg Config, files ...[]svtest.Packet) *Result {
-	t.Helper()
-	e := newTestEngine(cfg, defaultNames(len(files)))
-	attachTestGaps(e)
-	feedFiles(t, e, files...)
-	return e.Finish()
-}
 
 // alignedStream — поток i без RCT (4000/1), который начинается в момент
 // svtest.Epoch + start со smpCnt = 397·i: потоки одного файла начинаются
@@ -70,37 +25,31 @@ func alignedStream(i, frames int, start time.Duration) svtest.StreamConfig {
 	return c
 }
 
-// mixAligned — n потоков alignedStream в одном файле; defects[i] — дефекты
-// потока i.
-func mixAligned(n, frames int, defects map[int][]svtest.Defect) []svtest.Packet {
+// alignedFrames — кадров в потоках mixAligned (3 с).
+const alignedFrames = 12000
+
+// mixAligned — n потоков alignedStream по alignedFrames кадров в одном файле;
+// defects[i] — дефекты потока i.
+func mixAligned(n int, defects map[int][]svtest.Defect) []svtest.Packet {
 	streams := make([][]svtest.Packet, n)
 	for i := range streams {
-		streams[i] = svtest.Generate(alignedStream(i, frames, 0), defects[i]...)
+		streams[i] = svtest.Generate(alignedStream(i, alignedFrames, 0), defects[i]...)
 	}
 	return svtest.Mix(streams...)
 }
 
-// lossAt — DefectLoss n кадров с кадра at в потоках idx.
-func lossAt(at, n int, idx ...int) map[int][]svtest.Defect {
+// lossAt — DefectLoss 8 кадров (2 мс) с кадра 6000 (1,5 с) в потоках idx.
+func lossAt(idx ...int) map[int][]svtest.Defect {
 	m := make(map[int][]svtest.Defect)
 	for _, i := range idx {
-		m[i] = []svtest.Defect{{Kind: svtest.DefectLoss, At: at, N: n}}
+		m[i] = []svtest.Defect{{Kind: svtest.DefectLoss, At: 6000, N: 8}}
 	}
 	return m
-}
-
-func seq(n int) []int {
-	out := make([]int, n)
-	for i := range out {
-		out[i] = i
-	}
-	return out
 }
 
 func ms(v float64) time.Duration { return time.Duration(v * float64(time.Millisecond)) }
 
 func TestCaptureLoss(t *testing.T) {
-	const frames = 12000 // 3 с
 	at := svtest.Epoch
 	tests := []struct {
 		name  string
@@ -113,48 +62,48 @@ func TestCaptureLoss(t *testing.T) {
 	}{
 		{
 			name:  "чистый файл",
-			files: [][]svtest.Packet{mixAligned(10, frames, nil)},
+			files: [][]svtest.Packet{mixAligned(10, nil)},
 		},
 		{
 			name:  "потеря 2 мс у всех 10 потоков в первые 50 мс",
-			files: [][]svtest.Packet{svtest.DropWindow(mixAligned(10, frames, nil), at+ms(20).Nanoseconds(), 2*time.Millisecond)},
+			files: [][]svtest.Packet{svtest.DropWindow(mixAligned(10, nil), at+ms(20).Nanoseconds(), 2*time.Millisecond)},
 			codes: []Code{CodeCaptureLoss},
 			n:     map[Code]int{CodeCaptureLoss: 10},
 			start: 10,
 		},
 		{
 			name:  "потеря 2 мс у всех 10 потоков на 1,5 с",
-			files: [][]svtest.Packet{svtest.DropWindow(mixAligned(10, frames, nil), at+ms(1500).Nanoseconds(), 2*time.Millisecond)},
+			files: [][]svtest.Packet{svtest.DropWindow(mixAligned(10, nil), at+ms(1500).Nanoseconds(), 2*time.Millisecond)},
 			codes: []Code{CodeCaptureLoss},
 			n:     map[Code]int{CodeCaptureLoss: 10},
 		},
 		{
 			name:  "потеря одного кадра у всех 10 потоков — SMPCNT_GAP → CAPTURE_LOSS",
-			files: [][]svtest.Packet{svtest.DropWindow(mixAligned(10, frames, nil), at+ms(1500).Nanoseconds()-1000, 250*time.Microsecond)},
+			files: [][]svtest.Packet{svtest.DropWindow(mixAligned(10, nil), at+ms(1500).Nanoseconds()-1000, 250*time.Microsecond)},
 			codes: []Code{CodeCaptureLoss},
 			n:     map[Code]int{CodeCaptureLoss: 10},
 		},
 		{
 			name:  "потеря у одного потока из 10 остаётся",
-			files: [][]svtest.Packet{mixAligned(10, frames, lossAt(6000, 8, 3))},
+			files: [][]svtest.Packet{mixAligned(10, lossAt(3))},
 			codes: []Code{CodeStreamLost},
 			n:     map[Code]int{CodeStreamLost: 1},
 		},
 		{
 			name:  "одновременно у 4 из 10 (< 50 %) остаются",
-			files: [][]svtest.Packet{mixAligned(10, frames, lossAt(6000, 8, 0, 2, 4, 6))},
+			files: [][]svtest.Packet{mixAligned(10, lossAt(0, 2, 4, 6))},
 			codes: []Code{CodeStreamLost},
 			n:     map[Code]int{CodeStreamLost: 4},
 		},
 		{
 			name:  "одновременно у 5 из 10 (50 %) — CAPTURE_LOSS",
-			files: [][]svtest.Packet{mixAligned(10, frames, lossAt(6000, 8, 1, 3, 5, 7, 9))},
+			files: [][]svtest.Packet{mixAligned(10, lossAt(1, 3, 5, 7, 9))},
 			codes: []Code{CodeCaptureLoss},
 			n:     map[Code]int{CodeCaptureLoss: 5},
 		},
 		{
 			name: "разрывы у 5 из 10 не в одном окне 1 мс",
-			files: [][]svtest.Packet{mixAligned(10, frames, map[int][]svtest.Defect{
+			files: [][]svtest.Packet{mixAligned(10, map[int][]svtest.Defect{
 				0: {{Kind: svtest.DefectLoss, At: 6000, N: 8}},
 				1: {{Kind: svtest.DefectLoss, At: 6020, N: 8}},
 				2: {{Kind: svtest.DefectLoss, At: 6040, N: 8}},
@@ -166,21 +115,21 @@ func TestCaptureLoss(t *testing.T) {
 		},
 		{
 			name:  "оба потока файла из двух — CAPTURE_LOSS",
-			files: [][]svtest.Packet{mixAligned(2, frames, lossAt(6000, 8, 0, 1))},
+			files: [][]svtest.Packet{mixAligned(2, lossAt(0, 1))},
 			codes: []Code{CodeCaptureLoss},
 			n:     map[Code]int{CodeCaptureLoss: 2},
 		},
 		{
 			name:  "единственный поток файла — не меньше 2 потоков",
-			files: [][]svtest.Packet{mixAligned(1, frames, lossAt(6000, 8, 0))},
+			files: [][]svtest.Packet{mixAligned(1, lossAt(0))},
 			codes: []Code{CodeStreamLost},
 			n:     map[Code]int{CodeStreamLost: 1},
 		},
 		{
 			name: "файлы сопоставляются раздельно",
 			files: [][]svtest.Packet{
-				svtest.DropWindow(mixAligned(10, frames, nil), at+ms(1500).Nanoseconds(), 2*time.Millisecond),
-				mixAligned(10, frames, lossAt(6000, 8, 3)),
+				svtest.DropWindow(mixAligned(10, nil), at+ms(1500).Nanoseconds(), 2*time.Millisecond),
+				mixAligned(10, lossAt(3)),
 			},
 			codes: []Code{CodeCaptureLoss, CodeStreamLost},
 			n:     map[Code]int{CodeCaptureLoss: 10, CodeStreamLost: 1},
@@ -188,7 +137,7 @@ func TestCaptureLoss(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res := runGaps(t, DefaultConfig(), tt.files...)
+			res := run(t, DefaultConfig(), tt.files...)
 			wantCodes(t, res, tt.codes...)
 			by := eventsByCode(res)
 			for c, n := range tt.n {
@@ -216,7 +165,8 @@ func TestCaptureLoss(t *testing.T) {
 // [PLAN, уточнения п. 2]: PUBLISHER_PAUSE в eth0 и WHOLE_SECOND_SKIP в prp0.
 func TestCaptureLossPauses(t *testing.T) {
 	pause := []svtest.Defect{{Kind: svtest.DefectPause, At: 6000, Dur: time.Second}}
-	var eth0, prp0 [][]svtest.Packet
+	eth0 := make([][]svtest.Packet, 0, 6)
+	prp0 := make([][]svtest.Packet, 0, 6)
 	for i := range 6 {
 		c := alignedStream(i, 16000, 0)
 		c.PRP = &svtest.PRPConfig{Lans: []uint8{svtest.LanA}}
@@ -233,7 +183,7 @@ func TestCaptureLossPauses(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res := runGaps(t, DefaultConfig(), tt.pkts)
+			res := run(t, DefaultConfig(), tt.pkts)
 			wantCodes(t, res, tt.code)
 			if n := len(eventsByCode(res)[tt.code]); n != 6 {
 				t.Errorf("%s: %d событий, ожидается 6", tt.code, n)
@@ -269,7 +219,7 @@ func TestCaptureLossActive(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			res := runGaps(t, DefaultConfig(), build(tt.loss))
+			res := run(t, DefaultConfig(), build(tt.loss))
 			wantCodes(t, res, tt.code)
 			if n := len(eventsByCode(res)[tt.code]); n != 3 {
 				t.Errorf("%s: %d событий, ожидается 3", tt.code, n)
@@ -282,10 +232,10 @@ func TestCaptureLossActive(t *testing.T) {
 // и потоков.
 func TestCaptureLossMetricsOrder(t *testing.T) {
 	at := svtest.Epoch
-	pkts := mixAligned(10, 12000, nil)
+	pkts := mixAligned(10, nil)
 	pkts = svtest.DropWindow(pkts, at+ms(10).Nanoseconds(), 2*time.Millisecond)
 	pkts = svtest.DropWindow(pkts, at+ms(2200).Nanoseconds(), 3*time.Millisecond)
-	res := runGaps(t, DefaultConfig(), pkts)
+	res := run(t, DefaultConfig(), pkts)
 	wantCodes(t, res, CodeCaptureLoss)
 	loss := eventsByCode(res)[CodeCaptureLoss]
 	if len(loss) != 20 {
@@ -318,9 +268,8 @@ func TestCaptureLossPendingBound(t *testing.T) {
 	for k := range 20 {
 		defects[k%10] = append(defects[k%10], svtest.Defect{Kind: svtest.DefectLoss, At: 6000 + 211*k, N: 8})
 	}
-	pkts := mixAligned(10, 12000, defects)
+	pkts := mixAligned(10, defects)
 	e := newTestEngine(DefaultConfig(), defaultNames(1))
-	attachTestGaps(e)
 	peak := 0
 	feedOneByOne(t, e, pcapSource(t, pkts), func() {
 		fs := e.files[0]
@@ -342,7 +291,6 @@ func TestCaptureLossPendingBound(t *testing.T) {
 // со своим знаменателем и началом.
 func TestCaptureLossCombined(t *testing.T) {
 	e := newTestEngine(DefaultConfig(), defaultNames(1))
-	attachTestGaps(e)
 	feedFiles(t, e, svtest.Mix(
 		svtest.Generate(ethStream("AMU1", macA, 10)),
 		svtest.Generate(ethStream("AMU2", macB, 10)),

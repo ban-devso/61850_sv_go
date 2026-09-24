@@ -4,12 +4,10 @@ package analysis
 
 import (
 	"bufio"
-	"context"
-	"encoding/json"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -22,46 +20,7 @@ import (
 // при заданной переменной SVPHASE_REF (путь к его выводу по всем дампам)
 // медиана φ каждого потока сверяется с ним.
 
-// realFiles возвращает пути всех дампов (относительно testdata/real) по
-// эталонным сводкам.
-func realFiles(t *testing.T) []string {
-	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(goldenDir, "*.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := make([]string, 0, len(paths))
-	for _, p := range paths {
-		b, err := os.ReadFile(p) //nolint:gosec // путь из каталога эталонов
-		if err != nil {
-			t.Fatal(err)
-		}
-		var g struct {
-			File string `json:"file"`
-		}
-		if err := json.Unmarshal(b, &g); err != nil {
-			t.Fatal(err)
-		}
-		out = append(out, g.File)
-	}
-	sort.Strings(out)
-	return out
-}
-
-// runRealGaps — runReal с временным классификатором разрывов.
-func runRealGaps(t *testing.T, path string) *Result {
-	t.Helper()
-	e := newRealEngine(t, DefaultConfig(), path)
-	attachTestGaps(e)
-	src, closeAll := openReal(t, path)
-	defer closeAll()
-	if err := e.run(context.Background(), src); err != nil {
-		t.Fatal(err)
-	}
-	return e.Finish()
-}
-
-// phaseKey — svID и φ события SMPCNT0_PHASE.
+// phaseEvents — события SMPCNT0_PHASE по группе (не скачки) по svID.
 func phaseEvents(res *Result) map[string]Event {
 	out := map[string]Event{}
 	for _, ev := range eventsByCode(res)[CodeSmpCnt0Phase] {
@@ -149,7 +108,7 @@ func loadPhaseRef(t *testing.T) map[string]phaseRef {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer fh.Close()
+	defer func() { _ = fh.Close() }()
 	re := regexp.MustCompile(`^\s+(\S+)\s+rate=\d+.*median=([\d.]+)us`)
 	out := map[string]phaseRef{}
 	var cur phaseRef
@@ -203,29 +162,81 @@ func checkPhaseRef(t *testing.T, res *Result, ref phaseRef) {
 	}
 }
 
+// realStartLoss — разрывы smpCnt в первые 50 мс по svgap2.py (early), которые
+// совпали у ≥ 50 % начатых потоков файла: все они — CAPTURE_LOSS с флагом
+// старта. В dump (1).pcap это 8 STREAM_LOST кадров 49–56 [05, 11.4].
+var realStartLoss = map[string]int{
+	"dump (1).pcap": 8,
+	"dumps/eth0_dump_23_36_29_29-10-2022.pcap":                    9,
+	"dumps/eth0_dump_23_54_13_29-10-2022.pcap":                    9,
+	"dumps/eth0_dump_23_54_16_29-10-2022.pcap":                    7,
+	"dumps/eth1_dump_23_36_29_29-10-2022.pcap":                    9,
+	"dumps/eth1_dump_23_54_16_29-10-2022.pcap":                    7,
+	"dumps/prp0_dump_23_37_49_29-10-2022.pcap":                    8,
+	"dumps/prp0_dump_23_39_17_29-10-2022.pcap":                    9,
+	"dumps/prp0_dump_23_45_31_29-10-2022.pcap":                    9,
+	"dumps/prp0_dump_23_54_16_29-10-2022.pcap":                    7,
+	"tavriya/RAS/dumps/prp0_dump_01_34_53_01-11-2022.pcap":        8,
+	"tavriya_upd_01/RAS/dumps/eth0_dump_09_33_51_05-11-2022.pcap": 4,
+	"tavriya_upd_01/RAS/dumps/eth0_dump_09_33_53_05-11-2022.pcap": 7,
+	"tavriya_upd_01/RAS/dumps/eth1_dump_09_33_53_05-11-2022.pcap": 7,
+	"tavriya_upd_01/RAS/dumps/eth1_dump_23_22_33_05-11-2022.pcap": 6,
+	"vodovod/RAS/dumps/eth0_dump_01_45_08_01-11-2022.pcap":        8,
+	"vodovod/RAS/dumps/eth0_dump_01_48_22_01-11-2022.pcap":        10,
+	"vodovod/RAS/dumps/eth1_dump_01_48_24_01-11-2022.pcap":        8,
+	"vodovod/RAS/dumps/prp0_dump_01_48_22_01-11-2022.pcap":        10,
+	"zavokz_02/RAS/dumps/eth1_dump_14_10_49_01-11-2022.pcap":      9,
+	"zavokz_02/RAS/dumps/eth1_dump_14_11_09_01-11-2022.pcap":      2,
+	"zavokz_02/RAS/dumps/prp0_dump_14_10_49_01-11-2022.pcap":      9,
+	"zavokz_02/RAS/dumps/prp0_dump_14_11_09_01-11-2022.pcap":      2,
+}
+
+// realStartSingle — разрывы smpCnt в первые 50 мс (svgap2.py early) у одного
+// или двух потоков из 9–10 начатых: доли не хватает, остаются SMPCNT_GAP.
+var realStartSingle = map[string][]string{
+	"dumps/eth0_dump_23_36_27_29-10-2022.pcap": {"AMU8"},
+	"dumps/eth1_dump_23_37_49_29-10-2022.pcap": {"AMU10"},
+	"dumps/eth1_dump_23_38_21_29-10-2022.pcap": {"AMU10", "AMU2"},
+	"dumps/eth1_dump_23_54_34_29-10-2022.pcap": {"AMU10"},
+	"xun.pcap": {"AME20"},
+}
+
 func TestRealDumpsCaptureLoss(t *testing.T) {
+	var total int
 	for _, f := range realFiles(t) {
 		t.Run(f, func(t *testing.T) {
-			res := runRealGaps(t, f)
+			res := runReal(t, DefaultConfig(), f)
 			fi := res.Files[0]
 			start := fi.FirstTS + DefaultConfig().StartArtifact.Nanoseconds()
-			var log []string
+			var loss int
+			var single []string
 			for _, ev := range res.Events {
-				switch ev.Code {
-				case CodeCaptureLoss, CodeSmpCntGap, CodeStreamLost, CodePublisherPause, CodeWholeSecondSkip:
-				default:
-					continue
+				switch {
+				case ev.Code == CodeCaptureLoss:
+					loss++
+					if ev.StartTS >= start || ev.Flags&FlagStartArtifact == 0 {
+						t.Errorf("CAPTURE_LOSS %s кадры %d–%d не в начале файла", ev.Stream.SvID, ev.StartFrame, ev.EndFrame)
+					}
+				case ev.Code == CodeSmpCntGap && ev.StartTS < start:
+					single = append(single, ev.Stream.SvID)
 				}
-				when := "старт"
-				if ev.StartTS >= start {
-					when = fmt.Sprintf("%.3f с", float64(ev.StartTS-fi.FirstTS)/1e9)
-				}
-				log = append(log, fmt.Sprintf("%s %s %s кадры %d–%d dt=%.2f мс flags=%b", when, ev.Code,
-					ev.Stream.SvID, ev.StartFrame, ev.EndFrame, float64(ev.Dt)/1e6, ev.Flags))
 			}
-			if len(log) > 0 {
-				t.Logf("файл: %+v\n%s", fi.Capture, strings.Join(log, "\n"))
+			total += loss
+			sort.Strings(single)
+			if loss != realStartLoss[f] || fi.Capture.Losses != uint64(loss) { //nolint:gosec // loss ≥ 0
+				t.Errorf("CAPTURE_LOSS %d (метрика %d), ожидается %d", loss, fi.Capture.Losses, realStartLoss[f])
+			}
+			if !slices.Equal(single, realStartSingle[f]) {
+				t.Errorf("SMPCNT_GAP в начале у %v, ожидается %v", single, realStartSingle[f])
+			}
+			if f == "dump (1).pcap" {
+				for _, ev := range eventsByCode(res)[CodeCaptureLoss] {
+					if ev.EndFrame < 49 || ev.EndFrame > 56 {
+						t.Errorf("CAPTURE_LOSS %s: кадр после разрыва %d, ожидается 49–56", ev.Stream.SvID, ev.EndFrame)
+					}
+				}
 			}
 		})
 	}
+	t.Logf("CAPTURE_LOSS всего %d", total)
 }
