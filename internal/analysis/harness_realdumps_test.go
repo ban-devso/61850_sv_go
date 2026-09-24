@@ -4,7 +4,9 @@ package analysis
 
 import (
 	"context"
+	"io/fs"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/ban-devso/61850_sv_go/internal/capture"
@@ -63,4 +65,31 @@ func openReal(t testing.TB, paths ...string) (capture.Source, func()) {
 		return srcs[0], closeAll
 	}
 	return capture.NewMerger(srcs...), closeAll
+}
+
+// realFiles возвращает все дампы testdata/real (пути относительно него)
+// в лексическом порядке; их 71, как эталонов svgolden.py.
+func realFiles(t *testing.T) []string {
+	t.Helper()
+	var out []string
+	err := filepath.WalkDir(realDir+"/", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() && strings.HasSuffix(p, ".pcap") {
+			rel, err := filepath.Rel(realDir, p)
+			if err != nil {
+				return err
+			}
+			out = append(out, rel)
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out) != 71 {
+		t.Fatalf("дампов %d, ожидается 71", len(out))
+	}
+	return out
 }

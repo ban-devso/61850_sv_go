@@ -3,8 +3,6 @@
 package analysis
 
 import (
-	"encoding/json"
-	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -31,30 +29,6 @@ var realTimeBackFiles = []string{
 // realJitterMax — предел событий TIME_JITTER на файл («единицы, а не
 // тысячи» [PLAN, приёмка]).
 const realJitterMax = 9
-
-// realFiles возвращает пути всех дампов из эталонных сводок svgolden.py.
-func realFiles(t *testing.T) []string {
-	t.Helper()
-	paths, err := filepath.Glob(filepath.Join(goldenDir, "*.json"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	files := make([]string, 0, len(paths))
-	for _, p := range paths {
-		b, err := os.ReadFile(p) //nolint:gosec // путь из каталога эталонов
-		if err != nil {
-			t.Fatal(err)
-		}
-		var g struct {
-			File string `json:"file"`
-		}
-		if err := json.Unmarshal(b, &g); err != nil {
-			t.Fatalf("%s: %v", p, err)
-		}
-		files = append(files, g.File)
-	}
-	return files
-}
 
 func TestRealDumpsTiming(t *testing.T) {
 	files := realFiles(t)

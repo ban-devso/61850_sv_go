@@ -3,8 +3,6 @@
 package analysis
 
 import (
-	"io/fs"
-	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -102,32 +100,6 @@ var realPairs = []realPairRef{
 	{"zavokz_02/RAS/dumps/eth0_dump_14_10_49_01-11-2022.pcap", 113823, 9, 0},
 	{"zavokz_02/RAS/dumps/eth0_dump_14_11_07_01-11-2022.pcap", 77858, 0, 0},
 	{"zavokz_02/RAS/dumps/eth0_dump_14_11_09_01-11-2022.pcap", 89926, 2, 0},
-}
-
-// realFiles возвращает все дампы testdata/real относительно него.
-func realFiles(t *testing.T) []string {
-	t.Helper()
-	var out []string
-	err := filepath.WalkDir(realDir+"/", func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.IsDir() && strings.HasSuffix(p, ".pcap") {
-			rel, err := filepath.Rel(realDir, p)
-			if err != nil {
-				return err
-			}
-			out = append(out, rel)
-		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(out) != 71 {
-		t.Fatalf("дампов %d, ожидается 71", len(out))
-	}
-	return out
 }
 
 // TestRealDumpsSyncPRPSeqGap: SYNC_CHANGE нет (smpSynch = 1 во всех кадрах
