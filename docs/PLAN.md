@@ -140,7 +140,7 @@
 
 ### 2.3 Детекторы на поток
 
-- [ ] Формат: `SV_LENGTH_BAD`, `ASDU_FIELD_SIZE`, `NOASDU_MISMATCH` (из decode),
+- [x] Формат: `SV_LENGTH_BAD`, `ASDU_FIELD_SIZE`, `NOASDU_MISMATCH` (из decode),
       `SMPCNT_RANGE`.
 - [ ] Счётчик: `SMPCNT_GAP` (оценка потерь по smpCnt и по времени),
       `SMPCNT_BACK` (с выделением перезапуска MU), `DUPLICATE`.

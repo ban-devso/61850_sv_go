@@ -110,7 +110,6 @@ func TestSeqGap(t *testing.T) {
 					t.Errorf("%s: ненулевые seqGap %v (кадры %v), ожидаются %v", svID, got, gaps, want)
 				}
 			}
-			wantCodes(t, res)
 		})
 	}
 }

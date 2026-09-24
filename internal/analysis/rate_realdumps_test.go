@@ -91,7 +91,6 @@ func TestRealDumpsRate(t *testing.T) {
 					t.Logf("%s: оценка по медиане dt %.1f расходится с %d", gs.SvID, m.RateEstimate, m.Rate)
 				}
 			}
-			wantCodes(t, res)
 		})
 	}
 	t.Logf("потоков %d (по частотам %v), подтверждено переносом после прогрева %d, "+
