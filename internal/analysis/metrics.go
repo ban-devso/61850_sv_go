@@ -26,6 +26,8 @@ func (e *Engine) streamMetrics() []StreamMetrics {
 			MaxSmpCnt:    s.maxCnt,
 			FirstTS:      s.firstTS,
 			LastTS:       s.lastTS,
+			VLANPriority: int(s.prio),
+			SmpCnt0:      s.zeros,
 		}
 		s.counter.fill(&m.Counter)
 		s.gap.fill(&m.Timing)
@@ -48,10 +50,11 @@ const SmpCntZerosMax = 86400
 // список полный до SmpCntZerosMax (сутки), дальше ведутся только Count
 // и Last, выставляется Truncated.
 type SmpCntZeros struct {
-	Count       uint64
-	First, Last int64   // нс Unix; 0 — моментов не было
-	Times       []int64 // нс Unix, по порядку потока
-	Truncated   bool    // Times содержит не все моменты
+	Count     uint64  `json:"count"`
+	First     int64   `json:"first_ts"` // нс Unix; 0 — моментов не было
+	Last      int64   `json:"last_ts"`
+	Times     []int64 `json:"times_ns"`  // нс Unix, по порядку потока
+	Truncated bool    `json:"truncated"` // Times содержит не все моменты
 }
 
 // Add учитывает кадр с ASDU smpCnt = 0 (метка ts), храня не больше limit

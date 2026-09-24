@@ -49,12 +49,14 @@ type jsonSource struct {
 
 // jsonStream — поток по одному источнику.
 type jsonStream struct {
-	SvID   string     `json:"svid"`
-	Src    string     `json:"src"`
-	Dst    string     `json:"dst"`
-	APPID  string     `json:"appid"`
-	VLANID *uint16    `json:"vlan_id"` // null — без тега 802.1Q
-	Source jsonSource `json:"source"`
+	SvID   string  `json:"svid"`
+	Src    string  `json:"src"`
+	Dst    string  `json:"dst"`
+	APPID  string  `json:"appid"`
+	VLANID *uint16 `json:"vlan_id"` // null — без тега 802.1Q
+	// VLANPriority — priority первого тега; null — без тега.
+	VLANPriority *int       `json:"vlan_priority"`
+	Source       jsonSource `json:"source"`
 
 	Frames uint64 `json:"frames"`
 	ASDUs  uint64 `json:"asdus"`
@@ -71,6 +73,8 @@ type jsonStream struct {
 	Last    string `json:"last"`
 	FirstTS int64  `json:"first_ts"`
 	LastTS  int64  `json:"last_ts"`
+	// SmpCnt0 — все моменты smpCnt = 0 [02, 3.5].
+	SmpCnt0 analysis.SmpCntZeros `json:"smpcnt0"`
 
 	Counter analysis.CounterMetrics `json:"counter"`
 	Timing  analysis.TimingMetrics  `json:"timing"`
@@ -197,11 +201,16 @@ func streamsJSON(res *analysis.Result) []jsonStream {
 			Rate: m.Rate, RateBy: rateSourceName(m.RateBy), RateEstimate: m.RateEstimate,
 			RateMismatch: m.RateMismatch, RateFlags: rateFlagNames(m.RateFlags), MaxSmpCnt: m.MaxSmpCnt,
 			First: jsonTime(m.FirstTS), Last: jsonTime(m.LastTS), FirstTS: m.FirstTS, LastTS: m.LastTS,
+			SmpCnt0: m.SmpCnt0,
 			Counter: m.Counter, Timing: m.Timing, Sync: m.Sync, PRP: m.PRP, Phase: m.Phase, Capture: m.Capture,
 		}
 		if m.Key.VID != analysis.NoVLAN {
 			vid := m.Key.VID
 			js.VLANID = &vid
+		}
+		if m.VLANPriority >= 0 {
+			prio := m.VLANPriority
+			js.VLANPriority = &prio
 		}
 		out[i] = js
 	}

@@ -117,6 +117,12 @@ type StreamMetrics struct {
 	MaxSmpCnt int
 	// FirstTS и LastTS — метки первого и последнего кадра потока, нс Unix.
 	FirstTS, LastTS int64
+	// VLANPriority — priority первого тега 802.1Q первого кадра потока,
+	// −1 — без тега [02, 3.5].
+	VLANPriority int
+	// SmpCnt0 — все моменты smpCnt = 0 (метки кадров с таким ASDU)
+	// [02, 3.5 P0].
+	SmpCnt0 SmpCntZeros
 
 	Counter CounterMetrics // format_counter.go
 	Timing  TimingMetrics  // gap.go, timing.go

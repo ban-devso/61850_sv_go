@@ -97,6 +97,9 @@ type keyState struct {
 	lans uint8
 	// comb — объединённый поток; создаёт Engine.combinedStream.
 	comb *stream
+	// prio — VLAN priority первого кадра ключа (−1 без тега): для
+	// объединённого потока.
+	prio int8
 
 	prp prpKey //nolint:unused // заготовка группы, prp.go
 }
@@ -237,6 +240,10 @@ type stream struct {
 	frames, asdus   uint64
 	noASDU          int // NoASDU первого кадра
 	firstTS, lastTS int64
+	// prio — VLAN priority первого тега при создании потока, −1 без тега.
+	prio int8
+	// zeros — моменты smpCnt = 0 [02, 3.5].
+	zeros SmpCntZeros
 
 	// Частота [02, 3.3]: до конца прогрева rate = 0.
 	rate         int
@@ -346,9 +353,10 @@ func (e *Engine) streamOf(fs *fileState, src Source, df *decode.Frame, svid []by
 	if s, ok := e.streams[id]; ok {
 		return s
 	}
-	ks := e.keyOf(id.key)
+	prio := prioOf(df)
+	ks := e.keyOf(id.key, prio)
 	ks.lans |= 1 << src.LAN
-	s := &stream{key: ks.key, src: src, ks: ks, fs: fs, warming: true}
+	s := &stream{key: ks.key, src: src, ks: ks, fs: fs, warming: true, prio: prio}
 	if src.LAN != LANNone {
 		s.mac = e.macOf(src, df.Src)
 	}
@@ -358,12 +366,21 @@ func (e *Engine) streamOf(fs *fileState, src Source, df *decode.Frame, svid []by
 	return s
 }
 
-// keyOf находит или создаёт состояние ключа потока.
-func (e *Engine) keyOf(k keyID) *keyState {
+// prioOf возвращает VLAN priority первого тега или −1 без тега.
+func prioOf(df *decode.Frame) int8 {
+	if df.NVLAN == 0 {
+		return -1
+	}
+	return int8(df.VLANs[0].Priority) //nolint:gosec // priority 3 бита
+}
+
+// keyOf находит или создаёт состояние ключа потока; prio — VLAN priority
+// кадра, создающего ключ.
+func (e *Engine) keyOf(k keyID, prio int8) *keyState {
 	if ks, ok := e.keys[k]; ok {
 		return ks
 	}
-	ks := &keyState{key: StreamKey{
+	ks := &keyState{prio: prio, key: StreamKey{
 		SvID:  e.svidNames[k.svid],
 		Src:   k.src,
 		APPID: k.appid,
@@ -398,6 +415,7 @@ func (e *Engine) combinedStream(ks *keyState) *stream {
 		fs:       &e.comb,
 		combined: true,
 		warming:  true,
+		prio:     ks.prio,
 	}
 	ks.comb = s
 	e.order = append(e.order, s)
@@ -506,6 +524,9 @@ func (e *Engine) dispatch(s *stream, fr *frameObs, asdus []asduObs) {
 	for k := range asdus {
 		s.counter.onASDU(e, s, fr, prev, &asdus[k])
 		prev = &asdus[k]
+		if asdus[k].SmpCnt == 0 {
+			s.zeros.Add(fr.TS, SmpCntZerosMax)
+		}
 	}
 	if tr.Prev != nil {
 		s.gap.onTransition(e, s, tr)

@@ -107,6 +107,11 @@ func TestAnalyzeOneFile(t *testing.T) {
 		s.Source != (jsonSource{File: 0, LAN: "A"}) {
 		t.Errorf("идентификация %+v", s)
 	}
+	// smpCnt с 3900: нули — кадры 100 и 4100.
+	if s.VLANPriority == nil || *s.VLANPriority != 4 || s.SmpCnt0.Count != 2 || len(s.SmpCnt0.Times) != 2 ||
+		s.SmpCnt0.First != svtest.Epoch+1000*int64(time.Millisecond) {
+		t.Errorf("priority и моменты smpCnt = 0 %+v", s)
+	}
 	if s.Frames != 8000 || s.ASDUs != 8000 || s.NoASDU != 1 || s.Rate != 4000 || s.RateBy != "wrap" {
 		t.Errorf("кадры и частота %+v", s)
 	}
