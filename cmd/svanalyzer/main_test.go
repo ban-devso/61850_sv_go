@@ -19,7 +19,8 @@ func TestRun(t *testing.T) {
 	}{
 		{name: "без аргументов печатает справку", args: nil, wantOut: "Использование"},
 		{name: "version", args: []string{"version"}, wantOut: "dev"},
-		{name: "нереализованная команда", args: []string{"analyze"}, wantErr: errNotImplemented},
+		{name: "нереализованная команда analyze", args: []string{"analyze"}, wantErr: errNotImplemented},
+		{name: "нереализованная команда serve", args: []string{"serve"}, wantErr: errNotImplemented},
 		{name: "неизвестная команда", args: []string{"foo"}, anyErr: true},
 	}
 
@@ -27,8 +28,8 @@ func TestRun(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			var out bytes.Buffer
-			err := run(tt.args, &out)
+			var out, errOut bytes.Buffer
+			err := run(t.Context(), tt.args, &out, &errOut)
 
 			switch {
 			case tt.wantErr != nil:
