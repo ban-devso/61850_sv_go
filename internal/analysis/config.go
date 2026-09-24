@@ -54,6 +54,14 @@ type Config struct {
 	// частота·SmpCntRestartMax, то есть счёт начат заново с 0 или малого
 	// значения (эвристика) [02, 3.4], [05, 12.3].
 	SmpCntRestartMax time.Duration `yaml:"smpcnt_restart_max"`
+
+	// SMPCNT0_PHASE: расхождение φ потока с медианой группы кратно периоду
+	// отсчёта, если отличается от целого числа (≥ 1) периодов 1/частота не
+	// больше PhasePeriodTol [PLAN, уточнения п. 4]; окно скачков учитывается,
+	// если в нём не меньше PhaseWindowMinShare номинального числа кадров —
+	// окна с секундной паузой пропускаются (эвристика) [02, 3.4].
+	PhasePeriodTol      time.Duration `yaml:"phase_period_tol"`
+	PhaseWindowMinShare float64       `yaml:"phase_window_min_share"`
 }
 
 // DefaultConfig возвращает пороги по умолчанию.
@@ -83,5 +91,8 @@ func DefaultConfig() Config {
 		MaxEvents: 1_000_000, // [PLAN 2.5]
 
 		SmpCntRestartMax: 10 * time.Millisecond, // [02, 3.4], эвристика
+
+		PhasePeriodTol:      20 * time.Microsecond, // [PLAN, уточнения п. 4]
+		PhaseWindowMinShare: 0.5,                   // эвристика
 	}
 }
