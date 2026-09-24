@@ -1,5 +1,10 @@
 package analysis
 
+import (
+	"encoding/json"
+	"math/bits"
+)
+
 // Severity — серьёзность события [02, 3.4].
 type Severity uint8
 
@@ -89,6 +94,22 @@ func (c Code) DefaultSeverity() Severity {
 	return Info
 }
 
+// ParseCode возвращает код по имени из [02, 3.4].
+func ParseCode(name string) (Code, bool) {
+	for c := Code(1); c < numCodes; c++ {
+		if codeInfo[c].name == name {
+			return c, true
+		}
+	}
+	return 0, false
+}
+
+// MarshalText — код строкой, как в [02, 3.4] (JSON, ключи map).
+func (c Code) MarshalText() ([]byte, error) { return []byte(c.String()), nil }
+
+// MarshalText — серьёзность строкой: "E", "W", "I".
+func (s Severity) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
+
 // EventFlags — уточнения события.
 type EventFlags uint16
 
@@ -107,10 +128,66 @@ const (
 	FlagSyncRestored
 	// FlagPhaseJump — SMPCNT0_PHASE по скачку φ потока, а не по размаху.
 	FlagPhaseJump
+	// FlagNoASDUChange — NOASDU_MISMATCH из-за смены noASDU в потоке,
+	// а не из-за расхождения noASDU заголовка с числом ASDU кадра.
+	FlagNoASDUChange
 )
 
+// flagNames — имена флагов для JSON, по номеру бита.
+var flagNames = [...]string{
+	"start_artifact",
+	"sample_period_multiple",
+	"restart",
+	"sync_lost",
+	"sync_restored",
+	"phase_jump",
+	"noasdu_change",
+}
+
+// Has сообщает, выставлены ли все флаги f2.
+func (f EventFlags) Has(f2 EventFlags) bool { return f&f2 == f2 }
+
+// Names возвращает имена выставленных флагов по порядку битов.
+func (f EventFlags) Names() []string {
+	names := make([]string, 0, bits.OnesCount16(uint16(f)))
+	for i, n := range flagNames {
+		if f&(1<<i) != 0 {
+			names = append(names, n)
+		}
+	}
+	return names
+}
+
+// MarshalJSON — флаги массивом имён; без флагов — [].
+func (f EventFlags) MarshalJSON() ([]byte, error) {
+	return json.Marshal(f.Names())
+}
+
 // Event — событие анализа. Одинаковые события подряд (поток, источник,
-// код) агрегируются в интервал: Count > 1, Start* — первое, End* — последнее.
+// код, серьёзность, флаги) агрегируются в интервал: Count > 1, Start* —
+// первое, End* — последнее (правила — sink.go). Текст — Message
+// (event_text.go).
+//
+// Значения по кодам (их заполняют детекторы, по ним строится Message):
+//
+//	SV_LENGTH_BAD      Before — поле Length, After — байт после EtherType
+//	                   (0 — неизвестно)
+//	ASDU_FIELD_SIZE    Before — тег поля (0x82…), After — его размер, байт
+//	NOASDU_MISMATCH    Before — noASDU заголовка, After — ASDU в кадре;
+//	                   с FlagNoASDUChange — прежний и новый noASDU потока
+//	SMPCNT_RANGE       Before — частота (0 — неизвестна), After — smpCnt
+//	SMPCNT_GAP, STREAM_LOST, WHOLE_SECOND_SKIP, PUBLISHER_PAUSE, CAPTURE_LOSS
+//	                   Before/After — smpCnt до и после разрыва; Dt,
+//	                   LostByCnt, LostByTime, Seconds (N), SeqGap
+//	SMPCNT_BACK        Before/After — smpCnt; FlagRestart — перезапуск MU
+//	DUPLICATE          Before/After — smpCnt, Dt — интервал до дубля
+//	CAPTURE_TIME_BACK  Dt — шаг метки назад (< 0)
+//	TIME_JITTER        Dt — интервал с наибольшим отклонением, Count — кадров
+//	SYNC_CHANGE        Before/After — smpSynch; FlagSyncLost / FlagSyncRestored
+//	SMPCNT0_PHASE      Before — φ потока, After — φ группы, Dt — расхождение,
+//	                   нс; с FlagPhaseJump — φ до и после скачка
+//	PRP_LAN_MISSING    Before — smpCnt, After — LAN, где отсчёт есть
+//	PRP_SEQ_GAP        Before/After — SeqNr, SeqGap — пропущено кадров
 type Event struct {
 	Stream   StreamKey
 	Source   Source
@@ -132,10 +209,4 @@ type Event struct {
 	Seconds int32
 	SeqGap  int32
 	Flags   EventFlags
-}
-
-// Message возвращает описание события на русском. Аллоцирует; вызывается
-// при выводе, а не на горячем пути.
-func (e *Event) Message() string {
-	return e.Code.String()
 }
