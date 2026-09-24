@@ -20,6 +20,11 @@ vars:
   GCI: '{{.BIN_DIR}}/gci'
   GOFUMPT: '{{.BIN_DIR}}/gofumpt'
 
+  # Лимит ядер для тестов, бенчмарков и fuzz, чтобы не загружать машину
+  # целиком; переопределяется: task tests TEST_CPU=8
+  TEST_CPU: '4'
+  FUZZ_TIME: '5m'
+
 tasks:
   install-formatters:
     desc: "Устанавливает форматтеры gci и gofumpt в ./bin"
@@ -67,22 +72,35 @@ tasks:
       - '{{.GOLANGCI_LINT}} run ./... --config=.golangci.yml'
 
   tests:
-    desc: "Запускает юнит-тесты"
+    desc: "Запускает юнит-тесты (не больше TEST_CPU ядер)"
+    env:
+      GOMAXPROCS: '{{.TEST_CPU}}'
     cmds:
-      - go test ./... -v
+      - go test ./... -v -p {{.TEST_CPU}} -parallel {{.TEST_CPU}}
 
   tests-real:
-    desc: "Запускает тесты на реальных дампах (testdata/real, вне git)"
+    desc: "Запускает тесты на реальных дампах (testdata/real, вне git; не больше TEST_CPU ядер)"
     preconditions:
       - sh: test -e testdata/real
         msg: "нет testdata/real — подключите каталог с дампами (см. testdata/README.md)"
+    env:
+      GOMAXPROCS: '{{.TEST_CPU}}'
     cmds:
-      - go test ./... -v -tags realdumps -timeout 30m
+      - go test ./... -v -tags realdumps -timeout 30m -p {{.TEST_CPU}} -parallel {{.TEST_CPU}}
 
   bench:
-    desc: "Запускает бенчмарки декодера и анализа"
+    desc: "Запускает бенчмарки декодера и анализа (не больше TEST_CPU ядер)"
+    env:
+      GOMAXPROCS: '{{.TEST_CPU}}'
     cmds:
-      - go test ./internal/... -run '^$' -bench . -benchmem
+      - go test ./internal/... -run '^$' -bench . -benchmem -p 1
+
+  fuzz:
+    desc: "Запускает FuzzDecode на FUZZ_TIME (не больше TEST_CPU воркеров)"
+    env:
+      GOMAXPROCS: '{{.TEST_CPU}}'
+    cmds:
+      - go test ./internal/decode/ -run '^$' -fuzz FuzzDecode -fuzztime {{.FUZZ_TIME}} -parallel {{.TEST_CPU}}
 
   build:
     desc: "Собирает приложение"
