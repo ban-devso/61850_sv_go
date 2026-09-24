@@ -2,64 +2,103 @@ package decode
 
 import (
 	"bytes"
+	"encoding/binary"
 	"errors"
 	"reflect"
 	"slices"
+	"strconv"
 	"testing"
+
+	"github.com/ban-devso/61850_sv_go/internal/svtest"
 )
 
+// Кадры строит svtest; декодер сверяется с полями описания кадра.
+// Случаи, которые svtest не кодирует (QinQ, отсутствие обязательных полей,
+// длины BER 0x82/0x83 и 0x84), задаются явными байтами или правкой
+// байтов готового кадра.
+
+// apduOff — смещение savPdu в кадре с одним тегом VLAN:
+// MAC 12 + VLAN 4 + EtherType 2 + заголовок SV 8.
+const apduOff = 26
+
+// asduLE — ASDU как на реальных дампах: теги 80 82 83 85 87, confRev 1,
+// smpSynch 1, nch каналов.
+func asduLE(svID string, smpCnt uint16, nch int) svtest.ASDU {
+	return svtest.ASDU{
+		SvID:     svID,
+		SmpCnt:   smpCnt,
+		ConfRev:  1,
+		SmpSynch: 1,
+		SeqData:  svtest.SeqData(nch),
+	}
+}
+
+// oneVLAN — кадр с тегом VLAN как на реальных дампах (priority 6, VID 2)
+// и заданными ASDU, без RCT.
+func oneVLAN(asdus ...svtest.ASDU) svtest.Frame {
+	return svtest.Frame{
+		Dst:    svtest.DstMAC,
+		Src:    svtest.SrcMAC,
+		VLANs:  []svtest.VLAN{{Priority: 6, VID: 2}},
+		APPID:  0x4000,
+		NoASDU: -1,
+		Length: -1,
+		ASDUs:  asdus,
+	}
+}
+
 // realEth0 — кадр как в eth0 реальных дампов: VLAN, 9-2LE, 8 каналов, RCT LAN A.
-func realEth0() frameSpec {
-	return oneVLAN(frameSpec{
-		appid: 0x4000,
-		apdu:  savPdu(1, asdu9_2LE("AMU1", 1234, 8)),
-		rct:   &rctSpec{seq: 777, lan: 0xA, lsdu: -1},
-	})
+func realEth0() svtest.Frame {
+	f := oneVLAN(asduLE("AMU1", 1234, 8))
+	f.PRP = &svtest.PRP{SeqNr: 777, LanID: svtest.LanA, LSDUSize: -1}
+	return f
 }
 
 // fullASDU — ASDU со всеми опциональными полями.
-func fullASDU(smpModLen int) []byte {
-	smpMod := u16(1)
-	if smpModLen == 1 {
-		smpMod = []byte{1}
+func fullASDU(smpModLen int) svtest.ASDU {
+	return svtest.ASDU{
+		SvID:       "FULL",
+		DatSet:     new("LD0/LLN0$MSVCB01"),
+		SmpCnt:     3999,
+		ConfRev:    0x01020304,
+		RefrTm:     []byte{1, 2, 3, 4, 5, 6, 7, 8},
+		SmpSynch:   2,
+		SmpRate:    new(uint16(4000)),
+		SeqData:    svtest.SeqData(8),
+		SmpMod:     new(uint16(1)),
+		SmpModLen:  smpModLen,
+		GmIdentity: []byte{0xA, 0xB, 0xC, 0xFF, 0xFE, 1, 2, 3},
 	}
-	return tlv(0x30,
-		tlv(0x80, []byte("FULL")),
-		tlv(0x81, []byte("LD0/LLN0$MSVCB01")),
-		tlv(0x82, u16(3999)),
-		tlv(0x83, u32(0x01020304)),
-		tlv(0x84, []byte{1, 2, 3, 4, 5, 6, 7, 8}),
-		tlv(0x85, []byte{2}),
-		tlv(0x86, u16(4000)),
-		tlv(0x87, seqData(8)),
-		tlv(0x88, smpMod),
-		tlv(0x89, []byte{0xA, 0xB, 0xC, 0xFF, 0xFE, 1, 2, 3}),
-	)
 }
 
-// withField заменяет значение поля tag в ASDU 9-2LE на val.
-func asduWith(tag byte, val []byte) []byte {
-	fields := map[byte][]byte{
-		0x80: []byte("X"), 0x82: u16(1), 0x83: u32(1),
-		0x85: {1}, 0x87: seqData(2),
-	}
-	order := []byte{0x80, 0x81, 0x82, 0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89}
-	fields[tag] = val
-	var parts [][]byte
-	for _, t := range order {
-		if v, ok := fields[t]; ok {
-			parts = append(parts, tlv(t, v))
-		}
-	}
-	return tlv(0x30, parts...)
-}
-
-func manyASDU(n int) [][]byte {
-	a := make([][]byte, n)
+func manyASDU(n int) []svtest.ASDU {
+	a := make([]svtest.ASDU, n)
 	for i := range a {
-		a[i] = asdu9_2LE("AME1", uint16(i), 8)
+		a[i] = asduLE("AME1", uint16(i), 8)
 	}
 	return a
+}
+
+// encode кодирует кадр после правки mod (nil — без правки).
+func encode(f svtest.Frame, mod func(f *svtest.Frame)) []byte {
+	if mod != nil {
+		mod(&f)
+	}
+	return f.Encode()
+}
+
+// withAPDU — кадр с одним тегом VLAN и произвольным savPdu (явные байты);
+// Length = 8 + len(apdu).
+func withAPDU(apdu []byte) []byte {
+	b := encode(oneVLAN(), nil)[:apduOff]
+	binary.BigEndian.PutUint16(b[apduOff-6:], uint16(svHeaderLen+len(apdu)))
+	return append(b, apdu...)
+}
+
+// setTPID заменяет TPID i-го тега VLAN (svtest пишет только 0x8100).
+func setTPID(b []byte, i int, tpid uint16) []byte {
+	binary.BigEndian.PutUint16(b[macHeaderLen-2+vlanTagLen*i:], tpid)
+	return b
 }
 
 type decodeCase struct {
@@ -113,10 +152,10 @@ func l2Cases() []decodeCase {
 	return []decodeCase{
 		{
 			name: "9-2LE VLAN и RCT (eth0)",
-			data: realEth0().build(),
+			data: encode(realEth0(), nil),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
-				if f.Dst != testDst || f.Src != testSrc {
+				if f.Dst != [6]byte(svtest.DstMAC) || f.Src != [6]byte(svtest.SrcMAC) {
 					t.Errorf("MAC %x %x", f.Dst, f.Src)
 				}
 				if vid, has := f.VID(); !has || vid != 2 || f.NVLAN != 1 {
@@ -144,7 +183,7 @@ func l2Cases() []decodeCase {
 				}
 				a := f.ASDUs[0]
 				if string(a.SvID) != "AMU1" || a.SmpCnt != 1234 || a.ConfRev != 1 ||
-					a.SmpSynch != 1 || len(a.SeqData) != 64 {
+					a.SmpSynch != 1 || !bytes.Equal(a.SeqData, svtest.SeqData(8)) {
 					t.Errorf("ASDU %+v", a)
 				}
 				if a.Tags.String() != "80 82 83 85 87" || a.DatSet != nil || a.RefrTm != nil ||
@@ -155,7 +194,7 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "без RCT (prp0)",
-			data: oneVLAN(frameSpec{apdu: savPdu(1, asdu9_2LE("AMU1", 1, 3))}).build(),
+			data: encode(oneVLAN(asduLE("AMU1", 1, 3)), nil),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if f.PRP.Present || int(f.Length) != f.PayloadLen || len(f.ASDUs) != 1 {
@@ -165,7 +204,7 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "без VLAN",
-			data: frameSpec{apdu: savPdu(1, asdu9_2LE("A", 1, 4))}.build(),
+			data: encode(oneVLAN(asduLE("A", 1, 4)), func(f *svtest.Frame) { f.VLANs = nil }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if _, has := f.VID(); has || f.NVLAN != 0 {
@@ -175,12 +214,10 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "QinQ 0x88A8 + 0x8100",
-			data: frameSpec{
-				tpids: []uint16{EtherTypeQinQ, EtherTypeVLAN},
-				tcis:  []uint16{3<<13 | 1<<12 | 100, 5<<13 | 4095},
-				apdu:  savPdu(1, asdu9_2LE("Q", 1, 8)),
-				rct:   &rctSpec{lan: 0xB, lsdu: -1},
-			}.build(),
+			data: setTPID(encode(oneVLAN(asduLE("Q", 1, 8)), func(f *svtest.Frame) {
+				f.VLANs = []svtest.VLAN{{Priority: 3, DEI: true, VID: 100}, {Priority: 5, VID: 4095}}
+				f.PRP = &svtest.PRP{LanID: svtest.LanB, LSDUSize: -1}
+			}), 0, EtherTypeQinQ),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				want := [2]VLAN{
@@ -197,12 +234,10 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "6 тегов VLAN — сохраняются первые MaxVLAN",
-			data: frameSpec{
-				tpids: []uint16{EtherTypeVLAN, EtherTypeVLAN, EtherTypeVLAN, EtherTypeVLAN, EtherTypeVLAN, EtherTypeVLAN},
-				tcis:  []uint16{1, 2, 3, 4, 5, 6},
-				apdu:  savPdu(1, asdu9_2LE("Q", 1, 1)),
-				rct:   &rctSpec{lan: 0xA, lsdu: -1},
-			}.build(),
+			data: encode(oneVLAN(asduLE("Q", 1, 1)), func(f *svtest.Frame) {
+				f.VLANs = []svtest.VLAN{{VID: 1}, {VID: 2}, {VID: 3}, {VID: 4}, {VID: 5}, {VID: 6}}
+				f.PRP = &svtest.PRP{LanID: svtest.LanA, LSDUSize: -1}
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if f.NVLAN != 6 || f.VLANs[MaxVLAN-1].VID != MaxVLAN {
@@ -212,10 +247,9 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "HSR после VLAN",
-			data: oneVLAN(frameSpec{
-				hsr:  &hsrSpec{path: 0x3, seq: 4242, lsdu: -1},
-				apdu: savPdu(1, asdu9_2LE("H", 1, 8)),
-			}).build(),
+			data: encode(oneVLAN(asduLE("H", 1, 8)), func(f *svtest.Frame) {
+				f.HSR = &svtest.HSR{Path: 3, SeqNr: 4242, LSDUSize: -1}
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				h := f.HSR
@@ -230,10 +264,10 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "HSR неверный LSDUsize",
-			data: frameSpec{
-				hsr:  &hsrSpec{path: 1, lsdu: 10},
-				apdu: savPdu(1, asdu9_2LE("H", 1, 8)),
-			}.build(),
+			data: encode(oneVLAN(asduLE("H", 1, 8)), func(f *svtest.Frame) {
+				f.VLANs = nil
+				f.HSR = &svtest.HSR{Path: 1, LSDUSize: 10}
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if !f.HSR.Present || f.HSR.LSDUOK || f.HSR.LSDUSize != 10 {
@@ -243,7 +277,7 @@ func l2Cases() []decodeCase {
 		},
 		{
 			name: "другой EtherType",
-			data: append(append(append([]byte{}, testDst[:]...), testSrc[:]...), 0x08, 0x00, 0x45, 0, 0, 0),
+			data: slices.Concat(svtest.DstMAC[:], svtest.SrcMAC[:], []byte{0x08, 0x00, 0x45, 0, 0, 0}),
 			err:  ErrNotSV,
 			check: func(t *testing.T, f *Frame, data []byte) {
 				if f.EtherType != 0x0800 {
@@ -255,17 +289,20 @@ func l2Cases() []decodeCase {
 		{name: "13 байт", data: make([]byte, 13), err: ErrShort},
 		{
 			name: "обрезан на VLAN",
-			data: realEth0().build()[:15],
+			data: encode(realEth0(), nil)[:15],
 			err:  ErrShort,
 		},
 		{
 			name: "обрезан на HSR",
-			data: frameSpec{hsr: &hsrSpec{lsdu: -1}, apdu: savPdu(1)}.build()[:17],
-			err:  ErrShort,
+			data: encode(oneVLAN(), func(f *svtest.Frame) {
+				f.VLANs = nil
+				f.HSR = &svtest.HSR{LSDUSize: -1}
+			})[:17],
+			err: ErrShort,
 		},
 		{
 			name: "обрезан на заголовке SV",
-			data: realEth0().build()[:18+7],
+			data: encode(realEth0(), nil)[:18+7],
 			err:  ErrShort,
 		},
 	}
@@ -275,7 +312,7 @@ func trailerCases() []decodeCase {
 	return []decodeCase{
 		{
 			name: "FCS после RCT",
-			data: func() []byte { s := realEth0(); s.fcs = true; return s.build() }(),
+			data: encode(realEth0(), func(f *svtest.Frame) { f.FCS = true }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				p := f.PRP
@@ -286,12 +323,10 @@ func trailerCases() []decodeCase {
 		},
 		{
 			name: "паддинг перед RCT",
-			data: oneVLAN(frameSpec{
-				apdu: savPdu(1, tlv(0x30, tlv(0x80, []byte("P")), tlv(0x82, u16(1)),
-					tlv(0x83, u32(1)), tlv(0x85, []byte{0}), tlv(0x87))),
-				pad: 12,
-				rct: &rctSpec{lan: 0xB, lsdu: -1},
-			}).build(),
+			data: encode(oneVLAN(svtest.ASDU{SvID: "P", SmpCnt: 1, ConfRev: 1}), func(f *svtest.Frame) {
+				f.Padding = 12
+				f.PRP = &svtest.PRP{LanID: svtest.LanB, LSDUSize: -1}
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if !f.PRP.Present || f.PRP.LanID != 0xB || !f.PRP.LSDUOK {
@@ -301,7 +336,7 @@ func trailerCases() []decodeCase {
 		},
 		{
 			name: "паддинг без RCT и FCS",
-			data: oneVLAN(frameSpec{apdu: savPdu(1, asdu9_2LE("P", 1, 1)), pad: 20}).build(),
+			data: encode(oneVLAN(asduLE("P", 1, 1)), func(f *svtest.Frame) { f.Padding = 20 }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if f.PRP.Present {
@@ -313,9 +348,9 @@ func trailerCases() []decodeCase {
 			name: "суффикс 88FB внутри PDU — не трейлер",
 			data: func() []byte {
 				// seqData оканчивается на 88 FB, трейлера нет: RCT лёг бы в PDU.
-				a := tlv(0x30, tlv(0x80, []byte("S")), tlv(0x82, u16(1)),
-					tlv(0x83, u32(1)), tlv(0x85, []byte{1}), tlv(0x87, []byte{1, 2, 3, 4, 0xA0, 0x10, 0x88, 0xFB}))
-				return oneVLAN(frameSpec{apdu: savPdu(1, a)}).build()
+				a := asduLE("S", 1, 0)
+				a.SeqData = []byte{1, 2, 3, 4, 0xA0, 0x10, 0x88, 0xFB}
+				return encode(oneVLAN(a), nil)
 			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
@@ -326,7 +361,7 @@ func trailerCases() []decodeCase {
 		},
 		{
 			name: "неверный LSDUsize",
-			data: func() []byte { s := realEth0(); s.rct.lsdu = 50; return s.build() }(),
+			data: encode(realEth0(), func(f *svtest.Frame) { f.PRP.LSDUSize = 50 }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, PRPLSDUBad)
 				if f.PRP.LSDUOK || f.PRP.LSDUSize != 50 {
@@ -336,7 +371,7 @@ func trailerCases() []decodeCase {
 		},
 		{
 			name: "LanId не A/B сохраняется",
-			data: func() []byte { s := realEth0(); s.rct.lan = 0x3; return s.build() }(),
+			data: encode(realEth0(), func(f *svtest.Frame) { f.PRP.LanID = 0x3 }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if !f.PRP.Present || f.PRP.LanID != 0x3 {
@@ -347,11 +382,10 @@ func trailerCases() []decodeCase {
 		{
 			// Дефект C4 [03]: LSDU ≥ 256 даёт младший полубайт байта tail[-4] ≠ 0.
 			name: "noASDU 8, LSDU ≥ 256, LanId B (C4)",
-			data: oneVLAN(frameSpec{
-				apdu: savPdu(8, manyASDU(8)...),
-				rct:  &rctSpec{lan: 0xB, lsdu: -1},
-				fcs:  true,
-			}).build(),
+			data: encode(oneVLAN(manyASDU(8)...), func(f *svtest.Frame) {
+				f.PRP = &svtest.PRP{LanID: svtest.LanB, LSDUSize: -1}
+				f.FCS = true
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				p := f.PRP
@@ -363,31 +397,60 @@ func trailerCases() []decodeCase {
 	}
 }
 
+// longFormAPDU — savPdu с длинными формами длин 0x83 (savPdu), 0x82 (seqASDU,
+// svID) и 0x81 (noASDU, ASDU, seqData); svtest такие не кодирует.
+func longFormAPDU() []byte {
+	return slices.Concat([]byte{
+		0x60, 0x83, 0x00, 0x00, 0x63,
+		0x80, 0x81, 0x01, 0x01,
+		0xA2, 0x82, 0x00, 0x5B,
+		0x30, 0x81, 0x58,
+		0x80, 0x82, 0x00, 0x04, 'L', 'O', 'N', 'G',
+		0x82, 0x02, 0x00, 0x07,
+		0x83, 0x04, 0x00, 0x00, 0x00, 0x01,
+		0x85, 0x01, 0x01,
+		0x87, 0x81, 0x40,
+	}, svtest.SeqData(8))
+}
+
 func berCases() []decodeCase {
+	longCheck := func(t *testing.T, f *Frame) {
+		t.Helper()
+		ok(t, f)
+		if len(f.ASDUs) != 1 || string(f.ASDUs[0].SvID) != "LONG" ||
+			f.ASDUs[0].SmpCnt != 7 || len(f.ASDUs[0].SeqData) != 64 {
+			t.Errorf("ASDU %+v", f.ASDUs)
+		}
+	}
 	fixed := []decodeCase{
 		{
+			name: "длинная форма длин 0x81 (LongForm)",
+			data: encode(oneVLAN(asduLE("LONG", 7, 8)), func(f *svtest.Frame) {
+				f.LongForm = true
+				f.PRP = &svtest.PRP{LanID: svtest.LanA, LSDUSize: -1}
+			}),
+			check: func(t *testing.T, f *Frame, data []byte) { longCheck(t, f) },
+		},
+		{
 			name: "длинная форма длин 0x81/0x82/0x83",
-			data: oneVLAN(frameSpec{
-				apdu: tlvLong(0x60, 3,
-					tlvLong(0x80, 1, []byte{1}),
-					tlvLong(0xA2, 2, tlvLong(0x30, 1,
-						tlvLong(0x80, 2, []byte("LONG")),
-						tlv(0x82, u16(7)), tlv(0x83, u32(1)), tlv(0x85, []byte{1}),
-						tlvLong(0x87, 1, seqData(8))))),
-				rct: &rctSpec{lan: 0xA, lsdu: -1},
-			}).build(),
+			data: func() []byte {
+				// RCT дописывается к кадру вручную: LSDU = len − 14 − 4 + 6.
+				b := withAPDU(longFormAPDU())
+				lsdu := len(b) + 6 - macHeaderLen - vlanTagLen
+				b = binary.BigEndian.AppendUint16(b, 0)
+				b = binary.BigEndian.AppendUint16(b, 0xA<<12|uint16(lsdu))
+				return binary.BigEndian.AppendUint16(b, PRPSuffix)
+			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
-				ok(t, f)
-				if len(f.ASDUs) != 1 || string(f.ASDUs[0].SvID) != "LONG" ||
-					f.ASDUs[0].SmpCnt != 7 || len(f.ASDUs[0].SeqData) != 64 {
-					t.Errorf("ASDU %+v", f.ASDUs)
+				longCheck(t, f)
+				if !f.PRP.Present || !f.PRP.LSDUOK {
+					t.Errorf("PRP %+v", f.PRP)
 				}
 			},
 		},
 		{
 			name: "разные svID в кадре",
-			data: oneVLAN(frameSpec{apdu: savPdu(2,
-				asdu9_2LE("AME7", 10, 4), asdu9_2LE("AME8", 20, 8))}).build(),
+			data: encode(oneVLAN(asduLE("AME7", 10, 4), asduLE("AME8", 20, 8)), nil),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if len(f.ASDUs) != 2 || string(f.ASDUs[0].SvID) != "AME7" ||
@@ -399,8 +462,9 @@ func berCases() []decodeCase {
 		},
 		{
 			name: "security 0x81",
-			data: oneVLAN(frameSpec{apdu: tlv(0x60, tlv(0x80, []byte{1}),
-				tlv(0x81, []byte{1, 2, 3}), tlv(0xA2, asdu9_2LE("S", 1, 1)))}).build(),
+			data: encode(oneVLAN(asduLE("S", 1, 1)), func(f *svtest.Frame) {
+				f.Security, f.SecurityTag = []byte{1, 2, 3}, 0x81
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if !f.HasSecurity || f.UnknownTags != 0 || len(f.ASDUs) != 1 {
@@ -410,8 +474,9 @@ func berCases() []decodeCase {
 		},
 		{
 			name: "security 0xA1",
-			data: oneVLAN(frameSpec{apdu: tlv(0x60, tlv(0x80, []byte{1}),
-				tlv(0xA1, tlv(0x04, []byte{9, 9})), tlv(0xA2, asdu9_2LE("S", 1, 1)))}).build(),
+			data: encode(oneVLAN(asduLE("S", 1, 1)), func(f *svtest.Frame) {
+				f.Security = []byte{0x04, 0x02, 9, 9} // вложенный OCTET STRING
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if !f.HasSecurity || f.UnknownTags != 0 || len(f.ASDUs) != 1 {
@@ -421,16 +486,19 @@ func berCases() []decodeCase {
 		},
 		{
 			name: "незнакомые теги в savPdu и ASDU",
-			data: oneVLAN(frameSpec{apdu: tlv(0x60, tlv(0x80, []byte{2}),
-				tlv(0x9F, []byte{1}), tlv(0xA2,
-					tlv(0x30, tlv(0x80, []byte("U")), tlv(0x82, u16(1)), tlv(0x83, u32(1)),
-						tlv(0x85, []byte{1}), tlv(0x87, seqData(1)), tlv(0x8A, []byte{1}), tlv(0xBF, nil)),
-					asdu9_2LE("V", 2, 1)),
-				tlv(0x05, nil))}).build(),
+			data: func() []byte {
+				a := asduLE("U", 1, 1)
+				a.Extra = []svtest.TLV{{Tag: 0x8A, Value: []byte{1}}, {Tag: 0xBF}}
+				return encode(oneVLAN(a, asduLE("V", 2, 1)), func(f *svtest.Frame) {
+					// Слот security с чужим тегом — незнакомый тег перед seqASDU.
+					f.Security, f.SecurityTag = []byte{1}, 0x9F
+					f.PDUExtra = []svtest.TLV{{Tag: 0x05}}
+				})
+			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
-				if f.UnknownTags != 4 || len(f.ASDUs) != 2 || f.ASDUs[0].Unknown != 2 ||
-					f.ASDUs[1].Unknown != 0 {
+				if f.HasSecurity || f.UnknownTags != 4 || len(f.ASDUs) != 2 ||
+					f.ASDUs[0].Unknown != 2 || f.ASDUs[1].Unknown != 0 {
 					t.Errorf("unknown %d %+v", f.UnknownTags, f.ASDUs)
 				}
 			},
@@ -441,11 +509,10 @@ func berCases() []decodeCase {
 	cases = append(cases, fixed...)
 	for _, n := range counts {
 		cases = append(cases, decodeCase{
-			name: "noASDU " + itoa(n),
-			data: oneVLAN(frameSpec{
-				apdu: savPdu(n, manyASDU(n)...),
-				rct:  &rctSpec{lan: 0xA, lsdu: -1},
-			}).build(),
+			name: "noASDU " + strconv.Itoa(n),
+			data: encode(oneVLAN(manyASDU(n)...), func(f *svtest.Frame) {
+				f.PRP = &svtest.PRP{LanID: svtest.LanA, LSDUSize: -1}
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				if n == 300 {
 					// LSDU > 4095 не помещается в 12 бит: PRP_LSDU_BAD ожидаем.
@@ -460,17 +527,6 @@ func berCases() []decodeCase {
 		})
 	}
 	return cases
-}
-
-func itoa(n int) string {
-	if n == 0 {
-		return "0"
-	}
-	var b []byte
-	for ; n > 0; n /= 10 {
-		b = append([]byte{byte('0' + n%10)}, b...)
-	}
-	return string(b)
 }
 
 func asduCases() []decodeCase {
@@ -495,20 +551,19 @@ func asduCases() []decodeCase {
 	return []decodeCase{
 		{
 			name:  "все опциональные поля, smpMod 2 байта",
-			data:  oneVLAN(frameSpec{apdu: savPdu(1, fullASDU(2))}).build(),
+			data:  encode(oneVLAN(fullASDU(0)), nil),
 			check: full(2),
 		},
 		{
 			name:  "smpMod 1 байт",
-			data:  oneVLAN(frameSpec{apdu: savPdu(1, fullASDU(1))}).build(),
+			data:  encode(oneVLAN(fullASDU(1)), nil),
 			check: full(1),
 		},
 		{
 			name: "Simulate и Reserved",
-			data: oneVLAN(frameSpec{
-				res1: 0x8001, res2: 0x1234,
-				apdu: savPdu(1, asdu9_2LE("S", 1, 1)),
-			}).build(),
+			data: encode(oneVLAN(asduLE("S", 1, 1)), func(f *svtest.Frame) {
+				f.Simulate, f.Reserved1, f.Reserved2 = true, 0x0001, 0x1234
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
 				if !f.Simulate || f.Reserved1 != 0x8001 || f.Reserved2 != 0x1234 {
@@ -523,7 +578,7 @@ func corruptCases() []decodeCase {
 	fixed := []decodeCase{
 		{
 			name: "Length < 8",
-			data: oneVLAN(frameSpec{length: 7, apdu: savPdu(1, asdu9_2LE("L", 1, 1))}).build(),
+			data: encode(oneVLAN(asduLE("L", 1, 1)), func(f *svtest.Frame) { f.Length = 7 }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
 				if f.Length != 7 || len(f.ASDUs) != 0 || f.NVLAN != 1 {
@@ -533,7 +588,7 @@ func corruptCases() []decodeCase {
 		},
 		{
 			name: "Length > payload",
-			data: realEth0().build()[:60],
+			data: encode(realEth0(), nil)[:60],
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
 				if len(f.ASDUs) != 0 || f.PRP.Present || f.PayloadLen != 60-18 {
@@ -543,7 +598,7 @@ func corruptCases() []decodeCase {
 		},
 		{
 			name: "noASDU ≠ числу ASDU",
-			data: oneVLAN(frameSpec{apdu: savPdu(2, asdu9_2LE("M", 1, 1))}).build(),
+			data: encode(oneVLAN(asduLE("M", 1, 1)), func(f *svtest.Frame) { f.NoASDU = 2 }),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, NoASDUMismatch)
 				if f.NoASDU != 2 || len(f.ASDUs) != 1 {
@@ -552,16 +607,30 @@ func corruptCases() []decodeCase {
 			},
 		},
 		{
+			// svtest всегда пишет noASDU: savPdu задан явно.
 			name: "нет noASDU",
-			data: oneVLAN(frameSpec{apdu: tlv(0x60, tlv(0xA2, asdu9_2LE("M", 1, 1)))}).build(),
+			data: withAPDU([]byte{
+				0x60, 0x1E, 0xA2, 0x1C, 0x30, 0x1A,
+				0x80, 0x01, 'M',
+				0x82, 0x02, 0x00, 0x01,
+				0x83, 0x04, 0x00, 0x00, 0x00, 0x01,
+				0x85, 0x01, 0x01,
+				0x87, 0x08, 0, 0, 0, 0, 0, 0, 0, 0,
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, NoASDUMismatch)
+				if len(f.ASDUs) != 1 || string(f.ASDUs[0].SvID) != "M" {
+					t.Errorf("ASDU %+v", f.ASDUs)
+				}
 			},
 		},
 		{
 			name: "savPdu не 0x60",
-			data: oneVLAN(frameSpec{apdu: tlv(0x61, tlv(0x80, []byte{1}),
-				tlv(0xA2, asdu9_2LE("M", 1, 1)))}).build(),
+			data: func() []byte {
+				b := encode(oneVLAN(asduLE("M", 1, 1)), nil)
+				b[apduOff] = 0x61
+				return b
+			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
 				if len(f.ASDUs) != 0 {
@@ -571,7 +640,7 @@ func corruptCases() []decodeCase {
 		},
 		{
 			name: "нет seqASDU",
-			data: oneVLAN(frameSpec{apdu: tlv(0x60, tlv(0x80, []byte{1}))}).build(),
+			data: withAPDU([]byte{0x60, 0x03, 0x80, 0x01, 0x01}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
 			},
@@ -579,9 +648,9 @@ func corruptCases() []decodeCase {
 		{
 			name: "длина savPdu за границей PDU",
 			data: func() []byte {
-				apdu := savPdu(1, asdu9_2LE("B", 1, 1))
-				apdu[1] += 5
-				return oneVLAN(frameSpec{apdu: apdu, pad: 10}).build()
+				b := encode(oneVLAN(asduLE("B", 1, 1)), func(f *svtest.Frame) { f.Padding = 10 })
+				b[apduOff+1] += 5
+				return b
 			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
@@ -590,9 +659,10 @@ func corruptCases() []decodeCase {
 		{
 			name: "длина seqASDU за границей savPdu",
 			data: func() []byte {
-				apdu := savPdu(1, asdu9_2LE("B", 1, 1))
-				apdu[6]++ // длина 0xA2
-				return oneVLAN(frameSpec{apdu: apdu}).build()
+				// savPdu: 60 L 80 01 01 A2 L — длина seqASDU по смещению 6.
+				b := encode(oneVLAN(asduLE("B", 1, 1)), nil)
+				b[apduOff+6]++
+				return b
 			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
@@ -601,9 +671,11 @@ func corruptCases() []decodeCase {
 		{
 			name: "длина поля за границей ASDU",
 			data: func() []byte {
-				a := asdu9_2LE("B", 1, 1)
-				a[len(a)-9]++ // длина seqData
-				return oneVLAN(frameSpec{apdu: savPdu(2, a, asdu9_2LE("C", 2, 1))}).build()
+				b := encode(oneVLAN(asduLE("B", 1, 1), asduLE("C", 2, 1)), nil)
+				// Первое вхождение 87 08 — seqData первого ASDU.
+				i := bytes.Index(b[apduOff:], []byte{tagSeqData, 0x08})
+				b[apduOff+i+1]++
+				return b
 			}(),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				if f.Problems != 0 {
@@ -617,19 +689,25 @@ func corruptCases() []decodeCase {
 		},
 		{
 			name: "неверная форма длины 0x84",
-			data: oneVLAN(frameSpec{apdu: []byte{0x60, 0x84, 0, 0, 0, 1, 0}}).build(),
+			data: withAPDU([]byte{0x60, 0x84, 0, 0, 0, 1, 0}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, SVLengthBad)
 			},
 		},
 		{
+			// svtest всегда пишет smpCnt: savPdu задан явно.
 			name: "нет обязательного smpCnt",
-			data: oneVLAN(frameSpec{apdu: savPdu(1, tlv(0x30, tlv(0x80, []byte("N")),
-				tlv(0x83, u32(1)), tlv(0x85, []byte{1}), tlv(0x87, seqData(1))))}).build(),
+			data: withAPDU([]byte{
+				0x60, 0x1D, 0x80, 0x01, 0x01, 0xA2, 0x18, 0x30, 0x16,
+				0x80, 0x01, 'N',
+				0x83, 0x04, 0x00, 0x00, 0x00, 0x01,
+				0x85, 0x01, 0x01,
+				0x87, 0x08, 0, 0, 0, 0, 0, 0, 0, 0,
+			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, ASDUFieldSize)
 				a := f.ASDUs[0]
-				if a.Valid || a.BadTag != 0x82 || a.BadLen != 0 {
+				if a.Valid || a.BadTag != 0x82 || a.BadLen != 0 || a.Tags.Has(0x82) {
 					t.Errorf("ASDU %+v", a)
 				}
 			},
@@ -658,9 +736,8 @@ func corruptCases() []decodeCase {
 	cases = append(cases, fixed...)
 	for _, s := range sizes {
 		cases = append(cases, decodeCase{
-			name: "неверный размер " + hexByte(s.tag) + " = " + itoa(s.len),
-			data: oneVLAN(frameSpec{apdu: savPdu(2,
-				asduWith(s.tag, make([]byte, s.len)), asdu9_2LE("OK", 1, 1))}).build(),
+			name: "неверный размер " + strconv.FormatUint(uint64(s.tag), 16) + " = " + strconv.Itoa(s.len),
+			data: encode(oneVLAN(asduWithSize(s.tag, s.len), asduLE("OK", 1, 1)), nil),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				onlyProblem(t, f, ASDUFieldSize)
 				a := f.ASDUs[0]
@@ -676,9 +753,22 @@ func corruptCases() []decodeCase {
 	return cases
 }
 
-func hexByte(b byte) string {
-	const hex = "0123456789ABCDEF"
-	return string([]byte{hex[b>>4], hex[b&0xF]})
+// asduWithSize — ASDU 9-2LE, в котором поле tag (опциональное добавляется)
+// закодировано значением размера size.
+func asduWithSize(tag byte, size int) svtest.ASDU {
+	a := asduLE("X", 1, 2)
+	switch tag {
+	case tagRefrTm:
+		a.RefrTm = make([]byte, 8)
+	case tagSmpRate:
+		a.SmpRate = new(uint16(0))
+	case tagSmpMod:
+		a.SmpMod = new(uint16(0))
+	case tagGmIdentity:
+		a.GmIdentity = make([]byte, 8)
+	}
+	a.FieldSize = map[byte]int{tag: size}
+	return a
 }
 
 // TestDecodeReset проверяет, что поля предыдущего кадра не протекают
@@ -701,15 +791,23 @@ func TestDecodeReset(t *testing.T) {
 
 // fullFrame — кадр, заполняющий как можно больше полей Frame.
 func fullFrame() []byte {
-	return frameSpec{
-		tpids: []uint16{EtherTypeQinQ, EtherTypeVLAN},
-		tcis:  []uint16{0xFFFF, 0xFFFF},
-		res1:  0xFFFF, res2: 0xFFFF, appid: 0xFFFF,
-		apdu: tlv(0x60, tlv(0x80, []byte{9}), tlv(0xA1, nil), tlv(0x9F, nil),
-			tlv(0xA2, append(append(fullASDU(2), fullASDU(1)...), manyASDU(8)[0]...))),
-		rct: &rctSpec{seq: 0xFFFF, lan: 0xF, lsdu: 1},
-		fcs: true,
-	}.build()
+	f := svtest.Frame{
+		Dst:       svtest.DstMAC,
+		Src:       svtest.SrcMAC,
+		VLANs:     []svtest.VLAN{{Priority: 7, DEI: true, VID: 4095}, {Priority: 7, DEI: true, VID: 4095}},
+		APPID:     0xFFFF,
+		Simulate:  true,
+		Reserved1: 0xFFFF,
+		Reserved2: 0xFFFF,
+		NoASDU:    9,
+		Security:  []byte{},
+		ASDUs:     []svtest.ASDU{fullASDU(0), fullASDU(1), asduLE("AME1", 0, 8)},
+		PDUExtra:  []svtest.TLV{{Tag: 0x9F}},
+		Length:    -1,
+		PRP:       &svtest.PRP{SeqNr: 0xFFFF, LanID: 0xF, LSDUSize: 1},
+		FCS:       true,
+	}
+	return setTPID(f.Encode(), 0, EtherTypeQinQ)
 }
 
 // framesEqual сравнивает кадры без учёта ёмкости ASDUs.

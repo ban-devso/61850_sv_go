@@ -1,6 +1,10 @@
 package decode
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/ban-devso/61850_sv_go/internal/svtest"
+)
 
 // maxASDUs — верхняя граница числа ASDU: каждый занимает не меньше 2 байт.
 func maxASDUs(n int) int { return n / 2 }
@@ -10,6 +14,12 @@ func FuzzDecode(f *testing.F) {
 		f.Add(tc.data)
 	}
 	f.Add(fullFrame())
+	// Первые кадры потоков кругового прохода: все LAN, HSR, FCS, паддинг.
+	for _, tc := range roundTripCases() {
+		for _, p := range svtest.Generate(tc.cfg)[:4] {
+			f.Add(p.Data)
+		}
+	}
 	var reused Frame
 	f.Fuzz(func(t *testing.T, data []byte) {
 		var fr Frame
@@ -63,13 +73,12 @@ func benchDecode(b *testing.B, data []byte) {
 
 // BenchmarkDecode — кадр 9-2LE noASDU 1, VLAN + RCT, 8 каналов.
 func BenchmarkDecode(b *testing.B) {
-	benchDecode(b, realEth0().build())
+	benchDecode(b, encode(realEth0(), nil))
 }
 
 // BenchmarkDecodeNoASDU8 — 8 ASDU по 8 каналов, VLAN + RCT.
 func BenchmarkDecodeNoASDU8(b *testing.B) {
-	benchDecode(b, oneVLAN(frameSpec{
-		apdu: savPdu(8, manyASDU(8)...),
-		rct:  &rctSpec{lan: 0xA, lsdu: -1},
-	}).build())
+	benchDecode(b, encode(oneVLAN(manyASDU(8)...), func(f *svtest.Frame) {
+		f.PRP = &svtest.PRP{LanID: svtest.LanA, LSDUSize: -1}
+	}))
 }
