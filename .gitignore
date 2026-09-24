@@ -1,0 +1,18 @@
+# Инструменты и артефакты сборки
+/bin/
+/dist/
+
+# Реальные дампы (>1 ГБ) — подключаются ссылкой, в git не хранятся
+/testdata/real
+
+# Фронтенд
+/web/node_modules/
+/web/dist/
+
+# Python-кэш эталонных скриптов
+__pycache__/
+
+# IDE и ОС
+.idea/
+.vscode/
+.DS_Store

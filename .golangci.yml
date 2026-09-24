@@ -1,0 +1,126 @@
+version: "2"  # Формат конфигурации для golangci-lint 2.x
+
+run:
+  timeout: 5m
+  relative-path-mode: gomod
+  issues-exit-code: 1
+  tests: true
+  modules-download-mode: readonly
+  build-tags:
+    - realdumps  # Тесты на реальных дампах тоже проверяются линтером
+
+output:
+  formats:
+    text:
+      print-linter-name: true
+      print-issued-lines: true
+      colors: true
+
+issues:
+  max-issues-per-linter: 0  # Без лимита — видим все проблемы
+  max-same-issues: 0
+  uniq-by-line: true
+
+linters:
+  default: standard
+  enable:
+    # === Корректность ===
+    - errcheck        # Проверяет, что ошибки не игнорируются
+    - staticcheck     # Глубокий статический анализ
+    - govet           # Встроенный инструмент Go (ловит баги)
+    - ineffassign     # Неиспользуемые присваивания
+    - unused          # Неиспользуемый код
+
+    # === Безопасность ===
+    - gosec           # Уязвимости и небезопасные практики
+    - bodyclose       # Незакрытые resp.Body в HTTP-клиентах
+
+    # === Стиль и качество ===
+    - gocritic        # Продвинутые правила качества
+    - revive          # Стиль, оформление, именование
+    - errname         # Имена ошибок должны содержать "Err"
+    - errorlint       # errors.Is/errors.As вместо прямых сравнений
+    - asciicheck      # Не-ASCII символы в идентификаторах
+
+    # === Сложность ===
+    - cyclop          # Цикломатическая сложность функций
+    - dupl            # Дублирование кода
+
+    # === Зависимости ===
+    - depguard        # Запрет устаревших/нежелательных пакетов
+
+    # === Параметры ===
+    - unparam         # Неиспользуемые параметры функций
+
+    # === Контекст ===
+    - contextcheck    # context.Context передаётся в функции
+    - containedctx    # context.Context не хранится в структурах
+
+    # === Запреты ===
+    - forbidigo       # Запрет конкретных вызовов (fmt.Print, time.Sleep)
+
+    # === Производительность (горячий путь разбора кадров) ===
+    - prealloc        # Предварительная аллокация слайсов
+    - noctx           # HTTP-запросы и слушатели только с context
+
+  disable:
+    - gocyclo  # Заменён на cyclop (более гибкий)
+    - lll      # Длина строк — часто шумный
+
+  exclusions:
+    generated: strict  # Игнорировать сгенерированный код
+    rules:
+      - path: _test\.go
+        linters:
+          - cyclop     # Тесты могут быть длинными
+          - dupl       # В тестах допустимо дублирование
+          - gosec      # Безопасность в тестах не критична
+
+  settings:
+
+    gosec:
+      config:
+        global:
+          audit: true
+          show-ignored: true
+        severity: "medium"
+        confidence: "medium"
+
+    cyclop:
+      max-complexity: 20  # Баланс: не слишком строго, но контролирует
+
+    depguard:
+      rules:
+        main:
+          deny:
+            - pkg: io/ioutil
+              desc: "Устаревший пакет io/ioutil — используй os и io"
+
+    revive:
+      severity: warning
+
+    forbidigo:
+      exclude-godoc-examples: true
+      analyze-types: true
+      forbid:
+        - pattern: '^fmt\.Print.*$'
+          msg: "Запрещено использовать fmt.Print* — используй структурированный логгер"
+        - pattern: '^time\.Sleep$'
+          msg: "Запрещено использовать time.Sleep — используй таймеры/контекст"
+        - pattern: '^http\.DefaultClient$'
+          msg: "Не используй http.DefaultClient (нет таймаутов) — создай *http.Client"
+
+formatters:
+  enable:
+    - gofumpt
+    - gci
+  settings:
+    gofumpt:
+      extra:
+        group-params: true  # Группировать соседние параметры одного типа
+    gci:
+      sections:
+        - Standard                                  # Стандартная библиотека
+        - Default                                   # Сторонние зависимости
+        - Prefix(github.com/ban-devso/61850_sv_go/) # Локальные импорты
+      no-inline-comments: false

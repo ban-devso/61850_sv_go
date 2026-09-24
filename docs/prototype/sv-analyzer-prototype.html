@@ -1,0 +1,1086 @@
+<title>Анализатор SV-дампов</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
+<style>
+:root{
+  --bg:#EDF1F3; --panel:#FFFFFF; --panel-2:#F4F7F8; --line:#D3DCE0; --grid:#E4EAED;
+  --text:#122029; --muted:#56666F; --faint:#85959D;
+  --accent:#1A6A88; --accent-2:#0F4E66; --accent-weak:#DCEDF3; --on-accent:#FFFFFF;
+  --err:#C4372F; --warn:#B07405; --ok:#2B8A55; --info:#56666F;
+  --ph-a:#C49405; --ph-b:#2E9150; --ph-c:#CC3A36; --ph-n:#3A74C9;
+  --shadow:0 1px 2px rgba(16,40,52,.06),0 10px 28px rgba(16,40,52,.10);
+  --font:"Golos Text",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#0C1316; --panel:#131C20; --panel-2:#172227; --line:#27353B; --grid:#1D2A30;
+    --text:#E1E9EC; --muted:#93A4AC; --faint:#687A82;
+    --accent:#56B0D2; --accent-2:#86CBE5; --accent-weak:#163039; --on-accent:#06151B;
+    --err:#F0675C; --warn:#E3AE3C; --ok:#5BC08A; --info:#93A4AC;
+    --ph-a:#F0C43A; --ph-b:#4CC274; --ph-c:#F06A5F; --ph-n:#6FA2F0;
+    --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.45);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#0C1316; --panel:#131C20; --panel-2:#172227; --line:#27353B; --grid:#1D2A30;
+  --text:#E1E9EC; --muted:#93A4AC; --faint:#687A82;
+  --accent:#56B0D2; --accent-2:#86CBE5; --accent-weak:#163039; --on-accent:#06151B;
+  --err:#F0675C; --warn:#E3AE3C; --ok:#5BC08A; --info:#93A4AC;
+  --ph-a:#F0C43A; --ph-b:#4CC274; --ph-c:#F06A5F; --ph-n:#6FA2F0;
+  --shadow:0 1px 2px rgba(0,0,0,.4),0 12px 32px rgba(0,0,0,.45);
+}
+[hidden]{display:none!important}
+html,body{height:100%}
+#st-table td{white-space:nowrap}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--font)}
+*{box-sizing:border-box}
+button,input,select{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}
+.muted{color:var(--muted)} .faint{color:var(--faint)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* каркас */
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100%}
+.side{background:var(--panel);border-right:1px solid var(--line);padding:18px 16px;display:flex;flex-direction:column;gap:18px;position:sticky;top:env(safe-area-inset-top,0px);align-self:start;height:100dvh;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center}
+.brand-mark{width:30px;height:30px;border-radius:7px;background:var(--accent);display:grid;place-items:center;flex:none}
+.brand-mark svg{display:block}
+.brand b{display:block;font-weight:600;letter-spacing:-.01em}
+.brand span{display:block;font-size:12px;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 11px;cursor:pointer;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:500}
+.btn.primary:hover{background:var(--accent-2);border-color:var(--accent-2);color:var(--on-accent)}
+.btn.small{padding:3px 8px;font-size:12px}
+.side h3{margin:0;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--faint)}
+.hist{display:flex;flex-direction:column;gap:4px;margin:8px 0 0;padding:0;list-style:none}
+.hist button{width:100%;text-align:left;border:1px solid transparent;background:none;border-radius:7px;padding:8px 9px;cursor:pointer;display:flex;flex-direction:column;gap:2px}
+.hist button:hover{background:var(--panel-2)}
+.hist button[aria-current="true"]{background:var(--accent-weak);border-color:color-mix(in srgb,var(--accent) 35%,transparent)}
+.hist .n{font-family:var(--mono);font-size:12px;word-break:break-all}
+.hist .m{font-size:12px;color:var(--muted)}
+.side-foot{margin-top:auto;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.side-foot p{margin:0 0 6px}
+kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-bottom-width:2px;border-radius:4px;padding:0 4px;background:var(--panel-2)}
+
+main{min-width:0;padding:18px 24px 40px;display:flex;flex-direction:column;gap:16px}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:flex-start;justify-content:space-between}
+.top h1{margin:0;font-size:19px;font-weight:600;letter-spacing:-.01em;font-family:var(--mono);word-break:break-all}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:4px;color:var(--muted);font-size:13px}
+.demo{display:inline-block;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--warn);border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:4px;padding:1px 6px;margin-left:8px;vertical-align:3px;font-family:var(--font)}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:none;padding:5px 10px;cursor:pointer;font-size:12.5px}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
+
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{border:0;background:none;padding:9px 14px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;color:var(--muted);font-weight:500;white-space:nowrap}
+.tabs button:hover{color:var(--text)}
+.tabs button[aria-selected="true"]{color:var(--text);border-bottom-color:var(--accent)}
+.tabs .cnt{font-family:var(--mono);font-size:11px;background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:0 6px;margin-left:6px;color:var(--muted)}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.panel-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;padding:12px 14px 0}
+.panel-h h2{margin:0;font-size:14px;font-weight:600}
+.panel-h p{margin:0;font-size:12.5px;color:var(--muted)}
+.panel-b{padding:12px 14px 14px}
+section[role="tabpanel"]{display:flex;flex-direction:column;gap:16px}
+
+/* KPI */
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .v{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.01em;margin-top:2px}
+.kpi .s{font-size:12px;color:var(--faint)}
+.kpi.err .v{color:var(--err)} .kpi.warn .v{color:var(--warn)}
+
+/* таймлайн */
+.tl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:0 10px}
+.tl-labels{display:flex;flex-direction:column}
+.tl-labels button{height:30px;border:0;background:none;text-align:left;padding:0 4px;cursor:pointer;display:flex;align-items:center;gap:6px;border-radius:5px;min-width:0}
+.tl-labels button:hover{background:var(--panel-2)}
+.tl-labels .sv{font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;flex:none;background:var(--ok)}
+.dot.err{background:var(--err)} .dot.warn{background:var(--warn)}
+.tl-canvas-wrap{position:relative;min-width:0}
+#tl-canvas{display:block;cursor:crosshair;touch-action:none}
+.tip{position:absolute;z-index:5;pointer-events:none;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow);border-radius:8px;padding:8px 10px;font-size:12.5px;max-width:320px}
+.tip b{font-weight:600}
+.legend-row{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted)}
+.legend-row i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.chip{display:inline-flex;align-items:center;gap:6px;background:var(--accent-weak);color:var(--text);border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:14px;padding:2px 4px 2px 10px;font-size:12.5px}
+.chip button{border:0;background:none;cursor:pointer;border-radius:50%;width:20px;height:20px;line-height:1;color:var(--muted)}
+.chip button:hover{background:var(--panel);color:var(--text)}
+
+/* таблицы */
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:12px;font-weight:500;color:var(--muted);text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap;background:var(--panel);position:sticky;top:0}
+th.sortable{cursor:pointer;user-select:none}
+th.sortable:hover{color:var(--text)}
+td{padding:7px 10px;border-bottom:1px solid var(--grid);vertical-align:top}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:var(--panel-2)}
+tr.sel td{background:var(--accent-weak)!important}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.stripe{padding:0;width:4px}
+td.stripe i{display:block;width:4px;min-height:36px;height:100%;background:var(--ok)}
+td.stripe i.err{background:var(--err)} td.stripe i.warn{background:var(--warn)}
+.sub{display:block;font-size:12px;color:var(--muted)}
+.pill{display:inline-block;font-size:11.5px;font-weight:500;border-radius:4px;padding:1px 7px;white-space:nowrap}
+.pill.err{color:var(--err);background:color-mix(in srgb,var(--err) 13%,transparent)}
+.pill.warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 15%,transparent)}
+.pill.info{color:var(--info);background:color-mix(in srgb,var(--info) 13%,transparent)}
+.pill.ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 13%,transparent)}
+.cnt-err{color:var(--err);font-weight:600} .cnt-warn{color:var(--warn);font-weight:600} .zero{color:var(--faint)}
+.code{font-family:var(--mono);font-size:12px}
+
+/* поток */
+.st-grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.st-head{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.st-head select{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 8px;font-family:var(--mono);font-size:13px}
+.readout{font-family:var(--mono);font-size:12px;color:var(--muted);min-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chart-t{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-size:12.5px;font-weight:500;margin:10px 0 2px}
+.chart-t span{font-weight:400;color:var(--muted);font-size:12px}
+.chart{min-width:0}
+.hint{font-size:12px;color:var(--faint);margin:8px 0 0}
+dl.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 12px;margin:0;font-size:13px}
+dl.kv dt{color:var(--muted)}
+dl.kv dd{margin:0;text-align:right;word-break:break-all}
+.hist-bars{display:flex;align-items:flex-end;gap:2px;height:70px;margin-top:8px}
+.hist-bars i{flex:1;background:var(--accent);opacity:.8;border-radius:2px 2px 0 0;min-height:1px}
+.hist-ax{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;color:var(--faint);margin-top:3px}
+.mini-ev{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.mini-ev button{width:100%;text-align:left;border:0;background:none;border-bottom:1px solid var(--grid);padding:7px 2px;cursor:pointer;display:grid;grid-template-columns:auto 1fr;gap:2px 8px;font-size:12.5px}
+.mini-ev button:hover{background:var(--panel-2)}
+.mini-ev .t{grid-column:2;color:var(--muted);font-family:var(--mono);font-size:11.5px}
+
+/* события */
+.filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.filters input[type="search"],.filters select{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:6px 9px;font-size:13px}
+.filters input[type="search"]{min-width:0;width:220px;max-width:100%}
+.toggle{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--panel);border-radius:14px;padding:3px 10px;cursor:pointer;font-size:12.5px}
+.toggle[aria-pressed="false"]{opacity:.5}
+.toggle i{width:8px;height:8px;border-radius:50%}
+.ev-desc{min-width:260px}
+.foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;padding:10px 14px;font-size:12px;color:var(--muted)}
+
+/* осциллограмма */
+.osc-ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+.osc-ctl label{font-size:12.5px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
+.osc-ctl input,.osc-ctl select{border:1px solid var(--line);background:var(--panel);border-radius:7px;padding:5px 8px;font-family:var(--mono);font-size:12.5px}
+.osc-ctl input{width:96px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.q-good{color:var(--ok)} .q-bad{color:var(--warn)}
+
+/* uPlot (минимальная база стилей библиотеки) */
+.uplot,.uplot *,.uplot *::before,.uplot *::after{box-sizing:border-box}
+.uplot{font-family:var(--font);line-height:1.5;width:min-content}
+.u-wrap{position:relative;user-select:none}
+.u-over,.u-under{position:absolute}
+.u-under{overflow:hidden}
+.uplot canvas{display:block;position:relative;width:100%;height:100%}
+.u-axis{position:absolute}
+.u-legend{font-size:12px;margin:4px 0 0;text-align:left;font-family:var(--mono)}
+.u-inline{display:block}
+.u-inline *{display:inline-block}
+.u-inline tr{margin-right:14px}
+.u-legend th{font-weight:500}
+.u-legend th>*{vertical-align:middle;display:inline-block}
+.u-legend .u-marker{width:10px;height:10px;margin-right:5px;background-clip:padding-box!important;border-radius:2px}
+.u-inline.u-live th::after{content:":";vertical-align:middle}
+.u-inline:not(.u-live) .u-value{display:none}
+.u-series>*{padding:2px}
+.u-series th{cursor:pointer}
+.u-legend .u-off>*{opacity:.3}
+.u-select{background:color-mix(in srgb,var(--accent) 16%,transparent);position:absolute;pointer-events:none}
+.u-cursor-x,.u-cursor-y{position:absolute;left:0;top:0;pointer-events:none;will-change:transform}
+.u-hz .u-cursor-x,.u-vt .u-cursor-y{height:100%;border-right:1px dashed var(--faint)}
+.u-hz .u-cursor-y,.u-vt .u-cursor-x{width:100%;border-bottom:1px dashed var(--faint)}
+.u-cursor-pt{position:absolute;top:0;left:0;border-radius:50%;border:0 solid;pointer-events:none;will-change:transform;background-clip:padding-box!important}
+.u-axis.u-off,.u-select.u-off,.u-cursor-x.u-off,.u-cursor-y.u-off,.u-cursor-pt.u-off{display:none}
+.nolib{padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--line);border-radius:8px}
+
+/* модальное окно и тост */
+.overlay{position:fixed;inset:0;background:color-mix(in srgb,#000 45%,transparent);display:grid;place-items:center;padding:16px;z-index:50}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);width:min(560px,100%);padding:18px}
+.modal h2{margin:0 0 4px;font-size:16px}
+.drop{margin-top:14px;border:2px dashed var(--line);border-radius:10px;padding:26px 16px;text-align:center;display:flex;flex-direction:column;gap:10px;align-items:center}
+.drop.over{border-color:var(--accent);background:var(--accent-weak)}
+.bar{height:8px;background:var(--panel-2);border:1px solid var(--line);border-radius:5px;overflow:hidden;margin:14px 0 8px}
+.bar i{display:block;height:100%;background:var(--accent);width:0}
+.stages{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.stages span{font-size:12px;border:1px solid var(--line);border-radius:12px;padding:1px 9px;color:var(--faint)}
+.stages span.on{color:var(--accent);border-color:var(--accent)}
+.stages span.done{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 50%,transparent)}
+.modal-f{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.toast{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--text);color:var(--bg);border-radius:8px;padding:10px 14px;max-width:min(440px,calc(100% - 32px));font-size:13px;box-shadow:var(--shadow)}
+.toast code{font-family:var(--mono);font-size:12px;user-select:all;word-break:break-all}
+
+@media (max-width:1180px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.st-grid{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:860px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line)}
+  .side-foot,.side .hist-wrap{display:none}
+  main{padding:16px 16px 32px}
+  .tl{grid-template-columns:96px minmax(0,1fr)}
+  .tl-labels .sv{font-size:11px}
+}
+@media (max-width:520px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="20" height="20" viewBox="0 0 20 20"><path d="M1 10 Q3.5 2 6 10 T11 10 T16 10 T19 10" fill="none" stroke="currentColor" stroke-width="1.8" style="color:var(--on-accent)"/><circle cx="6" cy="10" r="1.4" fill="currentColor" style="color:var(--on-accent)"/><circle cx="11" cy="10" r="1.4" fill="currentColor" style="color:var(--on-accent)"/><circle cx="16" cy="10" r="1.4" fill="currentColor" style="color:var(--on-accent)"/></svg>
+      </div>
+      <div><b>SV Анализатор</b><span>IEC 61850-9-2 · pcap / pcapng</span></div>
+    </div>
+    <button class="btn primary" id="new-btn" type="button">+ Новый анализ</button>
+    <div class="hist-wrap">
+      <h3>Анализы</h3>
+      <ul class="hist" id="hist"></ul>
+    </div>
+    <div class="side-foot">
+      <p><b>Прототип интерфейса.</b> Данные сгенерированы, анализ и экспорт имитируются.</p>
+      <p>На вкладке «События»: <kbd>j</kbd> <kbd>k</kbd> — по событиям, <kbd>Enter</kbd> — открыть поток.</p>
+    </div>
+  </aside>
+
+  <main>
+    <header class="top">
+      <div>
+        <h1 id="file-name">ps110_bay3_2022-10-29.pcapng<span class="demo">демо-данные</span></h1>
+        <div class="meta" id="file-meta"></div>
+      </div>
+      <div class="tools">
+        <div class="seg" role="group" aria-label="Часовой пояс">
+          <button type="button" id="tz-local" aria-pressed="true">МСК</button>
+          <button type="button" id="tz-utc" aria-pressed="false">UTC</button>
+        </div>
+        <button class="btn" type="button" data-export="xlsx">Экспорт xlsx</button>
+        <button class="btn" type="button" data-export="json">JSON</button>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" type="button" data-tab="overview" aria-selected="true">Обзор</button>
+      <button role="tab" type="button" data-tab="stream" aria-selected="false">Поток</button>
+      <button role="tab" type="button" data-tab="events" aria-selected="false">События<span class="cnt" id="ev-cnt"></span></button>
+      <button role="tab" type="button" data-tab="osc" aria-selected="false">Осциллограмма</button>
+    </nav>
+
+    <!-- ОБЗОР -->
+    <section role="tabpanel" id="tab-overview">
+      <div class="kpis" id="kpis"></div>
+
+      <div class="panel">
+        <div class="panel-h">
+          <h2>Карта событий по времени захвата</h2>
+          <div id="range-chip-ov"></div>
+        </div>
+        <div class="panel-b">
+          <div class="tl">
+            <div class="tl-labels" id="tl-labels"></div>
+            <div class="tl-canvas-wrap" id="tl-wrap"><canvas id="tl-canvas"></canvas><div class="tip" id="tl-tip" hidden></div></div>
+          </div>
+          <div class="legend-row" style="margin-top:10px">
+            <span><i style="background:var(--err)"></i>ошибка</span>
+            <span><i style="background:var(--warn)"></i>предупреждение</span>
+            <span><i style="background:var(--info)"></i>информация</span>
+            <span>Широкая заливка — длительное состояние. Протяните мышью — отфильтровать интервал, клик по отметке — открыть поток.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-h"><h2>Потоки</h2><p>Клик по строке — карточка потока</p></div>
+        <div class="panel-b" style="padding-inline:0;padding-bottom:4px">
+          <div class="tw"><table id="st-table"></table></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ПОТОК -->
+    <section role="tabpanel" id="tab-stream" hidden>
+      <div class="st-head">
+        <select id="st-sel" aria-label="Поток"></select>
+        <span id="st-badges"></span>
+        <button class="btn small" type="button" id="st-reset">Весь дамп</button>
+        <button class="btn small" type="button" id="st-osc">Осциллограмма окна</button>
+        <span class="muted" id="st-window" style="font-size:12.5px"></span>
+      </div>
+      <div class="st-grid">
+        <div class="panel"><div class="panel-b">
+          <div class="readout" id="readout">Наведите курсор на график. Выделите участок мышью — увеличить, двойной клик — сбросить.</div>
+          <div class="chart-t">Интервал между кадрами Δt <span>мкс, лог. шкала · полоса = min…max на интервал</span></div>
+          <div class="chart" id="ch-dt"></div>
+          <div class="chart-t">Отклонение smpCnt от ожидаемого <span>отсчёты: + пропуск, − повтор/скачок назад</span></div>
+          <div class="chart" id="ch-dev"></div>
+          <div class="chart-t">Состояние <span>синхронизация и присутствие кадров по сетям PRP</span></div>
+          <div class="chart" id="ch-state"></div>
+          <div class="chart-t">Момент smpCnt = 0 относительно начала секунды <span>мкс</span></div>
+          <div class="chart" id="ch-zero"></div>
+          <p class="hint">Ряды прорежены до 8 000 точек: min и max на интервал 2,5 мс. В приложении при увеличении сервер догружает кадры целиком.</p>
+        </div></div>
+        <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+          <div class="panel"><div class="panel-h"><h2>Параметры</h2></div><div class="panel-b"><dl class="kv" id="st-params"></dl></div></div>
+          <div class="panel"><div class="panel-h"><h2>Интервалы Δt</h2></div><div class="panel-b">
+            <dl class="kv" id="st-stats"></dl>
+            <div class="hist-bars" id="st-hist"></div>
+            <div class="hist-ax"><span>−12</span><span>номинал</span><span>+12 мкс</span></div>
+          </div></div>
+          <div class="panel"><div class="panel-h"><h2>События потока</h2></div><div class="panel-b"><ul class="mini-ev" id="st-events"></ul></div></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- СОБЫТИЯ -->
+    <section role="tabpanel" id="tab-events" hidden>
+      <div class="filters">
+        <input type="search" id="f-q" placeholder="Поиск по описанию, svID, коду" aria-label="Поиск">
+        <select id="f-sid" aria-label="Поток"></select>
+        <select id="f-code" aria-label="Код события"></select>
+        <span id="f-sev"></span>
+        <span id="range-chip-ev"></span>
+      </div>
+      <div class="panel">
+        <div class="tw"><table id="ev-table"></table></div>
+        <div class="foot"><span id="ev-foot"></span><span>Повторяющиеся события схлопнуты в интервалы. В приложении — серверная пагинация.</span></div>
+      </div>
+    </section>
+
+    <!-- ОСЦИЛЛОГРАММА -->
+    <section role="tabpanel" id="tab-osc" hidden>
+      <div class="panel"><div class="panel-b" style="display:flex;flex-direction:column;gap:10px">
+        <div class="osc-ctl">
+          <select id="o-sid" aria-label="Поток"></select>
+          <label>Начало, с <input type="number" id="o-t0" step="0.001" min="0" max="19.8"></label>
+          <label>Окно <select id="o-len"><option value="0.02">20 мс</option><option value="0.06" selected>60 мс</option><option value="0.2">200 мс</option></select></label>
+          <span class="presets" id="o-presets"></span>
+        </div>
+        <div class="muted" style="font-size:12.5px">Значения по 9-2LE: ток INT32 × 1 мА, напряжение × 10 мВ. Разрывы на кривых — отсутствующие отсчёты. Цвета фаз — по ГОСТ: A жёлтый, B зелёный, C красный.</div>
+      </div></div>
+      <div class="st-grid">
+        <div class="panel"><div class="panel-b">
+          <div class="chart-t">Токи <span>А</span></div>
+          <div class="chart" id="ch-i"></div>
+          <div class="chart-t">Напряжения <span>кВ</span></div>
+          <div class="chart" id="ch-u"></div>
+        </div></div>
+        <div class="panel"><div class="panel-h"><h2>Окно</h2><p id="o-freq"></p></div><div class="panel-b" style="padding-inline:0">
+          <div class="tw"><table id="o-table"></table></div>
+        </div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="overlay" id="modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+    <h2 id="m-title">Новый анализ</h2>
+    <div class="muted" style="font-size:13px">Файл читается потоком прямо из загрузки и на диск не сохраняется.</div>
+    <div id="m-pick">
+      <div class="drop" id="drop">
+        <div>Перетащите сюда <b>.pcap</b> или <b>.pcapng</b></div>
+        <div class="muted" style="font-size:12.5px">Можно пару файлов с двух сетей PRP, например eth0_… и eth1_…</div>
+        <label class="btn"><input type="file" id="m-file" accept=".pcap,.pcapng,.cap" multiple hidden>Выбрать файл</label>
+      </div>
+      <div class="modal-f">
+        <button class="btn" type="button" id="m-cancel">Отмена</button>
+        <button class="btn primary" type="button" id="m-sample">Запустить на примере</button>
+      </div>
+    </div>
+    <div id="m-run" hidden>
+      <div class="mono" id="m-fname" style="margin-top:14px"></div>
+      <div class="bar"><i id="m-bar"></i></div>
+      <div class="mono muted" id="m-stat"></div>
+      <div class="stages" id="m-stages"><span>Чтение pcapng</span><span>Разбор SV / PRP</span><span>Детекторы</span><span>Сводка</span></div>
+      <div class="modal-f"><button class="btn" type="button" id="m-stop">Остановить</button></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(() => {
+"use strict";
+const $ = s => document.querySelector(s);
+const DUR = 20;
+const BASE = 23*3600 + 54*60 + 13.087512; // начало захвата, МСК
+const MONOF = '"JetBrains Mono", ui-monospace, Menlo, Consolas, monospace';
+const hasPlot = typeof window.uPlot === "function";
+
+/* ---------- утилиты ---------- */
+function rng(seed){return function(){seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function gauss(r){let u=0;while(!u)u=r();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*r())}
+function hash(s){let h=2166136261;for(const ch of s){h^=ch.charCodeAt(0);h=Math.imul(h,16777619)}return h>>>0}
+const nf = new Intl.NumberFormat("ru-RU");
+const fmtN = n => nf.format(n);
+const fmtD = (v,d) => v.toLocaleString("ru-RU",{minimumFractionDigits:d,maximumFractionDigits:d});
+const p2 = n => String(n).padStart(2,"0");
+function clock(t){
+  const day = 86400e6;
+  let us = Math.round((BASE + t - (state.utc ? 10800 : 0))*1e6);
+  us = ((us % day) + day) % day;
+  const h = Math.floor(us/3600e6), m = Math.floor(us%3600e6/60e6), s = Math.floor(us%60e6/1e6), f = us%1e6;
+  return `${p2(h)}:${p2(m)}:${p2(s)}.${String(f).padStart(6,"0")}`;
+}
+function dur(sec){
+  if (sec < 1e-3) return `${fmtN(Math.round(sec*1e6))} мкс`;
+  if (sec < 1) return `${fmtD(sec*1e3,1)} мс`;
+  return `${fmtD(sec,3)} с`;
+}
+function tok(){const cs=getComputedStyle(document.documentElement);return k=>cs.getPropertyValue("--"+k).trim()}
+function alpha(hex,a){const h=hex.replace("#","");const n=parseInt(h.length===3?h.split("").map(x=>x+x).join(""):h,16);return `rgba(${n>>16&255},${n>>8&255},${n&255},${a})`}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
+let toastT;
+function toast(html,ms=3800){const t=$("#toast");t.innerHTML=html;t.hidden=false;clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,ms)}
+
+/* ---------- демо-данные ---------- */
+const STREAMS = [
+  {id:"s1",svID:"0024PAS001",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"9c:d3:32:00:ab:01",vendor:"PLC Technology Ltd",vlan:1,prio:6,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:true,confRev:"1",datSet:"PAS001MU/LLN0$PhsMeas1",sigma:1.6,load:385},
+  {id:"s2",svID:"0024PAS002",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"9c:d3:32:00:ab:02",vendor:"PLC Technology Ltd",vlan:1,prio:6,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:true,confRev:"1",datSet:"PAS002MU/LLN0$PhsMeas1",sigma:1.7,load:212},
+  {id:"s3",svID:"0024PAS003",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"9c:d3:32:00:ab:03",vendor:"PLC Technology Ltd",vlan:1,prio:6,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:true,confRev:"2",datSet:"PAS003MU/LLN0$PhsMeas1",sigma:1.5,load:640},
+  {id:"s4",svID:"0024PAS004",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"9c:d3:32:00:ab:04",vendor:"PLC Technology Ltd",vlan:1,prio:6,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:true,confRev:"1",datSet:"PAS004MU/LLN0$PhsMeas1",sigma:2.1,load:98},
+  {id:"s5",svID:"0025MU01_SV",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"02:5a:11:00:00:10",vendor:"локально администрируемый",vlan:2,prio:6,rate:4800,rateSrc:"макс. smpCnt = 4 799",noASDU:2,prp:false,confRev:"7",datSet:"MU01/LLN0$PhsMeas1",sigma:4,load:150},
+  {id:"s6",svID:"0025MU02_SV",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"02:5a:11:00:00:11",vendor:"локально администрируемый",vlan:2,prio:6,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:true,confRev:"7",datSet:"MU02/LLN0$PhsMeas1",sigma:1.9,load:305},
+  {id:"s7",svID:"0026MU01",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"9c:d3:32:00:ac:20",vendor:"PLC Technology Ltd",vlan:1,prio:6,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:true,confRev:"3 → 4",datSet:"MU0126/LLN0$PhsMeas1",sigma:1.8,load:470},
+  {id:"s8",svID:"0027TEST_SV",appid:0x4000,dst:"01:0c:cd:04:00:00",src:"02:00:00:00:00:30",vendor:"локально администрируемый",vlan:1,prio:0,rate:4000,rateSrc:"макс. smpCnt = 3 999",noASDU:1,prp:false,confRev:"1",datSet:"TESTMU/LLN0$PhsMeas1",sigma:2.4,load:50}
+];
+const S = id => STREAMS.find(s => s.id === id);
+const TOTAL_FPS = STREAMS.reduce((a,s)=>a + s.rate/s.noASDU*(s.prp?2:1), 0);
+const frameAt = t => Math.floor(t*TOTAL_FPS) + 1;
+
+const CODES = {
+  STREAM_LOST:"Потеря потока", SMPCNT_GAP:"Пропуск отсчётов", SMPCNT_BACK:"Скачок smpCnt назад", DUPLICATE:"Дубли кадров",
+  TIME_JITTER:"Джиттер", SYNC_CHANGE:"Смена синхронизации", SMPCNT0_DRIFT:"Дрейф smpCnt = 0", PRP_LAN_MISSING:"Нет дубля PRP",
+  PRP_SEQ_GAP:"Разрыв SeqNr PRP", CONFREV_CHANGE:"Смена confRev", QUALITY:"Качество", SIMULATION:"Симуляция",
+  VLAN_PRIORITY:"Приоритет VLAN", SYNC_LOCAL:"Локальная синхронизация",
+  PUBLISHER_PAUSE:"Пауза публикации", SMPCNT0_PHASE:"Сдвиг фазы smpCnt = 0", CAPTURE_LOSS:"Потери при старте захвата"
+};
+const SEV = {err:"Ошибка", warn:"Предупр.", info:"Инфо"};
+const SEVC = {err:"err", warn:"warn", info:"info"};
+const SEVR = {err:0, warn:1, info:2};
+
+const EV = [];
+function ev(sid,code,sev,t0,t1,frames,desc,meta={}){EV.push({sid,code,sev,t0,t1,frames,desc,meta})}
+// сбой коммутатора в 7,412 с — задел три потока
+ev("s1","STREAM_LOST","err",7.41203,7.42128,0,"Нет кадров 9,25 мс ни по одной из сетей; допустимо 1,25 мс (5 × Δt)");
+ev("s1","SMPCNT_GAP","err",7.42128,7.42128,1,"smpCnt 1649 → 1686: потеряно 36 отсчётов",{lost:36});
+ev("s2","STREAM_LOST","err",7.41198,7.42148,0,"Нет кадров 9,50 мс ни по одной из сетей; допустимо 1,25 мс (5 × Δt)");
+ev("s2","SMPCNT_GAP","err",7.42148,7.42148,1,"smpCnt 1647 → 1685: потеряно 37 отсчётов",{lost:37});
+ev("s3","PRP_LAN_MISSING","err",7.41201,7.42132,37,"37 отсчётов пришли только по LAN B. Поток не прерывался — PRP отработал");
+// LAN B у PAS003
+ev("s3","PRP_LAN_MISSING","err",11.20431,13.86112,10628,"10 628 отсчётов пришли только по LAN A (2,657 с). Проверьте порт LAN B");
+ev("s3","PRP_SEQ_GAP","warn",13.86112,13.86112,1,"LAN B: SeqNr 18 204 → 28 833 после восстановления");
+// пауза публикации: smpCnt непрерывен, кадров нет ровно секунду
+ev("s1","PUBLISHER_PAUSE","err",12.00031,13.00101,0,"Нет кадров 1000,7 мс по обеим сетям, smpCnt непрерывен (3998 → 3999). MU не передавал — сеть ни при чём, PRP SeqNr вырос на 1");
+// разрывы в первые 50 мс записи
+[["s2",11],["s3",9],["s5",6]].forEach(([sid,n])=>ev(sid,"CAPTURE_LOSS","info",0.0012,0.0412,n,`Разрыв smpCnt в первые 50 мс записи сразу у 3 потоков: потеряно ${n} отсчётов. Артефакт старта захвата`,{lost:n}));
+// фаза smpCnt = 0 относительно остальных MU
+ev("s6","SMPCNT0_PHASE","warn",0,DUR,20,"smpCnt = 0 приходит на 500 мкс (2 отсчёта) позже, чем у остальных потоков, при smpSynch = Global");
+// PAS004 теряет PTP
+ev("s4","SYNC_CHANGE","err",14.90210,14.90210,1,"Global → Local: MU потерял PTP и перешёл в holdover");
+ev("s4","SMPCNT0_DRIFT","warn",15.0,17.0,3,"smpCnt = 0 уходит от начала секунды: +6, +19, +33 мкс");
+ev("s4","SYNC_CHANGE","info",17.30071,17.30071,1,"Local → Global: синхронизация восстановлена");
+ev("s4","SMPCNT_BACK","err",17.30071,17.30071,1,"smpCnt 1203 → 0: MU выровнял счётчик по секунде при возврате к Global",{back:-1204});
+// 96 отсчётов/период, noASDU = 2: разовые выбросы Δt
+{const r=rng(77);for(let i=0;i<23;i++){const t=0.4+r()*19.2;const d=Math.round(740+r()*420);ev("s5","TIME_JITTER","warn",t,t+d/1e6,1,`Δt = ${fmtN(d)} мкс при номинале 417 мкс, допуск +300 мкс`,{dt:d})}}
+// петля/зеркалирование
+ev("s6","DUPLICATE","err",3.10042,3.11867,73,"73 кадра LAN A повторены дважды с Δt ≈ 3 мкс. Похоже на петлю или зеркалирование порта",{dup:true});
+// перезапуск MU
+ev("s7","STREAM_LOST","err",8.99912,9.04806,0,"Нет кадров 48,9 мс ни по одной из сетей: перезапуск MU");
+ev("s7","SMPCNT_BACK","err",9.04806,9.04806,1,"smpCnt 3996 → 0 после перезапуска",{back:-3997});
+ev("s7","CONFREV_CHANGE","warn",9.04806,9.04806,1,"confRev 3 → 4: MU загрузил новую конфигурацию");
+ev("s7","SYNC_CHANGE","err",9.04806,9.04806,1,"Global → NoSync после перезапуска");
+ev("s7","QUALITY","warn",9.04806,9.31020,1049,"Ua, Ub, Uc: validity = questionable, oldData");
+ev("s7","SYNC_CHANGE","info",9.31020,9.31020,1,"NoSync → Global: синхронизация восстановлена");
+// тестовый поток
+ev("s8","SIMULATION","warn",0,DUR,80000,"Бит simulation (Reserved1, бит 15) выставлен во всех кадрах");
+ev("s8","QUALITY","warn",0,DUR,80000,"Все каналы: флаг test");
+ev("s8","VLAN_PRIORITY","info",0,DUR,80000,"Приоритет 802.1Q = 0, у остальных SV-потоков — 6. Проверьте настройку MU");
+ev("s8","SYNC_LOCAL","info",0,DUR,80000,"smpSynch = Local весь дамп: поток не привязан к общему времени");
+EV.sort((a,b)=>a.t0-b.t0 || SEVR[a.sev]-SEVR[b.sev]);
+EV.forEach((e,i)=>{e.id=i+1;e.f0=frameAt(e.t0);e.f1=Math.max(e.f0,frameAt(e.t1))});
+
+const GAP = new Set(["STREAM_LOST","PUBLISHER_PAUSE"]);
+const gapsOf = sid => EV.filter(e=>e.sid===sid && GAP.has(e.code));
+const lostAt = (s,t) => gapsOf(s.id).some(g=>t>=g.t0 && t<g.t1);
+function synchAt(s,t){
+  if (s.id==="s4") return t<14.9021?"G":(t<17.30071?"L":"G");
+  if (s.id==="s7") return (t>=9.04806 && t<9.3102)?"N":"G";
+  if (s.id==="s8") return "L";
+  return "G";
+}
+function lanAt(s,t,lan){
+  if (lostAt(s,t)) return false;
+  if (s.id==="s3"){
+    if (lan==="A" && t>=7.41201 && t<7.42132) return false;
+    if (lan==="B" && t>=11.20431 && t<13.86112) return false;
+  }
+  return true;
+}
+// производные метрики потока
+STREAMS.forEach(s=>{
+  const fps = s.rate/s.noASDU;
+  let frames = fps*DUR*(s.prp?2:1);
+  gapsOf(s.id).forEach(g=>frames -= (g.t1-g.t0)*fps*(s.prp?2:1));
+  if (s.id==="s3") frames -= 37 + 10628;
+  if (s.id==="s6") frames += 73;
+  s.frames = Math.round(frames);
+  s.asdu = Math.round(frames*s.noASDU/(s.prp?2:1));
+  let g=0; const N=4000; for(let i=0;i<N;i++){ if(synchAt(s,(i+.5)*DUR/N)==="G") g++; }
+  s.globalPct = g/N*100;
+  s.synchFirst = {G:"Global",L:"Local",N:"NoSync"}[synchAt(s,0)];
+  s.synchLast = {G:"Global",L:"Local",N:"NoSync"}[synchAt(s,DUR-1e-6)];
+});
+const TOTAL_FRAMES = STREAMS.reduce((a,s)=>a+s.frames,0);
+
+/* ---------- состояние ---------- */
+const state = {tab:"overview", utc:false, range:null, sort:{k:"err",d:-1}, sid:"s2", zoom:null,
+  sel:0, f:{q:"",sid:"",code:"",sev:{err:true,warn:true,info:true}}, osc:{sid:"s1",t0:7.405,len:0.06}};
+const inRange = e => !state.range || (e.t1 >= state.range[0] && e.t0 <= state.range[1]);
+function worst(sid){const es=EV.filter(e=>e.sid===sid&&inRange(e));if(es.some(e=>e.sev==="err"))return"err";if(es.some(e=>e.sev==="warn"))return"warn";return"ok"}
+const count = (sid,sev) => EV.filter(e=>e.sid===sid && e.sev===sev && inRange(e)).length;
+
+/* ---------- шапка, история ---------- */
+function renderHeader(){
+  $("#file-meta").innerHTML = [
+    `<span>29.10.2022 ${clock(0).slice(0,12)} ${state.utc?"UTC":"МСК"}</span>`,
+    `<span>длительность ${fmtD(DUR,3)} с</span>`,
+    `<span>pcapng · Ethernet · без FCS</span>`,
+    `<span>152,4 МБ</span>`,
+    `<span>${fmtN(TOTAL_FRAMES)} кадров SV</span>`
+  ].join("");
+  $("#tz-local").setAttribute("aria-pressed", String(!state.utc));
+  $("#tz-utc").setAttribute("aria-pressed", String(state.utc));
+}
+const HIST = [
+  {n:"ps110_bay3_2022-10-29.pcapng", m:"8 потоков · 152,4 МБ · сегодня", cur:true},
+  {n:"eth1_dump_23_54_13_29-10-2022.pcap", m:"пример записи истории"},
+  {n:"tavriya/RAS/capture.pcapng", m:"пример записи истории"}
+];
+function renderHist(){
+  $("#hist").innerHTML = HIST.map((h,i)=>`<li><button type="button" data-h="${i}" aria-current="${!!h.cur}"><span class="n">${esc(h.n)}</span><span class="m">${esc(h.m)}</span></button></li>`).join("");
+}
+
+/* ---------- обзор ---------- */
+function renderKpis(){
+  const err = EV.filter(e=>e.sev==="err"&&inRange(e)).length, warn = EV.filter(e=>e.sev==="warn"&&inRange(e)).length;
+  const sync = STREAMS.reduce((a,s)=>a+s.globalPct,0)/STREAMS.length;
+  const bad = STREAMS.filter(s=>worst(s.id)==="err").length;
+  const k = [
+    {l:"Потоки",v:STREAMS.length,s:`${bad} с ошибками`},
+    {l:"Кадры SV",v:fmtN(TOTAL_FRAMES),s:`${fmtN(Math.round(TOTAL_FPS))} кадр/с`},
+    {l:"Длительность",v:fmtD(DUR,3)+" с",s:clock(0).slice(0,8)+" – "+clock(DUR).slice(0,8)},
+    {l:"Ошибки",v:err,s:state.range?"в выбранном интервале":"интервалов событий",c:"err"},
+    {l:"Предупреждения",v:warn,s:state.range?"в выбранном интервале":"интервалов событий",c:"warn"},
+    {l:"В синхронизации",v:fmtD(sync,1)+" %",s:"время в smpSynch = Global"}
+  ];
+  $("#kpis").innerHTML = k.map(x=>`<div class="kpi ${x.c||""}"><div class="l">${x.l}</div><div class="v">${x.v}</div><div class="s">${x.s}</div></div>`).join("");
+}
+function rangeChip(){
+  if (!state.range) return "";
+  const [a,b] = state.range;
+  return `<span class="chip">Интервал ${fmtD(a,3)}–${fmtD(b,3)} с · ${clock(a).slice(0,12)} <button type="button" data-clear-range aria-label="Сбросить интервал">✕</button></span>`;
+}
+function renderRangeChips(){ $("#range-chip-ov").innerHTML = rangeChip(); $("#range-chip-ev").innerHTML = rangeChip(); }
+
+function renderTlLabels(){
+  $("#tl-labels").innerHTML = STREAMS.map(s=>`<button type="button" data-open="${s.id}" title="${esc(s.svID)}"><span class="dot ${worst(s.id)}"></span><span class="sv">${esc(s.svID)}</span></button>`).join("");
+}
+const RH = 30;
+let brush = null, hoverEv = null;
+function tlGeom(){ const W = $("#tl-wrap").clientWidth; return {W, X:t=>t/DUR*(W-1), T:x=>Math.max(0,Math.min(DUR,x/(W-1)*DUR))}; }
+function drawTimeline(){
+  const cv = $("#tl-canvas"); const {W,X} = tlGeom(); if (!W) return;
+  const H = STREAMS.length*RH + 22, dpr = window.devicePixelRatio||1;
+  cv.width = W*dpr; cv.height = H*dpr; cv.style.width = W+"px"; cv.style.height = H+"px";
+  const ctx = cv.getContext("2d"), c = tok(); ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
+  STREAMS.forEach((s,i)=>{ if(i%2){ctx.fillStyle=c("panel-2");ctx.fillRect(0,i*RH,W,RH);} });
+  const step = W<420?5:(W<760?2:1);
+  ctx.font = `11px ${MONOF}`; ctx.textAlign = "center"; ctx.lineWidth = 1;
+  for (let t=0;t<=DUR;t+=step){
+    const x = Math.round(X(t))+.5;
+    ctx.strokeStyle = c("grid"); ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,STREAMS.length*RH); ctx.stroke();
+    ctx.fillStyle = c("faint"); ctx.fillText(String(t), Math.min(W-8,Math.max(8,x)), H-6);
+  }
+  const evs = [...EV].sort((a,b)=>(b.t1-b.t0)-(a.t1-a.t0) || SEVR[b.sev]-SEVR[a.sev]);
+  evs.forEach(e=>{
+    const i = STREAMS.findIndex(s=>s.id===e.sid), y = i*RH, x0 = X(e.t0), x1 = X(e.t1), col = c(SEVC[e.sev]);
+    const dim = state.range && !inRange(e) ? .35 : 1;
+    ctx.globalAlpha = dim;
+    if (e.t1-e.t0 > 1){
+      ctx.fillStyle = alpha(col,.16); ctx.fillRect(x0,y+3,Math.max(2,x1-x0),RH-6);
+      ctx.fillStyle = col; ctx.fillRect(x0,y+RH-6,Math.max(2,x1-x0),3);
+    } else {
+      const w = Math.max(3,x1-x0);
+      ctx.fillStyle = col; ctx.fillRect(Math.round(x0-(w===3?1:0)), y+6, w, RH-16);
+    }
+    ctx.globalAlpha = 1;
+    if (hoverEv===e){ ctx.strokeStyle=c("text"); ctx.lineWidth=1.5; ctx.strokeRect(Math.round(x0)-2.5,y+3.5,Math.max(5,x1-x0)+4,RH-7); ctx.lineWidth=1; }
+  });
+  const r = brush ? [Math.min(brush.a,brush.b),Math.max(brush.a,brush.b)] : (state.range ? state.range.map(X) : null);
+  if (r){
+    ctx.fillStyle = alpha(c("accent"),.14); ctx.fillRect(r[0],0,r[1]-r[0],STREAMS.length*RH);
+    ctx.strokeStyle = c("accent"); ctx.beginPath(); ctx.moveTo(r[0]+.5,0); ctx.lineTo(r[0]+.5,STREAMS.length*RH); ctx.moveTo(r[1]-.5,0); ctx.lineTo(r[1]-.5,STREAMS.length*RH); ctx.stroke();
+  }
+}
+function hitTest(x,y){
+  const {X} = tlGeom(); const i = Math.floor(y/RH); const s = STREAMS[i]; if (!s) return null;
+  const c = EV.filter(e=>e.sid===s.id && x>=X(e.t0)-4 && x<=Math.max(X(e.t1),X(e.t0)+3)+4);
+  c.sort((a,b)=>SEVR[a.sev]-SEVR[b.sev] || (a.t1-a.t0)-(b.t1-b.t0));
+  return c[0] || null;
+}
+function bindTimeline(){
+  const cv = $("#tl-canvas"), tip = $("#tl-tip");
+  cv.addEventListener("pointerdown", e=>{ brush = {a:e.offsetX,b:e.offsetX}; cv.setPointerCapture(e.pointerId); });
+  cv.addEventListener("pointermove", e=>{
+    if (brush){ brush.b = Math.max(0,Math.min(cv.clientWidth,e.offsetX)); tip.hidden = true; drawTimeline(); return; }
+    const h = hitTest(e.offsetX,e.offsetY);
+    if (h !== hoverEv){ hoverEv = h; drawTimeline(); }
+    if (h){
+      const s = S(h.sid);
+      tip.innerHTML = `<div style="display:flex;gap:6px;align-items:center;margin-bottom:4px"><span class="pill ${h.sev}">${SEV[h.sev]}</span><b>${CODES[h.code]}</b></div>
+        <div class="mono">${esc(s.svID)} · ${clock(h.t0)}${h.t1>h.t0?` · ${dur(h.t1-h.t0)}`:""}</div>
+        <div style="margin-top:4px">${esc(h.desc)}</div><div class="faint" style="margin-top:4px">Клик — открыть поток на этом месте</div>`;
+      tip.hidden = false;
+      const w = cv.clientWidth, tx = e.offsetX + 14 + 320 > w ? Math.max(0,e.offsetX - 334) : e.offsetX + 14;
+      tip.style.left = tx+"px"; tip.style.top = (e.offsetY + 14)+"px";
+    } else tip.hidden = true;
+  });
+  cv.addEventListener("pointerleave", ()=>{ if(!brush){hoverEv=null;tip.hidden=true;drawTimeline();} });
+  cv.addEventListener("pointerup", e=>{
+    if (!brush) return;
+    const d = Math.abs(brush.b-brush.a); const {T} = tlGeom();
+    if (d > 4){ state.range = [T(Math.min(brush.a,brush.b)), T(Math.max(brush.a,brush.b))]; brush = null; refreshRange(); }
+    else { brush = null; const h = hitTest(e.offsetX,e.offsetY); if (h) openEvent(h); else drawTimeline(); }
+  });
+}
+function refreshRange(){ renderKpis(); renderRangeChips(); renderTlLabels(); renderStreamTable(); drawTimeline(); renderEvents(); }
+
+const COLS = [
+  {k:"stripe",l:"",cls:"stripe"},
+  {k:"svID",l:"Поток",s:s=>s.svID},
+  {k:"src",l:"Источник",s:s=>s.src},
+  {k:"dst",l:"Назначение",s:s=>s.dst},
+  {k:"vlan",l:"VLAN · приор.",s:s=>s.vlan*10+s.prio},
+  {k:"rate",l:"Частота",s:s=>s.rate,num:true},
+  {k:"noASDU",l:"noASDU",s:s=>s.noASDU,num:true},
+  {k:"prp",l:"PRP",s:s=>s.prp?1:0},
+  {k:"sync",l:"Синхронизация",s:s=>s.globalPct,num:true},
+  {k:"frames",l:"Кадры",s:s=>s.frames,num:true},
+  {k:"err",l:"Ошибки",s:s=>count(s.id,"err")*1000+count(s.id,"warn"),num:true},
+  {k:"warn",l:"Предупр.",s:s=>count(s.id,"warn"),num:true}
+];
+function syncPill(s){
+  const v = s.synchLast, cls = v==="Global"?"ok":(v==="Local"?"warn":"err");
+  const changed = s.synchFirst!==s.synchLast || s.globalPct<100 && s.globalPct>0;
+  return `<span class="pill ${cls}">${v}</span>${changed?`<span class="sub">Global ${fmtD(s.globalPct,1)} % времени</span>`:""}`;
+}
+function renderStreamTable(){
+  const {k,d} = state.sort, col = COLS.find(c=>c.k===k);
+  const rows = [...STREAMS].sort((a,b)=>{const x=col.s(a),y=col.s(b);return (x>y?1:x<y?-1:0)*d});
+  const th = COLS.map(c=>c.k==="stripe"?`<th class="stripe" aria-hidden="true"></th>`:`<th class="sortable ${c.num?"num":""}" data-sort="${c.k}">${c.l}${state.sort.k===c.k?(d>0?" ↑":" ↓"):""}</th>`).join("");
+  const tr = rows.map(s=>{
+    const e = count(s.id,"err"), w = count(s.id,"warn");
+    return `<tr data-open="${s.id}">
+      <td class="stripe"><i class="${worst(s.id)}"></i></td>
+      <td><span class="mono">${esc(s.svID)}</span><span class="sub mono">APPID 0x${s.appid.toString(16).toUpperCase()}</span></td>
+      <td><span class="mono">${s.src}</span><span class="sub">${esc(s.vendor)}</span></td>
+      <td class="mono">${s.dst}</td>
+      <td><span class="mono">${s.vlan}</span> · <span class="mono ${s.prio!==6?"cnt-warn":""}">${s.prio}</span></td>
+      <td class="num"><span class="mono">${fmtN(s.rate)} Гц</span><span class="sub">${fmtN(s.rate/50)} отсч./период</span></td>
+      <td class="num mono">${s.noASDU}</td>
+      <td>${s.prp?`<span class="pill ${s.id==="s3"?"err":"ok"}">A + B</span>`:`<span class="faint">нет</span>`}</td>
+      <td>${syncPill(s)}</td>
+      <td class="num mono">${fmtN(s.frames)}</td>
+      <td class="num mono ${e?"cnt-err":"zero"}">${e}</td>
+      <td class="num mono ${w?"cnt-warn":"zero"}">${w}</td></tr>`;
+  }).join("");
+  $("#st-table").innerHTML = `<thead><tr>${th}</tr></thead><tbody>${tr}</tbody>`;
+}
+
+/* ---------- ряды потока ---------- */
+const NB = 8000, BW = DUR/NB, cache = {};
+function series(s){
+  if (cache[s.id]) return cache[s.id];
+  const r = rng(hash(s.id)), nom = 1e6*s.noASDU/s.rate, evs = EV.filter(e=>e.sid===s.id);
+  const x=[],mn=[],mx=[],dev=[],G=[],L=[],N=[],A=[],B=[];
+  for (let i=0;i<NB;i++){
+    const t0=i*BW, t1=t0+BW, t=t0+BW/2; x.push(t);
+    const lostAll = evs.some(e=>GAP.has(e.code) && t0>=e.t0 && t1<=e.t1);
+    let lo=null, hi=null, dv=0;
+    if (!lostAll){
+      const a=Math.abs(gauss(r))*s.sigma*1.1+s.sigma*.9, b=Math.abs(gauss(r))*s.sigma*1.1+s.sigma*.9;
+      lo = nom-a; hi = nom+b;
+      for (const e of evs){
+        if (GAP.has(e.code) && e.t1>=t0 && e.t1<t1) hi = (e.t1-e.t0)*1e6;
+        if (e.code==="TIME_JITTER" && e.t0>=t0 && e.t0<t1){ hi = e.meta.dt; lo = Math.max(nom*.3, 2*nom-e.meta.dt); }
+        if (e.code==="DUPLICATE" && e.t1>=t0 && e.t0<t1){ lo = 2.4 + r()*1.6; dv = -1; }
+        if (e.code==="SMPCNT_GAP" && e.t0>=t0 && e.t0<t1) dv = e.meta.lost;
+        if (e.code==="CAPTURE_LOSS" && e.t1>=t0 && e.t1<t1) dv = e.meta.lost;
+        if (e.code==="SMPCNT_BACK" && e.t0>=t0 && e.t0<t1) dv = e.meta.back;
+      }
+    }
+    mn.push(lo); mx.push(hi); dev.push(lostAll?null:dv);
+    const sy = synchAt(s,t);
+    G.push(!lostAll&&sy==="G"?2.82:null); L.push(!lostAll&&sy==="L"?2.82:null); N.push(!lostAll&&sy==="N"?2.82:null);
+    if (s.prp){ A.push(lanAt(s,t,"A")?1.82:null); B.push(lanAt(s,t,"B")?.82:null); }
+    else { A.push(lostAll?null:1.82); B.push(null); }
+  }
+  // smpCnt = 0 относительно секунды
+  const zx=[], zy=[];
+  for (let k=0;k<DUR;k++){
+    if (lostAt(s,k+1e-4)) continue;
+    let y;
+    if (s.id==="s8") y = 212 + gauss(r)*.4;
+    else if (s.id==="s6") y = 500 + gauss(r)*.35;
+    else if (s.id==="s4" && k>=15 && k<=17) y = [6.1,19.4,32.8][k-15] + gauss(r)*.3;
+    else y = .15 + gauss(r)*.35;
+    zx.push(k); zy.push(+y.toFixed(2));
+  }
+  const all = mx.filter(v=>v!=null).sort((a,b)=>a-b), lows = mn.filter(v=>v!=null);
+  const stats = {nom, min:Math.min(...lows), max:all[all.length-1], p99:all[Math.floor(all.length*.99)], avg:nom + (r()-.5)*.02};
+  return cache[s.id] = {x,mn,mx,dev,G,L,N,A,B,zx,zy,stats};
+}
+
+/* ---------- графики ---------- */
+const charts = {stream:[], osc:[]};
+const ro = new ResizeObserver(entries=>{
+  for (const en of entries){ const u = en.target._u; if (u && en.contentRect.width>0) u.setSize({width:Math.floor(en.contentRect.width), height:u.height}); }
+});
+function destroy(g){ charts[g].forEach(u=>{ ro.unobserve(u.root.parentElement); u.destroy(); }); charts[g] = []; }
+function axisStyle(c){ return {stroke:c("muted"), grid:{stroke:c("grid"),width:1}, ticks:{stroke:c("grid"),width:1,size:4}, font:`11px ${MONOF}`}; }
+function xAxis(c,show=true){
+  return {...axisStyle(c), show, size:show?26:0, values:(u,sp,ai,fs,inc)=>{const d=Math.max(0,Math.min(6,Math.ceil(-Math.log10(inc)-1e-9)));return sp.map(v=>fmtD(v,d))}};
+}
+let syncing = false;
+function mk(group, el, opts, data){
+  el.innerHTML = "";
+  if (!hasPlot){ el.innerHTML = `<div class="nolib">Библиотека графиков не загрузилась. Проверьте доступ к cdn.jsdelivr.net.</div>`; return null; }
+  const hooks = opts.hooks || {};
+  hooks.setScale = [(u,key)=>{
+    if (key!=="x" || syncing) return;
+    syncing = true;
+    const {min,max} = u.scales.x;
+    charts[group].forEach(o=>{ if (o!==u) o.setScale("x",{min,max}); });
+    syncing = false;
+    if (group==="stream") onZoom(min,max);
+  }];
+  const u = new uPlot({...opts, hooks, width:Math.max(200,el.clientWidth)}, data, el);
+  el._u = u; ro.observe(el); charts[group].push(u);
+  return u;
+}
+function shadeEvents(sid){
+  return u=>{
+    const c = tok(), ctx = u.ctx, {left,top,width,height} = u.bbox;
+    ctx.save(); ctx.beginPath(); ctx.rect(left,top,width,height); ctx.clip();
+    EV.filter(e=>e.sid===sid && e.t1-e.t0<5).forEach(e=>{
+      const x0 = u.valToPos(e.t0,"x",true), x1 = u.valToPos(e.t1,"x",true);
+      ctx.fillStyle = alpha(c(SEVC[e.sev]), .13);
+      ctx.fillRect(x0-1*uPlot.pxRatio, top, Math.max(2*uPlot.pxRatio,x1-x0+2*uPlot.pxRatio), height);
+    });
+    ctx.restore();
+  };
+}
+function buildStream(){
+  destroy("stream");
+  const s = S(state.sid), d = series(s), c = tok(), nom = d.stats.nom, k = {1:5,2:3,6:3,8:2}[s.noASDU] || 5;
+  $("#st-sel").value = s.id;
+  const w = worst(s.id);
+  $("#st-badges").innerHTML = `<span class="pill ${w==="ok"?"ok":w}">${w==="ok"?"без замечаний":(w==="err"?"есть ошибки":"есть предупреждения")}</span>`;
+  // параметры
+  const kv = [
+    ["svID",`<span class="mono">${esc(s.svID)}</span>`],["APPID",`<span class="mono">0x${s.appid.toString(16).toUpperCase()}</span>`],
+    ["datSet",`<span class="mono">${esc(s.datSet)}</span>`],["confRev",`<span class="mono">${s.confRev}</span>`],
+    ["MAC источника",`<span class="mono">${s.src}</span>`],["Производитель",esc(s.vendor)],
+    ["MAC назначения",`<span class="mono">${s.dst}</span>`],["VLAN · приоритет",`<span class="mono">${s.vlan} · ${s.prio}</span>${s.prio!==6?` <span class="pill info">у остальных 6</span>`:""}`],
+    ["Частота",`<span class="mono">${fmtN(s.rate)} Гц</span>`],["Определена по",esc(s.rateSrc)],
+    ["Отсчётов на период",`<span class="mono">${fmtN(s.rate/50)}</span>`],["Ключ потока","svID + MAC источника"],["noASDU · кадр/с",`<span class="mono">${s.noASDU} · ${fmtN(s.rate/s.noASDU)}</span>`],
+    ["Каналы",`<span class="mono">8</span> (4 I + 4 U)`],["PRP",s.prp?"LAN A + LAN B":"нет"],
+    ["Кадры · ASDU",`<span class="mono">${fmtN(s.frames)} · ${fmtN(s.asdu)}</span>`],
+    ["smpSynch",`${s.synchFirst} → ${s.synchLast}`],["Время в Global",`<span class="mono">${fmtD(s.globalPct,1)} %</span>`]
+  ];
+  $("#st-params").innerHTML = kv.map(([a,b])=>`<dt>${a}</dt><dd>${b}</dd>`).join("");
+  const st = d.stats;
+  $("#st-stats").innerHTML = [["Номинал",nom],["Мин.",st.min],["Среднее",st.avg],["p99",st.p99],["Макс.",st.max]]
+    .map(([a,v])=>`<dt>${a}</dt><dd class="mono">${fmtD(v,v>=1000?0:1)} мкс</dd>`).join("") +
+    `<dt>Порог джиттера</dt><dd class="mono">+300 мкс</dd><dt>Порог потери</dt><dd class="mono">${fmtN(Math.round(nom*k))} мкс (${k} × Δt)</dd>`;
+  const bins=[]; for(let b=-12;b<=12;b++){bins.push(Math.exp(-(b*b)/(2*s.sigma*s.sigma)))}
+  const bmax = Math.max(...bins);
+  $("#st-hist").innerHTML = bins.map((v,i)=>`<i style="height:${Math.max(1,v/bmax*100)}%" title="${i-12} мкс"></i>`).join("");
+  const evs = EV.filter(e=>e.sid===s.id);
+  $("#st-events").innerHTML = evs.length ? evs.map(e=>`<li><button type="button" data-zoom="${e.id}"><span class="pill ${e.sev}">${SEV[e.sev]}</span><span>${CODES[e.code]}</span><span class="t">${fmtD(e.t0,3)} с · ${esc(e.desc)}</span></button></li>`).join("")
+    : `<li class="muted" style="font-size:13px">Событий нет</li>`;
+
+  const cursor = {sync:{key:"st"}, drag:{x:true,y:false}, points:{show:false}};
+  const common = {cursor, legend:{show:false}, scales:{x:{time:false}}};
+  const lines = u=>{
+    const ctx=u.ctx, {left,width}=u.bbox, cc=tok();
+    [[nom,cc("accent"),[]],[nom*k,cc("err"),[6,4]],[nom+300,cc("warn"),[2,3]]].forEach(([v,col,dash])=>{
+      const y = Math.round(u.valToPos(v,"y",true))+.5;
+      ctx.save(); ctx.strokeStyle=col; ctx.lineWidth=uPlot.pxRatio; ctx.setLineDash(dash.map(q=>q*uPlot.pxRatio));
+      ctx.beginPath(); ctx.moveTo(left,y); ctx.lineTo(left+width,y); ctx.stroke(); ctx.restore();
+    });
+  };
+  const top = Math.max(nom*k*3, st.max*2);
+  const uDt = mk("stream",$("#ch-dt"),{...common,height:170,
+    scales:{x:{time:false},y:{distr:3,log:10,range:[1,Math.pow(10,Math.ceil(Math.log10(top)))]}},
+    axes:[xAxis(c,false),{...axisStyle(c),size:54,values:(u,v)=>v.map(q=>q==null?"":fmtN(q))}],
+    series:[{},{stroke:alpha(c("accent"),.9),width:1},{stroke:alpha(c("accent"),.9),width:1}],
+    bands:[{series:[2,1],fill:alpha(c("accent"),.22)}],
+    hooks:{drawClear:[shadeEvents(s.id)],draw:[lines],setCursor:[u=>readout(u,s)]}
+  },[d.x,d.mn,d.mx]);
+  mk("stream",$("#ch-dev"),{...common,height:110,
+    scales:{x:{time:false},y:{distr:4,asinh:1,range:(u,a,b)=>[Math.min(-10,a*1.2),Math.max(10,b*1.2)]}},
+    axes:[xAxis(c,false),{...axisStyle(c),size:54,values:(u,v)=>v.map(q=>fmtN(Math.round(q)))}],
+    series:[{},{stroke:c("accent"),width:1.25}],
+    hooks:{drawClear:[shadeEvents(s.id)]}
+  },[d.x,d.dev]);
+  const lab = s.prp ? ["LAN B","LAN A","Синхр."] : ["","Кадры","Синхр."];
+  const step = hasPlot ? uPlot.paths.stepped({align:1}) : null;
+  const band = (col,to)=>({stroke:col,fill:alpha(col,.55),width:1,fillTo:to,paths:step,spanGaps:false});
+  mk("stream",$("#ch-state"),{...common,height:96,
+    scales:{x:{time:false},y:{range:[0,3]}},
+    axes:[xAxis(c,false),{...axisStyle(c),size:54,grid:{show:false},ticks:{show:false},splits:()=>[.5,1.5,2.5],values:()=>lab}],
+    series:[{},band(c("ok"),2.18),band(c("warn"),2.18),band(c("err"),2.18),band(c("accent"),1.18),band(c("accent"),.18)],
+    hooks:{drawClear:[shadeEvents(s.id)]}
+  },[d.x,d.G,d.L,d.N,d.A,d.B]);
+  mk("stream",$("#ch-zero"),{...common,height:120,
+    scales:{x:{time:false},y:{range:(u,a,b)=>[Math.min(-5,a-5),Math.max(5,b+8)]}},
+    axes:[xAxis(c,true),{...axisStyle(c),size:54,values:(u,v)=>v.map(q=>fmtD(q,Number.isInteger(q)?0:1))}],
+    series:[{},{stroke:c("accent"),width:0,paths:()=>null,points:{show:true,size:7,fill:c("accent"),stroke:c("accent")}}],
+    hooks:{drawClear:[shadeEvents(s.id)]}
+  },[d.zx,d.zy]);
+  if (uDt){
+    const z = state.zoom || [0,DUR];
+    uDt.setScale("x",{min:z[0],max:z[1]});
+    onZoom(z[0],z[1]);
+  }
+}
+function readout(u,s){
+  const i = u.cursor.idx, d = series(s);
+  if (i==null){ return; }
+  const t = d.x[i], sy = synchAt(s,t);
+  const dt = d.mx[i]==null ? "нет кадров" : `Δt ${fmtD(d.mn[i],1)}…${fmtD(d.mx[i],1)} мкс`;
+  $("#readout").textContent = `${fmtD(t,4)} с · ${clock(t)} · ${dt} · smpCnt ${d.dev[i]==null?"—":(d.dev[i]>0?"+":"")+(d.dev[i]??"")} · ${({G:"Global",L:"Local",N:"NoSync"})[sy]}`;
+}
+function onZoom(a,b){
+  const w = b-a;
+  $("#st-window").textContent = w >= DUR-1e-6 ? "Весь дамп" : `Окно ${fmtD(a,3)}–${fmtD(b,3)} с · ${dur(w)}`;
+  state.zoom = w >= DUR-1e-6 ? null : [a,b];
+}
+function openStream(sid, zoom){ state.sid = sid; state.zoom = zoom || null; showTab("stream"); }
+function openEvent(e){
+  const long = e.t1-e.t0 > 5;
+  const pad = Math.max(.004,(e.t1-e.t0)*.4);
+  openStream(e.sid, long ? null : [Math.max(0,e.t0-pad), Math.min(DUR,e.t1+pad)]);
+}
+
+/* ---------- события ---------- */
+function filtered(){
+  const q = state.f.q.trim().toLowerCase();
+  return EV.filter(e=>inRange(e) && state.f.sev[e.sev] && (!state.f.sid||e.sid===state.f.sid) && (!state.f.code||e.code===state.f.code) &&
+    (!q || (e.desc+" "+S(e.sid).svID+" "+e.code+" "+CODES[e.code]).toLowerCase().includes(q)));
+}
+function wsFilter(e){
+  const s = S(e.sid);
+  return `sv.svID == "${s.svID}" && frame.number >= ${e.f0} && frame.number <= ${e.f1 + (e.f1===e.f0?Math.round(TOTAL_FPS*.002):0)}`;
+}
+function renderEvents(){
+  const list = filtered();
+  $("#ev-cnt").textContent = EV.filter(inRange).length;
+  if (state.sel >= list.length) state.sel = Math.max(0,list.length-1);
+  const rows = list.map((e,i)=>`<tr data-ev="${e.id}" class="${i===state.sel?"sel":""}">
+    <td><span class="pill ${e.sev}">${SEV[e.sev]}</span></td>
+    <td><span class="code">${e.code}</span><span class="sub">${CODES[e.code]}</span></td>
+    <td class="mono">${esc(S(e.sid).svID)}</td>
+    <td><span class="mono">${clock(e.t0)}</span><span class="sub mono">+${fmtD(e.t0,6)} с</span></td>
+    <td class="num mono">${e.t1>e.t0?dur(e.t1-e.t0):"—"}</td>
+    <td class="num"><span class="mono">${fmtN(e.f0)}</span>${e.f1>e.f0?`<span class="sub mono">… ${fmtN(e.f1)}</span>`:""}</td>
+    <td class="ev-desc">${esc(e.desc)}</td>
+    <td><button class="btn small" type="button" data-ws="${e.id}" title="Скопировать фильтр отображения Wireshark">Wireshark</button></td></tr>`).join("");
+  $("#ev-table").innerHTML = `<thead><tr><th>Серьёзность</th><th>Код</th><th>Поток</th><th>Начало</th><th class="num">Длительность</th><th class="num">Кадр №</th><th>Описание</th><th></th></tr></thead>
+    <tbody>${rows || `<tr><td colspan="8" class="muted" style="padding:20px 10px">Нет событий под выбранные фильтры</td></tr>`}</tbody>`;
+  $("#ev-foot").textContent = `Показано ${list.length} из ${EV.length}`;
+  const sc = {err:0,warn:0,info:0}; EV.filter(inRange).forEach(e=>sc[e.sev]++);
+  $("#f-sev").innerHTML = ["err","warn","info"].map(k=>`<button type="button" class="toggle" data-sev="${k}" aria-pressed="${state.f.sev[k]}"><i style="background:var(--${k})"></i>${SEV[k]} <span class="mono">${sc[k]}</span></button>`).join(" ");
+}
+function initFilters(){
+  $("#f-sid").innerHTML = `<option value="">Все потоки</option>` + STREAMS.map(s=>`<option value="${s.id}">${esc(s.svID)}</option>`).join("");
+  const used = [...new Set(EV.map(e=>e.code))];
+  $("#f-code").innerHTML = `<option value="">Все коды</option>` + used.map(c=>`<option value="${c}">${c} — ${CODES[c]}</option>`).join("");
+  const opts = STREAMS.map(s=>`<option value="${s.id}">${esc(s.svID)}</option>`).join("");
+  $("#st-sel").innerHTML = opts; $("#o-sid").innerHTML = opts;
+}
+async function copyWs(e){
+  const f = wsFilter(e);
+  try { await navigator.clipboard.writeText(f); toast(`Фильтр скопирован. Вставьте его в строку фильтра Wireshark:<br><code>${esc(f)}</code>`, 5200); }
+  catch { toast(`Скопируйте фильтр вручную:<br><code>${esc(f)}</code>`, 9000); }
+}
+
+/* ---------- осциллограмма ---------- */
+const PH = ["ph-a","ph-b","ph-c","ph-n"];
+function oscData(s,t0,len){
+  const fs = s.rate, k0 = Math.ceil(t0*fs), n = Math.round(len*fs), f = 50.02, w = 2*Math.PI*f;
+  const Ipk = s.load*Math.SQRT2, Upk = 110/Math.sqrt(3)*Math.SQRT2, r = rng(hash(s.id)+k0);
+  const ph = [0,-2*Math.PI/3,2*Math.PI/3], lag = -.45, ui = [1,.985,1.012], uu = [1,.998,1.003];
+  const x=[], I=[[],[],[],[]], U=[[],[],[],[]];
+  for (let i=0;i<n;i++){
+    const t = (k0+i)/fs; x.push(+((t-t0)*1000).toFixed(4));
+    if (lostAt(s,t)){ I.forEach(a=>a.push(null)); U.forEach(a=>a.push(null)); continue; }
+    let si=0, su=0;
+    for (let j=0;j<3;j++){
+      const a = w*t+ph[j]+lag;
+      const iv = Ipk*ui[j]*(Math.sin(a)+.025*Math.sin(5*a)) + gauss(r)*.4;
+      const uv = Upk*uu[j]*Math.sin(w*t+ph[j]) + gauss(r)*.03;
+      I[j].push(+iv.toFixed(3)); U[j].push(+uv.toFixed(3)); si+=iv; su+=uv;
+    }
+    I[3].push(+si.toFixed(3)); U[3].push(+su.toFixed(3));
+  }
+  return {x,I,U};
+}
+function buildOsc(){
+  destroy("osc");
+  const s = S(state.osc.sid), {t0,len} = state.osc, c = tok();
+  $("#o-sid").value = s.id; $("#o-t0").value = t0.toFixed(3); $("#o-len").value = String(len);
+  const pres = EV.filter(e=>e.sid===s.id && e.t1-e.t0<5);
+  $("#o-presets").innerHTML = pres.map(e=>`<button class="btn small" type="button" data-oscat="${e.id}">${fmtD(e.t0,3)} с · ${CODES[e.code]}</button>`).join("") || `<span class="faint" style="font-size:12.5px">У потока нет точечных событий</span>`;
+  const d = oscData(s,t0,len);
+  const cursor = {sync:{key:"osc"}, drag:{x:true,y:false}};
+  const ser = (names,unit) => [{label:"мс",value:(u,v)=>v==null?"":fmtD(v,3)}, ...names.map((nm,j)=>({label:nm,stroke:c(PH[j]),width:j===3?1:1.5,dash:j===3?[4,3]:undefined,value:(u,v)=>v==null?"—":fmtD(v,unit==="А"?1:2)+" "+unit}))];
+  mk("osc",$("#ch-i"),{height:220,cursor,legend:{show:true,live:true},scales:{x:{time:false}},
+    axes:[xAxis(c,true),{...axisStyle(c),size:58,values:(u,v)=>v.map(q=>fmtN(q))}],series:ser(["Ia","Ib","Ic","In"],"А")},[d.x,...d.I]);
+  mk("osc",$("#ch-u"),{height:220,cursor,legend:{show:true,live:true},scales:{x:{time:false}},
+    axes:[xAxis(c,true),{...axisStyle(c),size:58,values:(u,v)=>v.map(q=>fmtD(q,0))}],series:ser(["Ua","Ub","Uc","Un"],"кВ")},[d.x,...d.U]);
+  // таблица RMS и quality
+  const qOf = (ch)=>{
+    if (s.id==="s8") return "test";
+    if (s.id==="s7" && ["Ua","Ub","Uc"].includes(ch) && t0+len>9.04806 && t0<9.3102) return "questionable";
+    return "good";
+  };
+  const rms = a=>{const v=a.filter(q=>q!=null);return v.length?Math.sqrt(v.reduce((x,y)=>x+y*y,0)/v.length):null};
+  const pk = a=>{const v=a.filter(q=>q!=null);return v.length?Math.max(...v.map(Math.abs)):null};
+  const rowsI = ["Ia","Ib","Ic","In"].map((n,j)=>[n,d.I[j],"А",1]), rowsU = ["Ua","Ub","Uc","Un"].map((n,j)=>[n,d.U[j],"кВ",2]);
+  const missing = d.I[0].filter(v=>v==null).length;
+  $("#o-table").innerHTML = `<thead><tr><th>Канал</th><th class="num">RMS</th><th class="num">Пик</th><th>quality</th></tr></thead><tbody>` +
+    [...rowsI,...rowsU].map(([n,a,u,dg],i)=>{const q=qOf(n),R=rms(a),P=pk(a);return `<tr style="cursor:default"><td><span class="mono" style="color:var(--${PH[i%4]})">■</span> <span class="mono">${n}</span></td>
+      <td class="num mono">${R==null?"—":fmtD(R,dg)+" "+u}</td><td class="num mono">${P==null?"—":fmtD(P,dg)}</td>
+      <td class="mono ${q==="good"?"q-good":"q-bad"}">${q}</td></tr>`}).join("") + `</tbody>`;
+  // частота по переходам Ua через ноль
+  const ua = d.U[0], cr = [];
+  for (let i=1;i<ua.length;i++){ if (ua[i-1]!=null && ua[i]!=null && ua[i-1]<0 && ua[i]>=0) cr.push(d.x[i-1] + (d.x[i]-d.x[i-1])*(-ua[i-1])/(ua[i]-ua[i-1])); }
+  const fr = cr.length>=2 ? (cr.length-1)/((cr[cr.length-1]-cr[0])/1000) : null;
+  $("#o-freq").textContent = `${fmtN(d.x.length)} отсчётов${missing?`, пропущено ${fmtN(missing)}`:""} · f ≈ ${fr?fmtD(fr,2)+" Гц":"— (нужно окно ≥ 2 периодов)"}`;
+}
+
+/* ---------- вкладки ---------- */
+function showTab(t){
+  state.tab = t;
+  document.querySelectorAll('[role="tab"]').forEach(b=>b.setAttribute("aria-selected", String(b.dataset.tab===t)));
+  ["overview","stream","events","osc"].forEach(k=>$("#tab-"+k).hidden = k!==t);
+  try { history.replaceState(null,"","#"+t); } catch {}
+  requestAnimationFrame(()=>{
+    if (t==="overview") drawTimeline();
+    if (t==="stream") buildStream();
+    if (t==="osc") buildOsc();
+    if (t==="events") renderEvents();
+  });
+}
+function rebuildVisible(){ renderHeader(); renderStreamTable(); renderEvents(); if (state.tab==="overview") drawTimeline(); if (state.tab==="stream") buildStream(); if (state.tab==="osc") buildOsc(); }
+
+/* ---------- загрузка (имитация) ---------- */
+let runRaf = null;
+function openModal(){ $("#modal").hidden = false; $("#m-pick").hidden = false; $("#m-run").hidden = true; $("#m-sample").focus(); }
+function closeModal(){ $("#modal").hidden = true; if (runRaf) cancelAnimationFrame(runRaf); runRaf = null; }
+function runAnalysis(name,size){
+  $("#m-pick").hidden = true; $("#m-run").hidden = false; $("#m-fname").textContent = name;
+  const total = size || 152.4*1024*1024, frames = TOTAL_FRAMES, T = 3600, st0 = performance.now();
+  const stages = [...document.querySelectorAll("#m-stages span")];
+  const tick = now=>{
+    const p = Math.min(1,(now-st0)/T), mb = total*p/1048576;
+    $("#m-bar").style.width = (p*100).toFixed(1)+"%";
+    const el = (now-st0)/1000, fps = Math.round(frames*p/Math.max(.001,el));
+    $("#m-stat").textContent = `${fmtD(mb,1)} из ${fmtD(total/1048576,1)} МБ · ${fmtN(Math.round(frames*p))} кадров · ${fmtN(fps)} кадр/с · осталось ~${Math.max(0,Math.ceil((T-(now-st0))/1000))} с`;
+    const sIdx = p<.25?0:p<.7?1:p<.97?2:3;
+    stages.forEach((s,i)=>s.className = i<sIdx?"done":(i===sIdx?"on":""));
+    if (p<1) runRaf = requestAnimationFrame(tick);
+    else {
+      runRaf = null; closeModal();
+      if (name !== HIST[0].n){ HIST.forEach(h=>h.cur=false); HIST.unshift({n:name,m:"имитация: показаны демо-данные",cur:true}); renderHist(); }
+      showTab("overview");
+      toast(`Анализ завершён: ${STREAMS.length} потоков, ${EV.filter(e=>e.sev==="err").length} ошибок. В прототипе показаны демо-данные.`);
+    }
+  };
+  runRaf = requestAnimationFrame(tick);
+}
+
+/* ---------- события интерфейса ---------- */
+document.addEventListener("click", e=>{
+  const t = e.target.closest("button, tr, [data-open]"); if (!t) return;
+  if (t.dataset.tab) return showTab(t.dataset.tab);
+  if (t.matches("[data-clear-range]")){ state.range = null; return refreshRange(); }
+  if (t.dataset.sort){ const k=t.dataset.sort; state.sort = {k, d: state.sort.k===k ? -state.sort.d : -1}; return renderStreamTable(); }
+  if (t.dataset.ws){ e.stopPropagation(); return copyWs(EV.find(x=>x.id===+t.dataset.ws)); }
+  if (t.dataset.zoom){ return openEvent(EV.find(x=>x.id===+t.dataset.zoom)); }
+  if (t.dataset.oscat){ const ev = EV.find(x=>x.id===+t.dataset.oscat); state.osc.t0 = Math.max(0,+(ev.t0 - state.osc.len*.3).toFixed(3)); return buildOsc(); }
+  if (t.dataset.sev){ state.f.sev[t.dataset.sev] = !state.f.sev[t.dataset.sev]; return renderEvents(); }
+  if (t.dataset.ev){ const list = filtered(); state.sel = list.findIndex(x=>x.id===+t.dataset.ev); return openEvent(list[state.sel]); }
+  if (t.dataset.open) return openStream(t.dataset.open, null);
+  if (t.dataset.h){ const h = HIST[+t.dataset.h]; if (!h.cur) toast("В прототипе открыт только демо-анализ. В приложении здесь загружаются сохранённые результаты."); return; }
+  if (t.dataset.export){ return toast(t.dataset.export==="xlsx" ? "В приложении: xlsx с листами «Потоки», «Ошибки», «Предупреждения» рядом с дампом. В прототипе файл не создаётся." : "В приложении: JSON с потоками и событиями для автоматизации. В прототипе файл не создаётся."); }
+});
+$("#tz-local").onclick = ()=>{ state.utc=false; rebuildVisible(); renderKpis(); renderRangeChips(); };
+$("#tz-utc").onclick = ()=>{ state.utc=true; rebuildVisible(); renderKpis(); renderRangeChips(); };
+$("#st-sel").onchange = e=>{ state.sid = e.target.value; state.zoom = null; buildStream(); };
+$("#st-reset").onclick = ()=>{ state.zoom = null; buildStream(); };
+$("#st-osc").onclick = ()=>{
+  state.osc.sid = state.sid;
+  const z = state.zoom; state.osc.t0 = z ? Math.max(0,+z[0].toFixed(3)) : 7.405;
+  if (z && z[1]-z[0] <= .2) state.osc.len = [0.02,0.06,0.2].find(v=>v>=z[1]-z[0]) || .2;
+  showTab("osc");
+};
+$("#f-q").oninput = e=>{ state.f.q = e.target.value; state.sel = 0; renderEvents(); };
+$("#f-sid").onchange = e=>{ state.f.sid = e.target.value; state.sel = 0; renderEvents(); };
+$("#f-code").onchange = e=>{ state.f.code = e.target.value; state.sel = 0; renderEvents(); };
+$("#o-sid").onchange = e=>{ state.osc.sid = e.target.value; buildOsc(); };
+$("#o-t0").onchange = e=>{ const v = parseFloat(e.target.value); if (!isNaN(v)) { state.osc.t0 = Math.max(0,Math.min(DUR-state.osc.len,v)); buildOsc(); } };
+$("#o-len").onchange = e=>{ state.osc.len = +e.target.value; buildOsc(); };
+$("#new-btn").onclick = openModal;
+$("#m-cancel").onclick = closeModal;
+$("#m-stop").onclick = ()=>{ closeModal(); toast("Анализ остановлен. Частичные результаты в приложении сохраняются."); };
+$("#m-sample").onclick = ()=>runAnalysis(HIST[0].n);
+$("#m-file").onchange = e=>{ const f = e.target.files[0]; if (f) runAnalysis(f.name, f.size); };
+const drop = $("#drop");
+["dragenter","dragover"].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.add("over")}));
+["dragleave","drop"].forEach(k=>drop.addEventListener(k,e=>{e.preventDefault();drop.classList.remove("over")}));
+drop.addEventListener("drop",e=>{ const f = e.dataTransfer.files[0]; if (f) runAnalysis(f.name, f.size); });
+document.addEventListener("keydown", e=>{
+  if (e.key==="Escape" && !$("#modal").hidden) return closeModal();
+  if (state.tab!=="events" || e.target.matches("input,select,textarea")) return;
+  const list = filtered(); if (!list.length) return;
+  if (e.key==="j"||e.key==="ArrowDown"){ state.sel = Math.min(list.length-1,state.sel+1); e.preventDefault(); renderEvents(); document.querySelector("#ev-table tr.sel")?.scrollIntoView({block:"nearest"}); }
+  if (e.key==="k"||e.key==="ArrowUp"){ state.sel = Math.max(0,state.sel-1); e.preventDefault(); renderEvents(); document.querySelector("#ev-table tr.sel")?.scrollIntoView({block:"nearest"}); }
+  if (e.key==="Enter") openEvent(list[state.sel]);
+});
+new ResizeObserver(()=>{ if (state.tab==="overview") drawTimeline(); }).observe($("#tl-wrap"));
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+mq.addEventListener?.("change", rebuildVisible);
+new MutationObserver(rebuildVisible).observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
+document.fonts?.ready.then(()=>{ if (state.tab!=="overview") rebuildVisible(); else drawTimeline(); });
+
+/* ---------- старт ---------- */
+initFilters(); renderHist(); renderHeader(); renderKpis(); renderRangeChips(); renderTlLabels(); renderStreamTable(); renderEvents(); bindTimeline();
+const start = (location.hash||"").slice(1);
+showTab(["overview","stream","events","osc"].includes(start) ? start : "overview");
+})();
+</script>

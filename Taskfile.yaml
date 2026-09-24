@@ -1,0 +1,99 @@
+version: '3'
+
+vars:
+  # Инструменты собираются тем же тулчейном, что и проект: линтер,
+  # собранный на более старом Go, отказывается проверять модуль go 1.27
+  GO_VERSION: '1.27.1'
+  GOLANGCI_LINT_VERSION: 'v2.14.0'
+  GCI_VERSION: 'v0.14.0'
+  GOFUMPT_VERSION: 'v0.12.0'
+
+  MODULE: 'github.com/ban-devso/61850_sv_go'
+  APP: 'svanalyzer'
+  VERSION:
+    sh: git describe --tags --always --dirty 2>/dev/null || echo dev
+  LDFLAGS: '-s -w -X main.version={{.VERSION}}'
+
+  BIN_DIR: '{{.ROOT_DIR}}/bin'
+  DIST_DIR: '{{.ROOT_DIR}}/dist'
+  GOLANGCI_LINT: '{{.BIN_DIR}}/golangci-lint'
+  GCI: '{{.BIN_DIR}}/gci'
+  GOFUMPT: '{{.BIN_DIR}}/gofumpt'
+
+tasks:
+  install-formatters:
+    desc: "Устанавливает форматтеры gci и gofumpt в ./bin"
+    cmds:
+      - |
+        [ -f {{.GOFUMPT}} ] || {
+          echo '📦 Устанавливаем gofumpt {{.GOFUMPT_VERSION}}...'
+          GOTOOLCHAIN=go{{.GO_VERSION}} GOBIN={{.BIN_DIR}} go install mvdan.cc/gofumpt@{{.GOFUMPT_VERSION}}
+        }
+        [ -f {{.GCI}} ] || {
+          echo '📦 Устанавливаем gci {{.GCI_VERSION}}...'
+          GOTOOLCHAIN=go{{.GO_VERSION}} GOBIN={{.BIN_DIR}} go install github.com/daixiang0/gci@{{.GCI_VERSION}}
+        }
+    status:
+      - test -x {{.GOFUMPT}}
+      - test -x {{.GCI}}
+
+  format:
+    desc: "Форматирует весь проект gofumpt + gci"
+    deps: [install-formatters]
+    cmds:
+      - |
+        echo "🧼 Форматируем через gofumpt ..."
+        find . -type f -name '*.go' ! -path '*/mocks/*' ! -path '*/vendor/*' ! -path './web/node_modules/*' -exec {{.GOFUMPT}} -extra -w {} +
+      - |
+        echo "🎯 Сортируем импорты через gci ..."
+        find . -type f -name '*.go' ! -path '*/mocks/*' ! -path '*/vendor/*' ! -path './web/node_modules/*' -exec {{.GCI}} write -s standard -s default -s "prefix({{.MODULE}}/)" {} +
+
+  install-golangci-lint:
+    desc: "Устанавливает golangci-lint в каталог bin"
+    cmds:
+      - |
+        [ -f {{.GOLANGCI_LINT}} ] || {
+          mkdir -p {{.BIN_DIR}}
+          echo "📦 Устанавливаем golangci-lint {{.GOLANGCI_LINT_VERSION}}..."
+          GOTOOLCHAIN=go{{.GO_VERSION}} GOBIN={{.BIN_DIR}} go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}}
+        }
+    status:
+      - test -x {{.GOLANGCI_LINT}}
+
+  lint:
+    desc: "Запускает golangci-lint для всех модулей"
+    deps: [install-golangci-lint]
+    cmds:
+      - '{{.GOLANGCI_LINT}} run ./... --config=.golangci.yml'
+
+  tests:
+    desc: "Запускает юнит-тесты"
+    cmds:
+      - go test ./... -v
+
+  tests-real:
+    desc: "Запускает тесты на реальных дампах (testdata/real, вне git)"
+    preconditions:
+      - sh: test -e testdata/real
+        msg: "нет testdata/real — подключите каталог с дампами (см. testdata/README.md)"
+    cmds:
+      - go test ./... -v -tags realdumps -timeout 30m
+
+  bench:
+    desc: "Запускает бенчмарки декодера и анализа"
+    cmds:
+      - go test ./internal/... -run '^$' -bench . -benchmem
+
+  build:
+    desc: "Собирает приложение"
+    cmds:
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.BIN_DIR}}/{{.APP}} ./cmd/{{.APP}}/
+
+  build-windows:
+    desc: "Собирает exe для Windows (amd64, без cgo)"
+    env:
+      GOOS: windows
+      GOARCH: amd64
+      CGO_ENABLED: '0'
+    cmds:
+      - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.DIST_DIR}}/{{.APP}}.exe ./cmd/{{.APP}}/
