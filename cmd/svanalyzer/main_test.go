@@ -19,7 +19,7 @@ func TestRun(t *testing.T) {
 	}{
 		{name: "без аргументов печатает справку", args: nil, wantOut: "Использование"},
 		{name: "version", args: []string{"version"}, wantOut: "dev"},
-		{name: "нереализованная команда analyze", args: []string{"analyze"}, wantErr: errNotImplemented},
+		{name: "analyze без файлов", args: []string{"analyze"}, wantErr: errAnalyzeArgs},
 		{name: "нереализованная команда serve", args: []string{"serve"}, wantErr: errNotImplemented},
 		{name: "неизвестная команда", args: []string{"foo"}, anyErr: true},
 	}
