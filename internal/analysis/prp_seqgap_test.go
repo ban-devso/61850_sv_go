@@ -258,3 +258,77 @@ func TestPRPMetrics(t *testing.T) {
 	}
 	wantCodes(t, res)
 }
+
+// supervision — кадр PRP supervision (EtherType 0x88FB) с RCT LAN lan
+// от src; SeqNr ставит renumberSeq [05, 6.1].
+func supervision(ts int64, src []byte, lan uint8) svtest.Packet {
+	data := make([]byte, 60)
+	copy(data, []byte{0x01, 0x15, 0x4E, 0x00, 0x01, 0x00})
+	copy(data[6:12], src)
+	binary.BigEndian.PutUint16(data[12:], svtest.PRPSuffix)
+	binary.BigEndian.PutUint16(data[len(data)-4:], uint16(lan)<<12|uint16(len(data)-14))
+	binary.BigEndian.PutUint16(data[len(data)-2:], svtest.PRPSuffix)
+	return svtest.Packet{TS: ts, Data: data, Lan: lan}
+}
+
+// withSupervision вставляет после кадров с индексами at (по возрастанию)
+// кадр supervision того же src MAC и LAN через 1 мкс и перенумеровывает
+// SeqNr с start: supervision расходует SeqNr источника.
+func withSupervision(pkts []svtest.Packet, start uint16, at ...int) []svtest.Packet {
+	out := make([]svtest.Packet, 0, len(pkts)+len(at))
+	j := 0
+	for i := range pkts {
+		out = append(out, pkts[i])
+		if j < len(at) && at[j] == i {
+			out = append(out, supervision(pkts[i].TS+1000, pkts[i].Data[6:12], pkts[i].Lan))
+			j++
+		}
+	}
+	return renumberSeq(out, start)
+}
+
+// TestPRPSeqGapSupervision: кадры не SV с RCT того же src MAC (supervision)
+// расходуют SeqNr источника и учитываются ядром в счётчике (Source, src
+// MAC): разрывов SeqNr из-за них нет, у паузы публикации SeqGap 0; потери
+// SV по-прежнему видны. Supervision чужого MAC без SV ничего не даёт.
+func TestPRPSeqGapSupervision(t *testing.T) {
+	lanA := Source{0, LANA}
+	gen := func(frames int, defects ...svtest.Defect) []svtest.Packet {
+		return svtest.Generate(ethStream("AMU1", macA, frames), defects...)
+	}
+	t.Run("supervision между кадрами SV", func(t *testing.T) {
+		res := run(t, DefaultConfig(), withSupervision(gen(2000), 65000, 300, 900, 1500))
+		wantCodes(t, res)
+		if m := mustStream(t, res, "AMU1", lanA); m.Frames != 2000 || m.PRP.A.SeqGaps != 0 {
+			t.Errorf("кадров %d, разрывов SeqNr %d", m.Frames, m.PRP.A.SeqGaps)
+		}
+	})
+	t.Run("supervision в паузе публикации", func(t *testing.T) {
+		pkts := withSupervision(gen(8000, svtest.Defect{Kind: svtest.DefectPause, At: 4000, Dur: time.Second}),
+			100, 3999)
+		res := run(t, DefaultConfig(), pkts)
+		wantCodes(t, res, CodePublisherPause)
+		evs := eventsByCode(res)[CodePublisherPause]
+		if len(evs) != 1 || evs[0].SeqGap != 0 || evs[0].Seconds != 1 {
+			t.Errorf("PUBLISHER_PAUSE: %+v, ожидается одно с SeqGap 0", evs)
+		}
+	})
+	t.Run("supervision и потеря 2 кадров SV", func(t *testing.T) {
+		pkts := withSupervision(gen(2000), 100, 600)
+		pkts = slices.Delete(pkts, 1001, 1003) // SV-кадры 1000 и 1001
+		res := run(t, DefaultConfig(), pkts)
+		evs := eventsByCode(res)[CodePRPSeqGap]
+		if len(evs) != 1 || evs[0].SeqGap != 2 {
+			t.Errorf("PRP_SEQ_GAP: %+v, ожидается одно с SeqGap 2", evs)
+		}
+	})
+	t.Run("supervision чужого MAC", func(t *testing.T) {
+		pkts := gen(2000)
+		pkts = slices.Insert(pkts, 1000, supervision(pkts[999].TS+1000, macB[:], svtest.LanA))
+		res := run(t, DefaultConfig(), renumberSeq(pkts, 100))
+		wantCodes(t, res)
+		if len(res.Streams) != 1 {
+			t.Errorf("потоков %d: %v", len(res.Streams), streamList(res))
+		}
+	})
+}

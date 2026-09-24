@@ -10,61 +10,62 @@ import (
 // Группа «синхронизация и PRP» на реальных дампах. Эталон —
 // tools/pyref/svprp.py (seq и pairs); числа пересчитываются им.
 
-// realSeqRef — разрывы SeqNr среди кадров SV файла: число, сумма
-// пропущенных, начавшихся в первые 50 мс файла и объяснённых кадрами не SV
-// с RCT того же src MAC (supervision 0x88FB), которых ядро не видит.
+// realSeqRef — разрывы SeqNr файла по всем кадрам с RCT (SV и не SV,
+// например supervision 0x88FB, того же src MAC): число, сумма пропущенных
+// и число начавшихся в первые 50 мс файла.
 type realSeqRef struct {
-	gaps, lost, start50, nonSV int
+	gaps, lost, start50 int
 }
 
-// svprp.py seq testdata/real.
+// svprp.py seqall testdata/real. Кадры supervision закрывают все разрывы
+// среди одних кадров SV (svprp.py seq: 658), кроме артефактов старта.
 var realSeqGaps = map[string]realSeqRef{
-	"dumps/eth0_dump_23_36_27_29-10-2022.pcap":                    {11, 11, 1, 10},
-	"dumps/eth0_dump_23_36_29_29-10-2022.pcap":                    {19, 19, 9, 10},
-	"dumps/eth0_dump_23_37_49_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_37_57_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_37_59_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_38_21_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_39_15_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_39_17_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_45_31_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_45_33_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth0_dump_23_54_13_29-10-2022.pcap":                    {19, 19, 9, 10},
-	"dumps/eth0_dump_23_54_16_29-10-2022.pcap":                    {24, 24, 7, 17},
-	"dumps/eth0_dump_23_54_34_29-10-2022.pcap":                    {19, 19, 0, 19},
-	"dumps/eth1_dump_23_36_27_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_36_29_29-10-2022.pcap":                    {19, 28, 9, 10},
-	"dumps/eth1_dump_23_37_49_29-10-2022.pcap":                    {11, 11, 1, 10},
-	"dumps/eth1_dump_23_37_57_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_37_59_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_38_21_29-10-2022.pcap":                    {12, 12, 2, 10},
-	"dumps/eth1_dump_23_39_15_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_39_17_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_45_31_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_45_33_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_54_13_29-10-2022.pcap":                    {10, 10, 0, 10},
-	"dumps/eth1_dump_23_54_16_29-10-2022.pcap":                    {24, 38, 7, 17},
-	"dumps/eth1_dump_23_54_34_29-10-2022.pcap":                    {20, 20, 1, 19},
-	"tavriya/RAS/dumps/eth0_dump_01_34_53_01-11-2022.pcap":        {17, 17, 0, 17},
-	"tavriya/RAS/dumps/eth1_dump_01_34_53_01-11-2022.pcap":        {17, 17, 0, 17},
-	"tavriya_upd_01/RAS/dumps/eth0_dump_09_33_51_05-11-2022.pcap": {17, 17, 4, 13},
-	"tavriya_upd_01/RAS/dumps/eth0_dump_09_33_53_05-11-2022.pcap": {23, 23, 7, 16},
-	"tavriya_upd_01/RAS/dumps/eth0_dump_23_22_33_05-11-2022.pcap": {15, 15, 0, 15},
-	"tavriya_upd_01/RAS/dumps/eth1_dump_09_33_51_05-11-2022.pcap": {13, 13, 0, 13},
-	"tavriya_upd_01/RAS/dumps/eth1_dump_09_33_53_05-11-2022.pcap": {23, 30, 7, 16},
-	"tavriya_upd_01/RAS/dumps/eth1_dump_23_22_33_05-11-2022.pcap": {21, 33, 6, 15},
-	"vodovod/RAS/dumps/eth0_dump_01_45_08_01-11-2022.pcap":        {19, 19, 8, 11},
-	"vodovod/RAS/dumps/eth0_dump_01_48_22_01-11-2022.pcap":        {32, 32, 10, 22},
-	"vodovod/RAS/dumps/eth0_dump_01_48_24_01-11-2022.pcap":        {11, 11, 0, 11},
-	"vodovod/RAS/dumps/eth1_dump_01_45_08_01-11-2022.pcap":        {11, 11, 0, 11},
-	"vodovod/RAS/dumps/eth1_dump_01_48_22_01-11-2022.pcap":        {11, 11, 0, 11},
-	"vodovod/RAS/dumps/eth1_dump_01_48_24_01-11-2022.pcap":        {19, 20, 8, 11},
-	"zavokz_02/RAS/dumps/eth0_dump_14_10_49_01-11-2022.pcap":      {10, 10, 0, 10},
-	"zavokz_02/RAS/dumps/eth0_dump_14_11_07_01-11-2022.pcap":      {10, 10, 0, 10},
-	"zavokz_02/RAS/dumps/eth0_dump_14_11_09_01-11-2022.pcap":      {10, 10, 0, 10},
-	"zavokz_02/RAS/dumps/eth1_dump_14_10_49_01-11-2022.pcap":      {19, 19, 9, 10},
-	"zavokz_02/RAS/dumps/eth1_dump_14_11_07_01-11-2022.pcap":      {10, 10, 0, 10},
-	"zavokz_02/RAS/dumps/eth1_dump_14_11_09_01-11-2022.pcap":      {12, 12, 2, 10},
+	"dumps/eth0_dump_23_36_27_29-10-2022.pcap":                    {1, 1, 1},
+	"dumps/eth0_dump_23_36_29_29-10-2022.pcap":                    {9, 9, 9},
+	"dumps/eth0_dump_23_37_49_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_37_57_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_37_59_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_38_21_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_39_15_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_39_17_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_45_31_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_45_33_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth0_dump_23_54_13_29-10-2022.pcap":                    {9, 9, 9},
+	"dumps/eth0_dump_23_54_16_29-10-2022.pcap":                    {7, 7, 7},
+	"dumps/eth0_dump_23_54_34_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_36_27_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_36_29_29-10-2022.pcap":                    {9, 18, 9},
+	"dumps/eth1_dump_23_37_49_29-10-2022.pcap":                    {1, 1, 1},
+	"dumps/eth1_dump_23_37_57_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_37_59_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_38_21_29-10-2022.pcap":                    {2, 2, 2},
+	"dumps/eth1_dump_23_39_15_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_39_17_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_45_31_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_45_33_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_54_13_29-10-2022.pcap":                    {0, 0, 0},
+	"dumps/eth1_dump_23_54_16_29-10-2022.pcap":                    {7, 21, 7},
+	"dumps/eth1_dump_23_54_34_29-10-2022.pcap":                    {1, 1, 1},
+	"tavriya/RAS/dumps/eth0_dump_01_34_53_01-11-2022.pcap":        {0, 0, 0},
+	"tavriya/RAS/dumps/eth1_dump_01_34_53_01-11-2022.pcap":        {0, 0, 0},
+	"tavriya_upd_01/RAS/dumps/eth0_dump_09_33_51_05-11-2022.pcap": {4, 4, 4},
+	"tavriya_upd_01/RAS/dumps/eth0_dump_09_33_53_05-11-2022.pcap": {7, 7, 7},
+	"tavriya_upd_01/RAS/dumps/eth0_dump_23_22_33_05-11-2022.pcap": {0, 0, 0},
+	"tavriya_upd_01/RAS/dumps/eth1_dump_09_33_51_05-11-2022.pcap": {0, 0, 0},
+	"tavriya_upd_01/RAS/dumps/eth1_dump_09_33_53_05-11-2022.pcap": {7, 14, 7},
+	"tavriya_upd_01/RAS/dumps/eth1_dump_23_22_33_05-11-2022.pcap": {6, 18, 6},
+	"vodovod/RAS/dumps/eth0_dump_01_45_08_01-11-2022.pcap":        {8, 8, 8},
+	"vodovod/RAS/dumps/eth0_dump_01_48_22_01-11-2022.pcap":        {10, 10, 10},
+	"vodovod/RAS/dumps/eth0_dump_01_48_24_01-11-2022.pcap":        {0, 0, 0},
+	"vodovod/RAS/dumps/eth1_dump_01_45_08_01-11-2022.pcap":        {0, 0, 0},
+	"vodovod/RAS/dumps/eth1_dump_01_48_22_01-11-2022.pcap":        {0, 0, 0},
+	"vodovod/RAS/dumps/eth1_dump_01_48_24_01-11-2022.pcap":        {8, 9, 8},
+	"zavokz_02/RAS/dumps/eth0_dump_14_10_49_01-11-2022.pcap":      {0, 0, 0},
+	"zavokz_02/RAS/dumps/eth0_dump_14_11_07_01-11-2022.pcap":      {0, 0, 0},
+	"zavokz_02/RAS/dumps/eth0_dump_14_11_09_01-11-2022.pcap":      {0, 0, 0},
+	"zavokz_02/RAS/dumps/eth1_dump_14_10_49_01-11-2022.pcap":      {9, 9, 9},
+	"zavokz_02/RAS/dumps/eth1_dump_14_11_07_01-11-2022.pcap":      {0, 0, 0},
+	"zavokz_02/RAS/dumps/eth1_dump_14_11_09_01-11-2022.pcap":      {2, 2, 2},
 }
 
 // realPairRef — пара eth0/eth1 одного захвата: отсчётов в обеих LAN
@@ -103,11 +104,11 @@ var realPairs = []realPairRef{
 }
 
 // TestRealDumpsSyncPRPSeqGap: SYNC_CHANGE нет (smpSynch = 1 во всех кадрах
-// [05, 11.1]); PRP_SEQ_GAP по файлам совпадает с эталоном: число событий,
-// сумма SeqGap и число артефактов старта (I, FlagStartArtifact); в файлах
-// без RCT событий нет.
+// [05, 11.1]); PRP_SEQ_GAP по файлам совпадает с эталоном: число разрывов
+// (Count с учётом слияния в интервал), сумма SeqGap и число артефактов
+// старта (I, FlagStartArtifact); в файлах без RCT событий нет.
 func TestRealDumpsSyncPRPSeqGap(t *testing.T) {
-	var gaps, start, nonSV int
+	var gaps, start int
 	for _, f := range realFiles(t) {
 		t.Run(f, func(t *testing.T) {
 			res := runReal(t, DefaultConfig(), f)
@@ -125,26 +126,23 @@ func TestRealDumpsSyncPRPSeqGap(t *testing.T) {
 			ref := realSeqGaps[f]
 			var got realSeqRef
 			for _, ev := range eventsByCode(res)[CodePRPSeqGap] {
-				got.gaps++
+				got.gaps += int(ev.Count)
 				got.lost += int(ev.SeqGap)
 				if ev.Flags&FlagStartArtifact != 0 {
-					got.start50++
+					got.start50 += int(ev.Count)
 					if ev.Severity != Info {
 						t.Errorf("артефакт старта с серьёзностью %s", ev.Severity)
 					}
 				}
 			}
-			got.nonSV = ref.nonSV
 			if got != ref {
-				t.Errorf("PRP_SEQ_GAP {событий, сумма, в первые 50 мс}: %v, эталон %v", got, ref)
+				t.Errorf("PRP_SEQ_GAP {разрывов, сумма, в первые 50 мс}: %v, эталон %v", got, ref)
 			}
 			gaps += got.gaps
 			start += got.start50
-			nonSV += ref.nonSV
 		})
 	}
-	t.Logf("PRP_SEQ_GAP: %d событий, из них в первые 50 мс %d; %d разрывов — кадры supervision "+
-		"того же src MAC, которых ядро не передаёт группе", gaps, start, nonSV)
+	t.Logf("PRP_SEQ_GAP: %d разрывов, из них в первые 50 мс %d", gaps, start)
 }
 
 // TestRealDumpsPRPPairs: объединённый поток 23 пар eth0/eth1 — число пар

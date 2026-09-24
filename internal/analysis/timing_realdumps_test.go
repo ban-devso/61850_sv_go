@@ -72,6 +72,11 @@ func TestRealDumpsTiming(t *testing.T) {
 					if ev.Code != want {
 						t.Errorf("%s кадр %d: секундная пауза %s, ожидается %s", ev.Stream.SvID, ev.EndFrame, ev.Code, want)
 					}
+					// Кадры supervision в паузе учтены в счётчике SeqNr MAC:
+					// SeqNr источника в паузе не расходуется.
+					if ev.SeqGap != 0 {
+						t.Errorf("%s кадр %d: у секундной паузы SeqGap %d", ev.Stream.SvID, ev.EndFrame, ev.SeqGap)
+					}
 				default:
 				}
 			}

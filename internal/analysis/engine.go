@@ -1,6 +1,8 @@
 package analysis
 
 import (
+	"encoding/binary"
+
 	"github.com/ban-devso/61850_sv_go/internal/capture"
 	"github.com/ban-devso/61850_sv_go/internal/decode"
 )
@@ -143,13 +145,17 @@ type Result struct {
 // опираются):
 //
 //  1. Файл: счётчики, метки, e.onFileFrame (timing.go: CAPTURE_TIME_BACK).
-//     Кадр не SV (df == nil) дальше не идёт, кроме шага 7.
+//     Кадр не SV (df == nil) дальше не идёт, кроме шага 4 (кадр с RCT
+//     PRP-1 от src MAC, уже встречавшегося в SV источника, — feedRCT)
+//     и шага 7.
 //  2. Формат: e.onFormatProblem при df.Problems ≠ 0 (format_counter.go).
 //  3. ASDU кадра делятся на серии по svID (невалидные пропускаются), для
 //     каждой серии находится поток (StreamKey × Source) и строится
 //     наблюдение кадра frameObs с валидными ASDU.
 //  4. PRP по src MAC: при первой серии кадра с RCT — e.prpOnMACFrame
-//     (prp.go), затем обновление счётчика кадров MAC для seqGap.
+//     (prp.go), затем обновление счётчика кадров MAC для seqGap. Кадры
+//     не SV с RCT (supervision 0x88FB, GOOSE…) расходуют тот же SeqNr
+//     источника [05, 6.1] и проходят этот шаг без потока.
 //  5. Поток: в прогреве наблюдение копируется в буфер; по окончании
 //     прогрева выводится частота и буфер прогоняется через dispatch
 //     в исходном порядке. После прогрева dispatch вызывается сразу.
@@ -232,9 +238,9 @@ func (e *Engine) file(i int) *fileState {
 	return e.files[i]
 }
 
-// Feed обрабатывает кадр. df == nil — кадр не SV (учитывается только
-// время для CAPTURE_TIME_BACK и счётчики файла). Данные cf и df после
-// возврата не используются.
+// Feed обрабатывает кадр. df == nil — кадр не SV (учитываются время для
+// CAPTURE_TIME_BACK, счётчики файла и RCT PRP-1 в счётчике SeqNr src MAC).
+// Данные cf и df после возврата не используются.
 func (e *Engine) Feed(cf *capture.Frame, df *decode.Frame) {
 	fs := e.file(max(cf.Source, 0))
 	back := fs.account(cf.TS)
@@ -245,8 +251,67 @@ func (e *Engine) Feed(cf *capture.Frame, df *decode.Frame) {
 			e.onFormatProblem(fs, cf, df)
 		}
 		e.feedSV(fs, cf, df, back)
+	} else {
+		e.feedRCT(fs, cf)
 	}
 	e.crossOnFileFrame(fs, cf)
+}
+
+// Трейлер PRP-1 (RCT) [05, 6.1]: SeqNr, LanId и LSDUsize, суффикс 0x88FB.
+const (
+	rctLen = 6
+	fcsLen = 4
+)
+
+// rctOf ищет RCT PRP-1 с LanId A или B в последних 6 байтах кадра, затем
+// без 4 байт FCS (как decode) и возвращает SeqNr и LAN.
+func rctOf(data []byte) (seq uint16, lan LAN, ok bool) {
+	for _, end := range [2]int{len(data), len(data) - fcsLen} {
+		if end-rctLen < macHeaderLen || binary.BigEndian.Uint16(data[end-2:]) != decode.PRPSuffix {
+			continue
+		}
+		switch data[end-4] >> 4 {
+		case 0xA:
+			lan = LANA
+		case 0xB:
+			lan = LANB
+		default:
+			return 0, LANNone, false
+		}
+		return binary.BigEndian.Uint16(data[end-rctLen:]), lan, true
+	}
+	return 0, LANNone, false
+}
+
+// macHeaderLen — dst MAC, src MAC и EtherType.
+const macHeaderLen = 14
+
+// feedRCT учитывает кадр не SV с RCT PRP-1 (supervision 0x88FB, GOOSE
+// и т.п.) в счётчике (Source, src MAC), как кадр SV без валидных ASDU:
+// он расходует SeqNr источника, и без него каждый такой кадр давал бы
+// ложный PRP_SEQ_GAP и +1 к SeqGap паузы. Учитываются только src MAC,
+// уже встречавшиеся в SV этого источника: счётчики MAC без SV не нужны.
+func (e *Engine) feedRCT(fs *fileState, cf *capture.Frame) {
+	seq, lan, ok := rctOf(cf.Data)
+	if !ok {
+		return
+	}
+	id := macID{file: int32(fs.idx), lan: lan} //nolint:gosec // индекс файла мал
+	copy(id.src[:], cf.Data[6:12])
+	ms, ok := e.macs[id]
+	if !ok {
+		return
+	}
+	e.obs = frameObs{
+		Num:    cf.Num,
+		TS:     cf.TS,
+		File:   id.file,
+		LAN:    lan,
+		HasRCT: true,
+		Seq:    seq,
+		LSDUOK: true,
+	}
+	e.macFrame(ms, nil, &e.obs)
 }
 
 // feedSV делит ASDU кадра на серии по svID и отдаёт их потокам.

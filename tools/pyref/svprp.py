@@ -3,6 +3,7 @@
 
 Использование:
     svprp.py seq <корень дампов>     разрывы SeqNr по файлам eth*
+    svprp.py seqall <корень дампов>  то же с кадрами не SV того же src MAC
     svprp.py pairs <корень дампов>   пары eth0/eth1 одного захвата
 
 seq: для каждого (LanId, src MAC) среди кадров SV с RCT — разрывы SeqNr от
@@ -11,6 +12,10 @@ seq: для каждого (LanId, src MAC) среди кадров SV с RCT �
 256 — новый счёт). Отдельно: сколько пропущенных SeqNr заняты кадрами не SV
 с RCT того же src MAC (supervision 0x88FB и др.), и сколько разрывов
 начинается в первые 50 мс файла.
+
+seqall: как seq, но кадры не SV с RCT (supervision 0x88FB и др.) того же
+(LanId, src MAC) участвуют в счёте SeqNr наравне с SV, начиная с первого
+кадра SV ключа — так считает ядро анализа.
 
 pairs: ключ (svID, src MAC), отсчёт — (smpCnt первого ASDU серии, SeqNr).
 Пара — отсчёт в обоих файлах; задержка — t(eth1) − t(eth0). Отсчёт только
@@ -72,7 +77,7 @@ def first_ts(path):
     return None
 
 
-def seq_gaps(path):
+def seq_gaps(path, all_rct=False):
     t0 = first_ts(path)
     st = {}
     nonsv = {}
@@ -88,7 +93,8 @@ def seq_gaps(path):
         k = (lan, src)
         if et != 0x88BA:
             nonsv.setdefault(k, set()).add(seq)
-            continue
+            if not all_rct or k not in st:
+                continue
         s = st.get(k)
         if s is None:
             st[k] = {'max': seq, 'num': n, 'ts': ts, 'gap': None}
@@ -191,10 +197,11 @@ def main():
             if fn.endswith('.pcap'):
                 rels.append(os.path.relpath(os.path.join(dp, fn), root))
     rels.sort()
-    if what == 'seq':
+    if what in ('seq', 'seqall'):
         for rel in rels:
             if os.path.basename(rel).startswith(('eth0', 'eth1')):
-                print(json.dumps({'file': rel, **seq_gaps(os.path.join(root, rel))}, ensure_ascii=False))
+                r = seq_gaps(os.path.join(root, rel), all_rct=what == 'seqall')
+                print(json.dumps({'file': rel, **r}, ensure_ascii=False))
     elif what == 'pairs':
         for rel in rels:
             m = re.match(r'(.*)eth0_(dump_.*)$', rel)
