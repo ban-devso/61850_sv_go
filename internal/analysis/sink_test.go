@@ -255,6 +255,34 @@ func TestSinkOrder(t *testing.T) {
 	}
 }
 
+// BenchmarkSinkEmit — приём событий: слияние с последним интервалом потока
+// (merge) и новый интервал на каждое событие (new, 10 потоков по очереди,
+// коды чередуются; сверх MaxEvents — путь переполнения).
+func BenchmarkSinkEmit(b *testing.B) {
+	b.Run("merge", func(b *testing.B) {
+		e := newTestEngine(DefaultConfig(), defaultNames(1))
+		b.ReportAllocs()
+		for i := range b.N {
+			ev := sinkEv(sinkKeyA, CodeDuplicate, uint64(i), uint64(i)) //nolint:gosec // i ≥ 0
+			e.emit(&ev)
+		}
+	})
+	b.Run("new", func(b *testing.B) {
+		keys := make([]StreamKey, 10)
+		for i := range keys {
+			keys[i] = sinkKeyA
+			keys[i].Src[5] = byte(i)
+		}
+		e := newTestEngine(DefaultConfig(), defaultNames(1))
+		b.ReportAllocs()
+		for i := range b.N {
+			ev := sinkEv(keys[i%len(keys)], Code(1+i%3), uint64(i), uint64(i)) //nolint:gosec // i ≥ 0
+			e.emit(&ev)
+		}
+		e.sinkFinish()
+	})
+}
+
 // TestSinkNoAllocs: слияние с существующим интервалом не аллоцирует.
 func TestSinkNoAllocs(t *testing.T) {
 	e := newTestEngine(DefaultConfig(), defaultNames(1))
