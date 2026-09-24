@@ -102,13 +102,6 @@ func TestTimeJitter(t *testing.T) {
 	}
 }
 
-func absInt64(v int64) int64 {
-	if v < 0 {
-		return -v
-	}
-	return v
-}
-
 // TestCaptureTimeBack: метка кадра файла меньше предыдущей — одно
 // событие на кадр, в том числе на кадре не SV [02, 3.4], [05, 11.1].
 func TestCaptureTimeBack(t *testing.T) {
