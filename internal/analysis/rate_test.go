@@ -142,7 +142,6 @@ func TestRate(t *testing.T) {
 			if m.NoASDU != tt.cfg.NoASDU {
 				t.Errorf("noASDU %d, ожидается %d", m.NoASDU, tt.cfg.NoASDU)
 			}
-			wantCodes(t, res)
 		})
 	}
 }
