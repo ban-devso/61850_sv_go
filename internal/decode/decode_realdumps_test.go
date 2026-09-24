@@ -3,15 +3,14 @@
 package decode
 
 import (
-	"bufio"
-	"encoding/binary"
 	"errors"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/ban-devso/61850_sv_go/internal/capture"
 )
 
 // realDir — каталог реальных дампов; переопределяется SVANALYZER_REAL.
@@ -20,52 +19,6 @@ func realDir() string {
 		return d
 	}
 	return filepath.Join("..", "..", "testdata", "real")
-}
-
-// pcapReader — минимальное чтение классического pcap (internal/capture
-// пока не готов). Поддерживаются оба порядка байт и обе точности времени.
-type pcapReader struct {
-	r   *bufio.Reader
-	bo  binary.ByteOrder
-	buf []byte
-	hdr [16]byte
-}
-
-func newPcapReader(r io.Reader) (*pcapReader, error) {
-	br := bufio.NewReaderSize(r, 1<<20)
-	var gh [24]byte
-	if _, err := io.ReadFull(br, gh[:]); err != nil {
-		return nil, err
-	}
-	p := &pcapReader{r: br}
-	switch binary.LittleEndian.Uint32(gh[:]) {
-	case 0xA1B2C3D4, 0xA1B23C4D:
-		p.bo = binary.LittleEndian
-	case 0xD4C3B2A1, 0x4D3CB2A1:
-		p.bo = binary.BigEndian
-	default:
-		return nil, errors.New("не классический pcap")
-	}
-	if lt := p.bo.Uint32(gh[20:]); lt != 1 {
-		return nil, errors.New("linktype не Ethernet")
-	}
-	return p, nil
-}
-
-// next возвращает очередной кадр; срез действителен до следующего вызова.
-func (p *pcapReader) next() ([]byte, error) {
-	if _, err := io.ReadFull(p.r, p.hdr[:]); err != nil {
-		return nil, err
-	}
-	n := int(p.bo.Uint32(p.hdr[8:]))
-	if cap(p.buf) < n {
-		p.buf = make([]byte, n)
-	}
-	p.buf = p.buf[:n]
-	if _, err := io.ReadFull(p.r, p.buf); err != nil {
-		return nil, err
-	}
-	return p.buf, nil
 }
 
 // fileStat — сводка разбора одного дампа.
@@ -80,34 +33,30 @@ type fileStat struct {
 
 func scanDump(t *testing.T, path string) fileStat {
 	t.Helper()
-	fh, err := os.Open(path)
-	if err != nil {
-		t.Fatalf("открытие: %v", err)
-	}
-	defer func() { _ = fh.Close() }()
-	pr, err := newPcapReader(fh)
+	src, err := capture.Open(path)
 	if err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
+	defer func() { _ = src.Close() }()
 	st := fileStat{lans: map[uint8]int{}, tails: map[int]int{}}
 	var f Frame
-	for {
-		data, err := pr.next()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			t.Fatalf("чтение: %v", err)
-		}
+	err = capture.Each(t.Context(), src, func(cf *capture.Frame) error {
 		st.frames++
-		switch err := f.Decode(data); {
+		switch err := f.Decode(cf.Data); {
 		case errors.Is(err, ErrNotSV):
-			continue
+			return nil
 		case errors.Is(err, ErrShort):
 			st.short++
-			continue
+			return nil
 		}
 		st.add(&f)
+		return nil
+	})
+	if err != nil {
+		t.Fatalf("%s: чтение: %v", path, err)
+	}
+	if sk := src.Stats().Skipped; sk != 0 {
+		t.Errorf("%s: пропущено кадров не Ethernet: %d", path, sk)
 	}
 	return st
 }
