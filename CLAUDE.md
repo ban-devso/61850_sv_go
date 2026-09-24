@@ -23,8 +23,13 @@ task tests-real  # build-тег realdumps, реальные дампы из test
 task lint        # golangci-lint v2 (ставится в ./bin)
 task format      # gofumpt + gci
 task bench       # бенчмарки internal/...
+task fuzz        # FuzzDecode, FUZZ_TIME=5m по умолчанию
 task build       # bin/svanalyzer
 ```
+
+Тесты, бенчмарки и fuzz ограничены `TEST_CPU` ядрами (по умолчанию 4, например
+`task tests TEST_CPU=8`). При запуске `go test` напрямую ставить
+`GOMAXPROCS=4` и `-p 4 -parallel 4`, чтобы не загружать машину целиком.
 
 Go 1.27.1 указан в `go.mod`; при старой системной версии тулчейн скачается сам
 (`GOTOOLCHAIN=auto`).
