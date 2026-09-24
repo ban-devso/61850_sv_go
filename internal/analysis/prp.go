@@ -10,8 +10,11 @@ package analysis
 // SeqNr) помечает запись парной и отбрасывается, как и повтор в той же
 // LAN [02, 3.2]. По истечении окна записи выходят из очереди в порядке
 // поступления и подаются в объединённый поток ключа, если ключ встречался
-// в обеих LAN (раньше — отбрасываются). Первые копии отсчётов идут в порядке
-// отсчётов, поэтому объединённый поток упорядочен.
+// в обеих LAN. До этого кадры не копируются: ключ запоминает только
+// отсчёты последнего окна, и их копии из второй LAN отбрасываются
+// (объединённый поток начинается с первого отсчёта, пришедшего после
+// появления второй LAN). Первые копии отсчётов идут в порядке отсчётов,
+// поэтому объединённый поток упорядочен.
 //
 // PRP_LAN_MISSING. Запись без пары — отсчёт есть только в LAN P, в другой
 // LAN M его нет. Подряд идущие такие записи собираются в серию, и событие
@@ -146,6 +149,18 @@ type prpKey struct {
 	pairs uint64
 	only  [2]uint64
 	wrong uint64
+	// pre — отсчёты ключа за последнее окно до того, как он встретился
+	// в обеих LAN (в объединённый поток они не идут).
+	pre fifo[prpPre]
+}
+
+// prpPre — отсчёт ключа до появления второй LAN.
+type prpPre struct {
+	ts     int64
+	seq    uint16
+	cnt    uint16
+	lan    LAN
+	paired bool
 }
 
 // prpMAC — состояние группы на уровне (Source, src MAC): наибольший
@@ -300,9 +315,45 @@ func (e *Engine) prpCombine(ks *keyState, s *stream, fr *frameObs, asdus []asduO
 		ls.has, ls.firstSeq = true, fr.Seq
 	}
 	ls.s = s
-	if !e.prpMatch(k, fr, asdus[0].SmpCnt) {
+	cnt := asdus[0].SmpCnt
+	limit := fr.TS - e.cfg.PRPPairWindow.Nanoseconds()
+	if k.pre.size() > 0 {
+		if k.preMatch(fr, cnt, limit) {
+			return
+		}
+	}
+	if !ks.bothLANs() {
+		// Объединённого потока пока нет: кадр не копируется, запоминается
+		// только отсчёт, чтобы копия из второй LAN, если она начнётся
+		// в пределах окна, была отброшена, а не подана первой.
+		k.pre.push(prpPre{ts: fr.TS, seq: fr.Seq, cnt: cnt, lan: fr.LAN})
+		return
+	}
+	if !e.prpMatch(k, fr, cnt) {
 		e.prpPush(ks, fr, asdus)
 	}
+}
+
+// preMatch удаляет из k.pre отсчёты с меткой раньше limit и ищет копию
+// отсчёта (SeqNr, smpCnt); найденная копия — кадр отбрасывается (true),
+// копия из другой LAN — пара.
+func (k *prpKey) preMatch(fr *frameObs, cnt uint16, limit int64) bool {
+	for k.pre.size() > 0 && k.pre.at(k.pre.head).ts < limit {
+		k.pre.head++
+	}
+	for pos := k.pre.tail; pos > k.pre.head; {
+		pos--
+		r := k.pre.at(pos)
+		if r.seq != fr.Seq || r.cnt != cnt {
+			continue
+		}
+		if r.lan != fr.LAN && !r.paired {
+			r.paired = true
+			k.pairs++
+		}
+		return true
+	}
+	return false
 }
 
 // prpMatch ищет в очереди ключа копию отсчёта (smpCnt, SeqNr) от новых

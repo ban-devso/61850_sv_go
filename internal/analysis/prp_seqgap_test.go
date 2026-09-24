@@ -240,9 +240,10 @@ func TestPRPMetrics(t *testing.T) {
 	c := mustStream(t, res, "AMU1", Source{CombinedFile, LANAB})
 	want = PRPMetrics{
 		RCT: true, LANs: LANAB,
-		A:     PRPLANMetrics{Frames: 2995, SeqGaps: 2, SeqLost: 5},
-		B:     PRPLANMetrics{Frames: 3000, LSDUBad: 3},
-		Pairs: 2995, OnlyB: 5, OneLANShare: 5.0 / 3000,
+		A: PRPLANMetrics{Frames: 2995, SeqGaps: 2, SeqLost: 5},
+		B: PRPLANMetrics{Frames: 3000, LSDUBad: 3},
+		// Первый отсчёт (до первой копии LAN B) в объединённый поток не идёт.
+		Pairs: 2995, OnlyB: 5, OneLANShare: 5.0 / 2999,
 	}
 	if c.PRP != want {
 		t.Errorf("объединённый: %+v, ожидается %+v", c.PRP, want)

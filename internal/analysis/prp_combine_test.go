@@ -54,19 +54,24 @@ func TestPRPCombinedClean(t *testing.T) {
 	}
 	jit := svtest.StreamLE("AMU1", 6000)
 	jit.Jitter, jit.Seed = 40*time.Microsecond, 3
+	// lead — отсчётов, пришедших до первой копии второй LAN: они есть
+	// в обеих LAN (пары), но в объединённый поток не идут — он начинается
+	// с появлением второй LAN (кадры до этого не копируются).
 	tests := []struct {
-		name   string
-		files  [][]svtest.Packet
-		svIDs  []string
-		frames uint64 // кадров объединённого потока на svID
+		name  string
+		files [][]svtest.Packet
+		svIDs []string
+		n     uint64 // отсчётов на svID
+		lead  uint64
 	}{
-		{"eth0 + eth1", pairFiles(svtest.Generate(svtest.StreamLE("AMU1", 6000))), []string{"AMU1"}, 6000},
-		{"обе LAN в одном файле", [][]svtest.Packet{svtest.Generate(svtest.StreamLE("AMU1", 6000))}, []string{"AMU1"}, 6000},
-		{"LAN B позже на 100 мкс", pairFiles(svtest.Generate(skewed(6000, 100*time.Microsecond))), []string{"AMU1"}, 6000},
-		{"LAN B позже на 2 мс", pairFiles(svtest.Generate(skewed(6000, 2*time.Millisecond))), []string{"AMU1"}, 6000},
-		{"джиттер ±40 мкс", pairFiles(svtest.Generate(jit)), []string{"AMU1"}, 6000},
-		{"два svID одного MAC", pairFiles(two()), []string{"AME7", "AME8"}, 3000},
-		{"два svID одного MAC в одном файле", [][]svtest.Packet{two()}, []string{"AME7", "AME8"}, 3000},
+		{"eth0 + eth1", pairFiles(svtest.Generate(svtest.StreamLE("AMU1", 6000))), []string{"AMU1"}, 6000, 1},
+		{"обе LAN в одном файле", [][]svtest.Packet{svtest.Generate(svtest.StreamLE("AMU1", 6000))}, []string{"AMU1"}, 6000, 1},
+		{"LAN B позже на 100 мкс", pairFiles(svtest.Generate(skewed(6000, 100*time.Microsecond))), []string{"AMU1"}, 6000, 1},
+		// A0…A8 (0…2000 мкс) приходят не позже B0 (2000 мкс).
+		{"LAN B позже на 2 мс", pairFiles(svtest.Generate(skewed(6000, 2*time.Millisecond))), []string{"AMU1"}, 6000, 9},
+		{"джиттер ±40 мкс", pairFiles(svtest.Generate(jit)), []string{"AMU1"}, 6000, 1},
+		{"два svID одного MAC", pairFiles(two()), []string{"AME7", "AME8"}, 3000, 1},
+		{"два svID одного MAC в одном файле", [][]svtest.Packet{two()}, []string{"AME7", "AME8"}, 3000, 1},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -74,11 +79,11 @@ func TestPRPCombinedClean(t *testing.T) {
 			wantCodes(t, res)
 			for _, sv := range tt.svIDs {
 				m := mustStream(t, res, sv, combSrc)
-				if m.Frames != tt.frames || m.PRP.Pairs != tt.frames || m.PRP.OnlyA+m.PRP.OnlyB != 0 {
-					t.Errorf("%s: кадров %d, пар %d, только A %d, только B %d; ожидается %d пар",
-						sv, m.Frames, m.PRP.Pairs, m.PRP.OnlyA, m.PRP.OnlyB, tt.frames)
+				if m.Frames != tt.n-tt.lead || m.PRP.Pairs != tt.n || m.PRP.OnlyA+m.PRP.OnlyB != 0 {
+					t.Errorf("%s: кадров %d, пар %d, только A %d, только B %d; ожидается %d кадров и %d пар",
+						sv, m.Frames, m.PRP.Pairs, m.PRP.OnlyA, m.PRP.OnlyB, tt.n-tt.lead, tt.n)
 				}
-				if n, bad := combSteps(log, sv); n != int(tt.frames) || bad != 0 {
+				if n, bad := combSteps(log, sv); n != int(tt.n-tt.lead) || bad != 0 {
 					t.Errorf("%s: dispatch объединённого %d кадров, шагов smpCnt ≠ 1: %d", sv, n, bad)
 				}
 			}
@@ -247,7 +252,7 @@ func TestPRPLanMissingStreams(t *testing.T) {
 	}
 	for i := range res.Streams {
 		m := &res.Streams[i]
-		if m.Source == combSrc && m.Frames != 4000 {
+		if m.Source == combSrc && m.Frames != 3999 { // без первого отсчёта
 			t.Errorf("%s: кадров объединённого %d", m.Key.SvID, m.Frames)
 		}
 	}
