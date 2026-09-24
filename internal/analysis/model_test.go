@@ -108,6 +108,9 @@ func TestSources(t *testing.T) {
 	other := svtest.StreamLE("AMU1", 200)
 	other.PRP = &svtest.PRPConfig{Lans: []uint8{0xC}}
 
+	// При обеих LAN у ключа есть и объединённый поток A+B: в нём 199
+	// кадров — первый отсчёт пришёл до появления второй LAN.
+	comb := Source{CombinedFile, LANAB}
 	tests := []struct {
 		name  string
 		files [][]svtest.Packet
@@ -117,13 +120,13 @@ func TestSources(t *testing.T) {
 		{
 			"eth0 и eth1 — два файла",
 			[][]svtest.Packet{eth0, eth1},
-			[]Source{{0, LANA}, {1, LANB}},
+			[]Source{comb, {0, LANA}, {1, LANB}},
 			true,
 		},
 		{
 			"LAN A и B в одном файле",
 			[][]svtest.Packet{prp},
-			[]Source{{0, LANA}, {0, LANB}},
+			[]Source{comb, {0, LANA}, {0, LANB}},
 			true,
 		},
 		{"только eth0", [][]svtest.Packet{eth0}, []Source{{0, LANA}}, false},
@@ -131,7 +134,7 @@ func TestSources(t *testing.T) {
 		{
 			"eth0, eth1, prp0",
 			[][]svtest.Packet{eth0, eth1, prp0},
-			[]Source{{0, LANA}, {1, LANB}, {2, LANNone}},
+			[]Source{comb, {0, LANA}, {1, LANB}, {2, LANNone}},
 			true,
 		},
 		{
@@ -150,8 +153,12 @@ func TestSources(t *testing.T) {
 			for i := range res.Streams {
 				m := &res.Streams[i]
 				got = append(got, m.Source)
-				if m.Frames != 200 {
-					t.Errorf("%+v: кадров %d, ожидается 200", m.Source, m.Frames)
+				want := uint64(200)
+				if m.Source == comb {
+					want = 199
+				}
+				if m.Frames != want {
+					t.Errorf("%+v: кадров %d, ожидается %d", m.Source, m.Frames, want)
 				}
 			}
 			slices.SortFunc(got, func(a, b Source) int {
@@ -180,8 +187,9 @@ func TestInternSvID(t *testing.T) {
 	prp := svtest.Generate(svtest.StreamLE("AMU1", 50))
 	eth0, eth1, prp0 := svtest.SplitPRP(prp)
 	res := run(t, DefaultConfig(), eth0, eth1, prp0)
-	if len(res.Streams) != 3 {
-		t.Fatalf("потоков %d, ожидается 3", len(res.Streams))
+	// eth0, eth1, prp0 и объединённый A+B.
+	if len(res.Streams) != 4 {
+		t.Fatalf("потоков %d, ожидается 4", len(res.Streams))
 	}
 	p := unsafe.StringData(res.Streams[0].Key.SvID)
 	for i := range res.Streams {
