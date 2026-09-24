@@ -47,7 +47,7 @@ func TestSink(t *testing.T) {
 	e := newTestEngine(cfg, defaultNames(1))
 	feedFiles(t, e, svtest.Generate(ethStream("AMU1", macA, 20)))
 	s := e.order[0]
-	ev := s.event(CodeTimeJitter, nil, &s.prevFrame)
+	ev := s.event(CodeDuplicate, nil, &s.prevFrame)
 	e.emit(&ev)
 	ev.Count = 5
 	e.emit(&ev) // сливается с первым: тот же поток, код и кадры
@@ -58,12 +58,12 @@ func TestSink(t *testing.T) {
 	if len(res.Events) != 1 || !res.Overflow || res.Events[0].Count != 6 {
 		t.Errorf("событий %d, переполнение %v; ожидается 1 (Count 6) и true", len(res.Events), res.Overflow)
 	}
-	if res.Counts[CodeTimeJitter] != 6 || res.Counts[CodeStreamLost] != 1 {
-		t.Errorf("счётчики JITTER %d, LOST %d; ожидается 6 и 1",
-			res.Counts[CodeTimeJitter], res.Counts[CodeStreamLost])
+	if res.Counts[CodeDuplicate] != 6 || res.Counts[CodeStreamLost] != 1 {
+		t.Errorf("счётчики DUPLICATE %d, LOST %d; ожидается 6 и 1",
+			res.Counts[CodeDuplicate], res.Counts[CodeStreamLost])
 	}
-	wantCodes(t, res, CodeTimeJitter, CodeStreamLost)
-	if by := eventsByCode(res); len(by[CodeTimeJitter]) != 1 || len(by[CodeStreamLost]) != 0 {
+	wantCodes(t, res, CodeDuplicate, CodeStreamLost)
+	if by := eventsByCode(res); len(by[CodeDuplicate]) != 1 || len(by[CodeStreamLost]) != 0 {
 		t.Errorf("eventsByCode: %v", by)
 	}
 }

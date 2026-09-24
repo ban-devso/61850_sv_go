@@ -11,23 +11,28 @@ import (
 // [02, 3.4 последний абзац]. Файл принадлежит группе.
 //
 // Слияние в интервал. Событие ev сливается с последним сохранённым
-// событием k того же потока и источника (Stream, Source), если:
+// событием k того же потока и источника (Stream, Source), а для
+// PRP_LAN_MISSING — и той же пропавшей LAN (события разного направления
+// ведутся раздельно, как у SYNC_CHANGE по флагам), если:
 //
-//   - между ними приёмник не получал других событий этого потока и
-//     источника (порядок — порядок вызовов emit: у задержанных разрывов
+//   - между ними приёмник не получал других событий этого ключа
+//     (порядок — порядок вызовов emit: у задержанных разрывов
 //     и событий прогрева это момент выпуска, а не метка кадра);
 //   - совпадают Code, Severity и Flags (SYNC_CHANGE разного направления,
 //     CAPTURE_LOSS с пометкой «артефакт старта» и без неё, SMPCNT0_PHASE
 //     W и E — разные события);
 //   - для кодов-инцидентов (разрывы, SMPCNT_BACK, SYNC_CHANGE,
-//     SMPCNT0_PHASE — см. mergeAdjacent) ev начинается не позже конца k:
-//     разрывы встык (кадр конца одного — кадр начала следующего), без
-//     нормального перехода между ними. Разрывы, разделённые нормальными
-//     кадрами, — отдельные события: у каждой паузы своя длительность и
-//     время, в отчёте они нужны по отдельности. Коды-состояния (ошибки
-//     формата, SMPCNT_RANGE, DUPLICATE, CAPTURE_TIME_BACK, TIME_JITTER,
-//     PRP_*) сливаются без этого условия: повторяющийся сбой даёт одну
-//     строку со счётчиком.
+//     SMPCNT0_PHASE, CAPTURE_TIME_BACK — см. mergeAdjacent) события идут
+//     встык: разрыв ev начинается не позже конца k (кадр конца одного —
+//     кадр начала следующего), откат метки CAPTURE_TIME_BACK — на
+//     следующем кадре файла. Инциденты, разделённые нормальными кадрами,
+//     — отдельные события: у каждой паузы и каждого отката своя величина
+//     и время, в отчёте они нужны по отдельности. Коды-состояния (ошибки
+//     формата, SMPCNT_RANGE, DUPLICATE, PRP_*) сливаются без этого
+//     условия: повторяющийся сбой даёт одну строку со счётчиком.
+//   - Коды, которые агрегирует сам детектор (TIME_JITTER — окна
+//     Config.JitterAggregate, timing.go), не сливаются: каждое окно —
+//     своё событие.
 //
 // У интервала Count — сумма Count, Start* и Before — у события с меньшей
 // меткой начала, End* и After — у события с большей меткой конца;
@@ -45,10 +50,12 @@ import (
 // Память: события плюс запись на пару (поток, источник), у которой были
 // события; на кадр без событий приёмник не вызывается.
 
-// sinkKey — поток и источник события.
+// sinkKey — поток и источник события; lan — пропавшая LAN у
+// PRP_LAN_MISSING (иначе LANNone).
 type sinkKey struct {
 	stream StreamKey
 	src    Source
+	lan    LAN
 }
 
 // sink — приёмник событий.
@@ -83,6 +90,9 @@ func (k *sink) add(ev *Event) {
 		k.counts[ev.Code] += uint64(ev.Count)
 	}
 	key := sinkKey{stream: ev.Stream, src: ev.Source}
+	if ev.Code == CodePRPLanMissing {
+		key.lan = LAN(ev.After) //nolint:gosec // значение LAN мало
+	}
 	i, seen := k.last[key]
 	if seen && i >= 0 && mergeable(&k.events[i], ev) {
 		merge(&k.events[i], ev)
@@ -100,10 +110,18 @@ func (k *sink) add(ev *Event) {
 // mergeable сообщает, продолжает ли ev интервал k (поток и источник
 // уже совпадают).
 func mergeable(k, ev *Event) bool {
-	if k.Code != ev.Code || k.Severity != ev.Severity || k.Flags != ev.Flags {
+	if k.Code != ev.Code || k.Severity != ev.Severity || k.Flags != ev.Flags ||
+		detectorAggregated(ev.Code) {
 		return false
 	}
-	return !mergeAdjacent(ev.Code) || ev.StartTS <= k.EndTS
+	switch {
+	case ev.Code == CodeCaptureTimeBack:
+		return ev.StartFrame == k.EndFrame+1
+	case mergeAdjacent(ev.Code):
+		return ev.StartTS <= k.EndTS
+	default:
+		return true
+	}
 }
 
 // mergeAdjacent сообщает, что код — инцидент: события сливаются, только
@@ -111,11 +129,18 @@ func mergeable(k, ev *Event) bool {
 func mergeAdjacent(c Code) bool {
 	switch c {
 	case CodeSmpCntGap, CodeSmpCntBack, CodeStreamLost, CodeWholeSecondSkip,
-		CodePublisherPause, CodeCaptureLoss, CodeSyncChange, CodeSmpCnt0Phase:
+		CodePublisherPause, CodeCaptureLoss, CodeSyncChange, CodeSmpCnt0Phase,
+		CodeCaptureTimeBack:
 		return true
 	default:
 		return false
 	}
+}
+
+// detectorAggregated сообщает, что события кода агрегирует сам детектор
+// (см. комментарий к файлу): приёмник их не сливает.
+func detectorAggregated(c Code) bool {
+	return c == CodeTimeJitter
 }
 
 // merge дописывает ev в интервал k.

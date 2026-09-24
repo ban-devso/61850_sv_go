@@ -58,6 +58,16 @@ func TestSinkMerge(t *testing.T) {
 		f(&ev)
 		return ev
 	}
+	timeBack := func(at uint64) Event {
+		ev := sinkEv(StreamKey{}, CodeCaptureTimeBack, at, at)
+		ev.Source, ev.Dt = Source{File: 0}, -4_000
+		return ev
+	}
+	lanMissing := func(from, to uint64, missing LAN) Event {
+		ev := sinkEv(sinkKeyA, CodePRPLanMissing, from, to)
+		ev.Source, ev.After = Source{File: CombinedFile, LAN: LANAB}, int64(missing)
+		return ev
+	}
 
 	tests := []struct {
 		name   string
@@ -124,10 +134,30 @@ func TestSinkMerge(t *testing.T) {
 		{
 			name: "Count входящих событий суммируется",
 			in: []Event{
+				other(dup(1, 5, 10), func(e *Event) { e.Count = 4 }),
+				other(dup(6, 9, 11), func(e *Event) { e.Count = 3 }),
+			},
+			counts: []uint32{7},
+		},
+		{
+			name: "окна TIME_JITTER агрегирует детектор — не сливаются",
+			in: []Event{
 				other(sinkEv(sinkKeyA, CodeTimeJitter, 1, 5), func(e *Event) { e.Count = 4 }),
 				other(sinkEv(sinkKeyA, CodeTimeJitter, 6, 9), func(e *Event) { e.Count = 3 }),
 			},
-			counts: []uint32{7},
+			counts: []uint32{4, 3},
+		},
+		{
+			name:   "CAPTURE_TIME_BACK на соседних кадрах сливается",
+			in:     []Event{timeBack(7), timeBack(8), timeBack(20)},
+			counts: []uint32{2, 1},
+		},
+		{
+			name: "PRP_LAN_MISSING разного направления — разные",
+			in: []Event{
+				lanMissing(1, 2, LANA), lanMissing(5, 6, LANB), lanMissing(9, 10, LANA),
+			},
+			counts: []uint32{2, 1},
 		},
 	}
 	for _, tt := range tests {
@@ -184,22 +214,22 @@ func TestSinkMergeFields(t *testing.T) {
 
 func TestSinkOverflow(t *testing.T) {
 	jit := func(from uint64, cnt uint32) Event {
-		ev := sinkEv(sinkKeyA, CodeTimeJitter, from, from+1)
+		ev := sinkEv(sinkKeyA, CodeDuplicate, from, from+1)
 		ev.Count = cnt
 		return ev
 	}
 	lost := sinkEv(sinkKeyA, CodeStreamLost, 20, 21)
 	lostB := sinkEv(sinkKeyB, CodeStreamLost, 22, 23)
 
-	// Лимит 2: JITTER, LOST, затем LOST другого потока не помещается,
-	// а JITTER после LOST — новый интервал и тоже не помещается.
+	// Лимит 2: DUPLICATE, LOST, затем LOST другого потока не помещается,
+	// а DUPLICATE после LOST — новый интервал и тоже не помещается.
 	res := runSink(t, 2, jit(1, 2), lost, lostB, jit(30, 5))
 	if len(res.Events) != 2 || !res.Overflow {
 		t.Fatalf("событий %d, переполнение %v; ожидается 2 и true", len(res.Events), res.Overflow)
 	}
-	if res.Counts[CodeTimeJitter] != 7 || res.Counts[CodeStreamLost] != 2 {
-		t.Errorf("Counts JITTER %d, LOST %d; ожидается 7 и 2",
-			res.Counts[CodeTimeJitter], res.Counts[CodeStreamLost])
+	if res.Counts[CodeDuplicate] != 7 || res.Counts[CodeStreamLost] != 2 {
+		t.Errorf("Counts DUPLICATE %d, LOST %d; ожидается 7 и 2",
+			res.Counts[CodeDuplicate], res.Counts[CodeStreamLost])
 	}
 
 	// Слияние с уже сохранённым событием при заполненном лимите работает.
@@ -210,9 +240,9 @@ func TestSinkOverflow(t *testing.T) {
 
 	// Лимит 0 — события не хранятся, счётчики ведутся.
 	res = runSink(t, 0, jit(1, 2))
-	if len(res.Events) != 0 || !res.Overflow || res.Counts[CodeTimeJitter] != 2 {
+	if len(res.Events) != 0 || !res.Overflow || res.Counts[CodeDuplicate] != 2 {
 		t.Errorf("лимит 0: событий %d, переполнение %v, Counts %d",
-			len(res.Events), res.Overflow, res.Counts[CodeTimeJitter])
+			len(res.Events), res.Overflow, res.Counts[CodeDuplicate])
 	}
 }
 
