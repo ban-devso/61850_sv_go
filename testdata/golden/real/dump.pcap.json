@@ -1,0 +1,81 @@
+{
+ "ethertypes": {
+  "0x88b8": 4,
+  "0x88ba": 4560
+ },
+ "file": "dump.pcap",
+ "records": 4564,
+ "streams": [
+  {
+   "appid": 16384,
+   "asdus": 2280,
+   "channels": {
+    "3": 2280
+   },
+   "confrev": {
+    "1": 2280
+   },
+   "dst": "01:0c:cd:04:00:10",
+   "frames": 2280,
+   "lan": {
+    "none": 2280
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 0,
+   "noasdu": {
+    "1": 2280
+   },
+   "priority": {
+    "6": 2280
+   },
+   "rate": 1000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 2280
+   },
+   "src": "9c:d3:32:00:a6:e4",
+   "svid": "svpotok1",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 2280
+   },
+   "vid": 11
+  },
+  {
+   "appid": 16384,
+   "asdus": 2280,
+   "channels": {
+    "4": 2280
+   },
+   "confrev": {
+    "1": 2280
+   },
+   "dst": "01:0c:cd:04:00:11",
+   "frames": 2280,
+   "lan": {
+    "none": 2280
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 0,
+   "noasdu": {
+    "1": 2280
+   },
+   "priority": {
+    "6": 2280
+   },
+   "rate": 1000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 2280
+   },
+   "src": "9c:d3:32:00:a6:e4",
+   "svid": "svpotok2",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 2280
+   },
+   "vid": 11
+  }
+ ],
+ "sv_frames": 4560
+}

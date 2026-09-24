@@ -13,11 +13,13 @@
 | `svgap2.py` | Разрывы smpCnt с разделением на первые 50 мс и остальное (артефакт старта захвата) |
 | `svbig.py` | Паузы по времени (> 2 мс) и метки времени, идущие назад |
 | `svphase.py` | Фаза smpCnt = 0 относительно часов захвата по потокам |
+| `svgolden.py` | Эталонная сводка разбора по каждому дампу в JSON (`testdata/golden/real/`) для приёмки декодера: потоки, кадры и ASDU, частоты, noASDU, каналы, теги, priority, LanId, LSDUsize |
 
 Запуск:
 
 ```bash
 python3 tools/pyref/svsum.py testdata/real/dump.pcap
+python3 tools/pyref/svgolden.py testdata/real testdata/golden/real
 ```
 
 Скрипты писались для разового исследования: частота в `svgap2.py` задана

@@ -1,0 +1,398 @@
+{
+ "ethertypes": {
+  "0x0800": 14,
+  "0x0806": 2,
+  "0x88ba": 118147,
+  "0x88fb": 15
+ },
+ "file": "vodovod/RAS/dumps/eth0_dump_01_48_24_01-11-2022.pcap",
+ "records": 118178,
+ "streams": [
+  {
+   "appid": 16384,
+   "asdus": 11685,
+   "channels": {
+    "8": 11685
+   },
+   "confrev": {
+    "1": 11685
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11685,
+   "lan": {
+    "0xA": 11685
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11685,
+   "noasdu": {
+    "1": 11685
+   },
+   "priority": {
+    "6": 11685
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11685
+   },
+   "src": "9c:d3:32:00:ab:8b",
+   "svid": "AMU10",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11685
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 8223,
+   "channels": {
+    "4": 8223
+   },
+   "confrev": {
+    "1": 8223
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 8223,
+   "lan": {
+    "0xA": 8223
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 8223,
+   "noasdu": {
+    "1": 8223
+   },
+   "priority": {
+    "6": 8223
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 8223
+   },
+   "src": "9c:d3:32:00:cb:d3",
+   "svid": "AMU11",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 8223
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11685,
+   "channels": {
+    "8": 11685
+   },
+   "confrev": {
+    "1": 11685
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11685,
+   "lan": {
+    "0xA": 11685
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11685,
+   "noasdu": {
+    "1": 11685
+   },
+   "priority": {
+    "6": 11685
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11685
+   },
+   "src": "9c:d3:32:00:ec:b9",
+   "svid": "AMU1",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11685
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11685,
+   "channels": {
+    "8": 11685
+   },
+   "confrev": {
+    "1": 11685
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11685,
+   "lan": {
+    "0xA": 11685
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11685,
+   "noasdu": {
+    "1": 11685
+   },
+   "priority": {
+    "6": 11685
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11685
+   },
+   "src": "9c:d3:32:00:ec:ba",
+   "svid": "AMU2",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11685
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11685,
+   "channels": {
+    "4": 11685
+   },
+   "confrev": {
+    "1": 11685
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11685,
+   "lan": {
+    "0xA": 11685
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11685,
+   "noasdu": {
+    "1": 11685
+   },
+   "priority": {
+    "6": 11685
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11685
+   },
+   "src": "9c:d3:32:00:ec:bb",
+   "svid": "AMU3",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11685
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 8224,
+   "channels": {
+    "4": 8224
+   },
+   "confrev": {
+    "1": 8224
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 8224,
+   "lan": {
+    "0xA": 8224
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 8224,
+   "noasdu": {
+    "1": 8224
+   },
+   "priority": {
+    "6": 8224
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 8224
+   },
+   "src": "9c:d3:32:00:ec:bc",
+   "svid": "AMU4",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 8224
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11685,
+   "channels": {
+    "8": 11685
+   },
+   "confrev": {
+    "1": 11685
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11685,
+   "lan": {
+    "0xA": 11685
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11685,
+   "noasdu": {
+    "1": 11685
+   },
+   "priority": {
+    "6": 11685
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11685
+   },
+   "src": "9c:d3:32:00:a6:c6",
+   "svid": "AMU5",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11685
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11684,
+   "channels": {
+    "8": 11684
+   },
+   "confrev": {
+    "1": 11684
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11684,
+   "lan": {
+    "0xA": 11684
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11684,
+   "noasdu": {
+    "1": 11684
+   },
+   "priority": {
+    "6": 11684
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11684
+   },
+   "src": "9c:d3:32:00:a6:de",
+   "svid": "AMU6",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11684
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11684,
+   "channels": {
+    "8": 11684
+   },
+   "confrev": {
+    "1": 11684
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11684,
+   "lan": {
+    "0xA": 11684
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11684,
+   "noasdu": {
+    "1": 11684
+   },
+   "priority": {
+    "6": 11684
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11684
+   },
+   "src": "9c:d3:32:00:a6:e1",
+   "svid": "AMU7",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11684
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 8222,
+   "channels": {
+    "8": 8222
+   },
+   "confrev": {
+    "1": 8222
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 8222,
+   "lan": {
+    "0xA": 8222
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 8222,
+   "noasdu": {
+    "1": 8222
+   },
+   "priority": {
+    "6": 8222
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 8222
+   },
+   "src": "9c:d3:32:00:a6:e7",
+   "svid": "AMU8",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 8222
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11685,
+   "channels": {
+    "8": 11685
+   },
+   "confrev": {
+    "1": 11685
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11685,
+   "lan": {
+    "0xA": 11685
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11685,
+   "noasdu": {
+    "1": 11685
+   },
+   "priority": {
+    "6": 11685
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11685
+   },
+   "src": "9c:d3:32:00:a0:e9",
+   "svid": "AMU9",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11685
+   },
+   "vid": 2
+  }
+ ],
+ "sv_frames": 118147
+}

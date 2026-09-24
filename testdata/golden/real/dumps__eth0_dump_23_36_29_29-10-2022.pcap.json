@@ -1,0 +1,363 @@
+{
+ "ethertypes": {
+  "0x0800": 16,
+  "0x88ba": 112585,
+  "0x88f7": 6,
+  "0x88fb": 13
+ },
+ "file": "dumps/eth0_dump_23_36_29_29-10-2022.pcap",
+ "records": 112620,
+ "streams": [
+  {
+   "appid": 16384,
+   "asdus": 11591,
+   "channels": {
+    "3": 11591
+   },
+   "confrev": {
+    "1": 11591
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11591,
+   "lan": {
+    "0xA": 11591
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11591,
+   "noasdu": {
+    "1": 11591
+   },
+   "priority": {
+    "6": 11591
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11591
+   },
+   "src": "9c:d3:32:00:a0:e5",
+   "svid": "AMU10",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11591
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11590,
+   "channels": {
+    "8": 11590
+   },
+   "confrev": {
+    "1": 11590
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11590,
+   "lan": {
+    "0xA": 11590
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11590,
+   "noasdu": {
+    "1": 11590
+   },
+   "priority": {
+    "6": 11590
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11590
+   },
+   "src": "9c:d3:32:00:a6:b8",
+   "svid": "AMU1",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11590
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11590,
+   "channels": {
+    "8": 11590
+   },
+   "confrev": {
+    "1": 11590
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11590,
+   "lan": {
+    "0xA": 11590
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11590,
+   "noasdu": {
+    "1": 11590
+   },
+   "priority": {
+    "6": 11590
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11590
+   },
+   "src": "9c:d3:32:00:a6:bc",
+   "svid": "AMU2",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11590
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11590,
+   "channels": {
+    "8": 11590
+   },
+   "confrev": {
+    "1": 11590
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11590,
+   "lan": {
+    "0xA": 11590
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11590,
+   "noasdu": {
+    "1": 11590
+   },
+   "priority": {
+    "6": 11590
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11590
+   },
+   "src": "9c:d3:32:00:a6:df",
+   "svid": "AMU3",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11590
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11591,
+   "channels": {
+    "8": 11591
+   },
+   "confrev": {
+    "1": 11591
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11591,
+   "lan": {
+    "0xA": 11591
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11591,
+   "noasdu": {
+    "1": 11591
+   },
+   "priority": {
+    "6": 11591
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11591
+   },
+   "src": "9c:d3:32:00:a6:cd",
+   "svid": "AMU4",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11591
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11591,
+   "channels": {
+    "8": 11591
+   },
+   "confrev": {
+    "1": 11591
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11591,
+   "lan": {
+    "0xA": 11591
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11591,
+   "noasdu": {
+    "1": 11591
+   },
+   "priority": {
+    "6": 11591
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11591
+   },
+   "src": "9c:d3:32:00:a6:db",
+   "svid": "AMU5",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11591
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11590,
+   "channels": {
+    "8": 11590
+   },
+   "confrev": {
+    "1": 11590
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11590,
+   "lan": {
+    "0xA": 11590
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11590,
+   "noasdu": {
+    "1": 11590
+   },
+   "priority": {
+    "6": 11590
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11590
+   },
+   "src": "9c:d3:32:00:a6:c0",
+   "svid": "AMU6",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11590
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11591,
+   "channels": {
+    "8": 11591
+   },
+   "confrev": {
+    "1": 11591
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11591,
+   "lan": {
+    "0xA": 11591
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11591,
+   "noasdu": {
+    "1": 11591
+   },
+   "priority": {
+    "6": 11591
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11591
+   },
+   "src": "9c:d3:32:00:ec:bd",
+   "svid": "AMU7",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11591
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 8270,
+   "channels": {
+    "8": 8270
+   },
+   "confrev": {
+    "1": 8270
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 8270,
+   "lan": {
+    "0xA": 8270
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 8270,
+   "noasdu": {
+    "1": 8270
+   },
+   "priority": {
+    "6": 8270
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 8270
+   },
+   "src": "9c:d3:32:00:ab:86",
+   "svid": "AMU8",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 8270
+   },
+   "vid": 2
+  },
+  {
+   "appid": 16384,
+   "asdus": 11591,
+   "channels": {
+    "8": 11591
+   },
+   "confrev": {
+    "1": 11591
+   },
+   "dst": "01:0c:cd:04:00:00",
+   "frames": 11591,
+   "lan": {
+    "0xA": 11591
+   },
+   "lsdu_bad": 0,
+   "lsdu_ok": 11591,
+   "noasdu": {
+    "1": 11591
+   },
+   "priority": {
+    "6": 11591
+   },
+   "rate": 4000,
+   "simulate": 0,
+   "smpsynch": {
+    "1": 11591
+   },
+   "src": "9c:d3:32:00:ab:85",
+   "svid": "AMU9",
+   "svid_mixed": 0,
+   "tags": {
+    "80 82 83 85 87": 11591
+   },
+   "vid": 2
+  }
+ ],
+ "sv_frames": 112585
+}
