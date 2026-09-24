@@ -188,21 +188,15 @@ func (c *counterStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
 	if tr.Prev == nil {
 		return
 	}
-	c.timeGap = !tr.Cur.Back && tr.FrameDt > 0 && float64(tr.Dt) > e.counterLostK(n)*float64(tr.FrameDt)
+	// Граница паузы по времени — общая с классификатором разрывов (gap.go):
+	// такой переход целиком классифицирует группа «время».
+	c.timeGap = isTimeGap(&e.cfg, s.rate, tr)
 	if tr.Cur.NoASDU != tr.Prev.NoASDU {
 		c.m.NoASDUChanges++
 		ev := tr.event(s, CodeNoASDUMismatch)
 		ev.Before, ev.After = int64(tr.Prev.NoASDU), int64(n)
 		e.emit(&ev)
 	}
-}
-
-// counterLostK — порог разрыва по времени k·Δt_frame по noASDU [02, 3.4].
-func (e *Engine) counterLostK(noASDU int) float64 {
-	if noASDU <= 1 {
-		return e.cfg.StreamLostK1
-	}
-	return e.cfg.StreamLostKN
 }
 
 // onASDU вызывается на каждый валидный ASDU потока в порядке потока:

@@ -142,9 +142,9 @@
 
 - [x] Формат: `SV_LENGTH_BAD`, `ASDU_FIELD_SIZE`, `NOASDU_MISMATCH` (из decode),
       `SMPCNT_RANGE`.
-- [ ] Счётчик: `SMPCNT_GAP` (оценка потерь по smpCnt и по времени),
+- [x] Счётчик: `SMPCNT_GAP` (оценка потерь по smpCnt и по времени),
       `SMPCNT_BACK` (с выделением перезапуска MU), `DUPLICATE`.
-- [ ] Время: `STREAM_LOST`, `WHOLE_SECOND_SKIP`, `PUBLISHER_PAUSE`
+- [x] Время: `STREAM_LOST`, `WHOLE_SECOND_SKIP`, `PUBLISHER_PAUSE`
       (по разрыву PRP SeqNr), `CAPTURE_TIME_BACK`, `TIME_JITTER`
       (порог `max(300 мкс, Δt_frame)`, агрегация за 5 с).
 - [ ] Синхронизация: `SYNC_CHANGE`.
