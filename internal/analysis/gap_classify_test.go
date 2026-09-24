@@ -323,9 +323,9 @@ func TestGapPRPFiles(t *testing.T) {
 }
 
 // TestGapPhaseShift: сдвиг задержки MU (DefectPhaseShift) меняет один dt.
-// Малый сдвиг — ничего или TIME_JITTER; сдвиг больше k·Δt − Δt — разрыв
-// по времени без потерь по счётчику: в eth0 PUBLISHER_PAUSE (SeqNr
-// непрерывен), без RCT — STREAM_LOST.
+// Малый сдвиг — ничего или TIME_JITTER; сдвиг больше k·Δt − Δt — пауза по
+// времени без потерь по счётчику: в eth0 PUBLISHER_PAUSE (SeqNr
+// непрерывен), без RCT — задержка кадра, TIME_JITTER [PLAN, уточнения п. 7].
 func TestGapPhaseShift(t *testing.T) {
 	shift := func(d time.Duration) svtest.Defect {
 		return svtest.Defect{Kind: svtest.DefectPhaseShift, At: 6000, Dur: d}
@@ -343,8 +343,8 @@ func TestGapPhaseShift(t *testing.T) {
 			[]Code{CodeTimeJitter},
 		},
 		{
-			"+2 мс без RCT — STREAM_LOST", lreStream(12000), 2 * time.Millisecond,
-			[]Code{CodeStreamLost},
+			"+2 мс без RCT — TIME_JITTER", lreStream(12000), 2 * time.Millisecond,
+			[]Code{CodeTimeJitter},
 		},
 		{
 			"+2 мс в eth0 — PUBLISHER_PAUSE", ethStream("AMU1", macA, 12000), 2 * time.Millisecond,
@@ -360,6 +360,47 @@ func TestGapPhaseShift(t *testing.T) {
 					t.Errorf("%s: потери по счётчику %d, по времени %d; ожидается 0 и 8",
 						ev.Code, ev.LostByCnt, ev.LostByTime)
 				}
+			}
+		})
+	}
+}
+
+// TestGapFrameDelay: задержка кадра без потерь по счётчику (dt > k·Δt,
+// smpCnt непрерывен, не целые секунды, без RCT) — TIME_JITTER, а не
+// STREAM_LOST; интервал идёт в гистограмму, паузой не считается
+// [PLAN, уточнения п. 7]. Как 16 задержек 1,25–1,37 мс в dump (1).pcap.
+func TestGapFrameDelay(t *testing.T) {
+	const frameDt = int64(time.Second) * 2 / 4800 // 416 666 нс
+	tests := []struct {
+		name string
+		cfg  svtest.StreamConfig
+		dt   int64 // интервал после задержки
+	}{
+		{"4800/2: dt 1,3 мс", rateStream(4800, 2, 0, 12000), 1_300_000},
+		{"4800/2: dt 1,37 мс", rateStream(4800, 2, 0, 12000), 1_370_000},
+		{"4000/1: dt 2 мс", lreStream(12000), 2_000_000},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fdt := frameDt
+			if tt.cfg.NoASDU <= 1 {
+				fdt = int64(time.Second) / 4000
+			}
+			d := time.Duration(tt.dt - fdt)
+			res := run(t, DefaultConfig(), svtest.Generate(tt.cfg,
+				svtest.Defect{Kind: svtest.DefectPhaseShift, At: 6000, Dur: d}))
+			wantTimeCodes(t, res, CodeTimeJitter)
+			evs := eventsByCode(res)[CodeTimeJitter]
+			if len(evs) != 1 || evs[0].Count != 1 || absInt64(evs[0].Dt-tt.dt) > 1 {
+				t.Fatalf("TIME_JITTER %+v, ожидается одно с dt %d", evs, tt.dt)
+			}
+			// Все переходы — в гистограмме, пауз нет.
+			m := &res.Streams[0].Timing
+			if m.Pauses != 0 || m.Jitter != 1 || absInt64(m.DtMax-tt.dt) > 1 || m.Intervals != res.Streams[0].Frames-1 {
+				t.Errorf("метрики %+v", m)
+			}
+			if c := res.Streams[0].Counter; !c.OrderOK || c.Gaps != 0 {
+				t.Errorf("счётчик %+v", c)
 			}
 		})
 	}
@@ -405,17 +446,23 @@ func TestGapRules(t *testing.T) {
 		{"шаг 2000 (= rate/2) — не SMPCNT_GAP", 1, 250_000, 2000, false, 0, false, 0, -2001, 0, 0},
 		{"шаг 1999 — SMPCNT_GAP", 1, 250_000, 1999, false, 0, false, CodeSmpCntGap, 1998, 0, 0},
 		{"dt = 5·Δt — ещё не пауза", 1, 1_250_000, 1, false, 0, false, 0, 0, 4, 0},
-		{"dt > 5·Δt — STREAM_LOST", 1, 1_250_001, 1, false, 0, false, CodeStreamLost, 0, 4, 0},
+		{"dt > 5·Δt, потеря 1 — STREAM_LOST", 1, 1_250_001, 2, false, 0, false, CodeStreamLost, 1, 4, 0},
+		// Задержка кадра без потерь по счётчику — джиттер, не разрыв
+		// [PLAN, уточнения п. 7].
+		{"dt > 5·Δt, smpCnt непрерывен — не разрыв", 1, 1_250_001, 1, false, 0, false, 0, 0, 4, 0},
 		{"SeqGap 2 — PUBLISHER_PAUSE", 1, 2_000_000, 1, true, 2, false, CodePublisherPause, 0, 7, 0},
-		{"SeqGap 3 — STREAM_LOST", 1, 2_000_000, 1, true, 3, false, CodeStreamLost, 0, 7, 0},
+		{"SeqGap 3, smpCnt непрерывен — не разрыв", 1, 2_000_000, 1, true, 3, false, 0, 0, 7, 0},
+		{"SeqGap 8 — STREAM_LOST", 1, 2_000_000, 8, true, 8, false, CodeStreamLost, 7, 7, 0},
 		{"1 с − 4,9 мс — WHOLE_SECOND_SKIP", 1, 995_100_000, 1, false, 0, false, CodeWholeSecondSkip, 0, 3979, 1},
-		{"1 с + 5 мс — STREAM_LOST", 1, 1_005_000_000, 1, false, 0, false, CodeStreamLost, 0, 4019, 0},
+		{"1 с + 5 мс, smpCnt непрерывен — не разрыв", 1, 1_005_000_000, 1, false, 0, false, 0, 0, 4019, 0},
+		{"1 с + 5 мс, потеря 20 — STREAM_LOST", 1, 1_005_000_000, 21, false, 0, false, CodeStreamLost, 20, 4019, 0},
 		{"1 с, smpCnt 2 → 0 — WHOLE_SECOND_SKIP", 1, 1_000_365_000, 3998, false, 0, false, CodeWholeSecondSkip, -3, 4000, 1},
 		{"1 с, smpCnt 3996 → 0 — WHOLE_SECOND_SKIP", 1, 1_000_448_000, 4, false, 0, false, CodeWholeSecondSkip, 3, 4001, 1},
 		{"1 с, скачок smpCnt на 30 — STREAM_LOST", 1, 1_000_000_000, 31, false, 0, false, CodeStreamLost, 30, 3999, 1},
 		{"метка назад — только счётчик", 1, -5_000, 5, false, 0, true, CodeSmpCntGap, 4, 0, 0},
 		{"dt = 0 — только счётчик", 1, 0, 1, false, 0, false, 0, 0, 0, 0},
-		{"noASDU 2: dt > 3·Δt — STREAM_LOST", 2, 1_600_000, 1, false, 0, false, CodeStreamLost, 0, 4, 0},
+		{"noASDU 2: dt > 3·Δt, потеря 2 — STREAM_LOST", 2, 1_600_000, 3, false, 0, false, CodeStreamLost, 2, 4, 0},
+		{"noASDU 2: dt > 3·Δt, smpCnt непрерывен — не разрыв", 2, 1_600_000, 1, false, 0, false, 0, 0, 4, 0},
 		{"noASDU 2: dt = 3·Δt — не пауза", 2, 1_500_000, 1, false, 0, false, 0, 0, 4, 0},
 	}
 	for _, tt := range tests {

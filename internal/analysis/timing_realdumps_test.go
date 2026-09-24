@@ -12,7 +12,8 @@ import (
 //   - секундные паузы (эталон svbig.py: 157 пауз 1000,3–1000,8 мс) —
 //     PUBLISHER_PAUSE в eth0/eth1 и WHOLE_SECOND_SKIP в prp0;
 //   - CAPTURE_TIME_BACK — ровно в 2 файлах [05, 11.1];
-//   - TIME_JITTER — единицы агрегированных событий на файл.
+//   - TIME_JITTER — единицы агрегированных событий на файл; задержки кадра
+//     без потерь в dump (1).pcap — TIME_JITTER, а не STREAM_LOST.
 //
 // С -v каждое событие группы печатается строкой «EV …» для сверки
 // с выводом tools/pyref по файлам.
@@ -79,6 +80,11 @@ func TestRealDumpsTiming(t *testing.T) {
 					}
 				default:
 				}
+			}
+			// 16 задержек кадра 1,25–1,37 мс при 4800/2 без потерь по
+			// счётчику — джиттер, а не STREAM_LOST [PLAN, уточнения п. 7].
+			if n := res.Counts[CodeStreamLost]; f == "dump (1).pcap" && n != 0 {
+				t.Errorf("STREAM_LOST: %d, ожидается 0", n)
 			}
 			if n := res.Counts[CodeTimeJitter]; n > 0 {
 				var evs int
