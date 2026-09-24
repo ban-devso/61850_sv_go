@@ -43,27 +43,27 @@ func TestEventHelpers(t *testing.T) {
 
 func TestSink(t *testing.T) {
 	cfg := DefaultConfig()
-	cfg.MaxEvents = 2
+	cfg.MaxEvents = 1
 	e := newTestEngine(cfg, defaultNames(1))
 	feedFiles(t, e, svtest.Generate(ethStream("AMU1", macA, 20)))
 	s := e.order[0]
 	ev := s.event(CodeTimeJitter, nil, &s.prevFrame)
 	e.emit(&ev)
 	ev.Count = 5
-	e.emit(&ev)
+	e.emit(&ev) // сливается с первым: тот же поток, код и кадры
 	gap := s.event(CodeStreamLost, nil, &s.prevFrame)
 	e.gapEvent(s, &gap) // заготовка cross.go пропускает сразу
 	res := e.Finish()
 
-	if len(res.Events) != 2 || !res.Overflow {
-		t.Errorf("событий %d, переполнение %v; ожидается 2 и true", len(res.Events), res.Overflow)
+	if len(res.Events) != 1 || !res.Overflow || res.Events[0].Count != 6 {
+		t.Errorf("событий %d, переполнение %v; ожидается 1 (Count 6) и true", len(res.Events), res.Overflow)
 	}
 	if res.Counts[CodeTimeJitter] != 6 || res.Counts[CodeStreamLost] != 1 {
 		t.Errorf("счётчики JITTER %d, LOST %d; ожидается 6 и 1",
 			res.Counts[CodeTimeJitter], res.Counts[CodeStreamLost])
 	}
 	wantCodes(t, res, CodeTimeJitter, CodeStreamLost)
-	if by := eventsByCode(res); len(by[CodeTimeJitter]) != 2 || len(by[CodeStreamLost]) != 0 {
+	if by := eventsByCode(res); len(by[CodeTimeJitter]) != 1 || len(by[CodeStreamLost]) != 0 {
 		t.Errorf("eventsByCode: %v", by)
 	}
 }
