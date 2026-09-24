@@ -49,6 +49,11 @@ type Config struct {
 	// MaxEvents — лимит событий в памяти; сверх него ведутся только
 	// счётчики и выставляется флаг переполнения [PLAN 2.5].
 	MaxEvents int `yaml:"max_events"`
+
+	// SMPCNT_BACK: перезапуск MU — smpCnt после шага назад не больше
+	// частота·SmpCntRestartMax, то есть счёт начат заново с 0 или малого
+	// значения (эвристика) [02, 3.4], [05, 12.3].
+	SmpCntRestartMax time.Duration `yaml:"smpcnt_restart_max"`
 }
 
 // DefaultConfig возвращает пороги по умолчанию.
@@ -76,5 +81,7 @@ func DefaultConfig() Config {
 		PhaseWindow: time.Second,           // [PLAN 2.4]
 
 		MaxEvents: 1_000_000, // [PLAN 2.5]
+
+		SmpCntRestartMax: 10 * time.Millisecond, // [02, 3.4], эвристика
 	}
 }
