@@ -12,7 +12,7 @@ import (
 // JSON результата analyze. Модель отчётов этапа 3 появится в
 // internal/report; до тех пор JSON строится здесь из analysis.Result.
 // Метрики групп детекторов (counter, timing, sync, prp, phase, capture)
-// выводятся как есть — их поля задают группы.
+// выводятся как есть — имена полей (snake_case) задают теги json групп.
 
 // analyzeTimeLayout — RFC 3339 в UTC с микросекундами (точность pcap).
 const analyzeTimeLayout = "2006-01-02T15:04:05.000000Z"
@@ -253,20 +253,7 @@ func sourceJSON(s analysis.Source) jsonSource {
 	return jsonSource{File: s.File, LAN: lanJSON(s.LAN)}
 }
 
-func lanJSON(l analysis.LAN) string {
-	switch l {
-	case analysis.LANNone:
-		return "none"
-	case analysis.LANA:
-		return "A"
-	case analysis.LANB:
-		return "B"
-	case analysis.LANAB:
-		return "A+B"
-	default:
-		return "other"
-	}
-}
+func lanJSON(l analysis.LAN) string { return l.String() }
 
 func rateSourceName(r analysis.RateSource) string {
 	switch r {

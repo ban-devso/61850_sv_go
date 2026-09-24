@@ -73,20 +73,20 @@ type captureStream struct {
 // CaptureMetrics — метрики потерь захвата в StreamMetrics.Capture.
 type CaptureMetrics struct {
 	// Losses — разрывов потока, переклассифицированных в CAPTURE_LOSS.
-	Losses uint64
+	Losses uint64 `json:"losses"`
 	// StartArtifact — среди них есть артефакт старта захвата (разрыв
 	// в первые Config.StartArtifact файла) [02, 3.5].
-	StartArtifact bool
+	StartArtifact bool `json:"start_artifact"`
 }
 
 // CaptureFileMetrics — метрики потерь захвата в FileInfo.Capture.
 type CaptureFileMetrics struct {
 	// Clusters — число потерь захвата (окон совпадения разрывов).
-	Clusters uint64
+	Clusters uint64 `json:"clusters"`
 	// Losses — событий CAPTURE_LOSS (разрывов потоков в этих окнах).
-	Losses uint64
+	Losses uint64 `json:"losses"`
 	// StartArtifact — есть потеря в первые Config.StartArtifact файла.
-	StartArtifact bool
+	StartArtifact bool `json:"start_artifact"`
 }
 
 // gapEvent принимает все события разрывов потока (SMPCNT_GAP, STREAM_LOST,
@@ -311,12 +311,14 @@ type phaseStream struct {
 // PhaseMetrics — метрики φ в StreamMetrics.Phase [02, 3.5], [05, 12.4].
 type PhaseMetrics struct {
 	// Samples — кадров, по которым считалась φ (smpSynch ≠ 0); 0 — φ нет.
-	Samples uint64
+	Samples uint64 `json:"samples"`
 	// Median — медиана φ, нс, в [0, 1 с). Min и Max — крайние φ, нс,
 	// развёрнутые около медианы (могут выйти за [0, 1 с)).
-	Median, Min, Max int64
+	Median int64 `json:"median_ns"`
+	Min    int64 `json:"min_ns"`
+	Max    int64 `json:"max_ns"`
 	// Jumps — скачков φ (событий SMPCNT0_PHASE с FlagPhaseJump).
-	Jumps uint32
+	Jumps uint32 `json:"jumps"`
 }
 
 // modSec приводит t к [0, 1 с).

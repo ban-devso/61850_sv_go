@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -18,11 +19,22 @@ import (
 type jsonResult struct {
 	Tool     jsonTool          `json:"tool"`
 	Files    []jsonFile        `json:"files"`
-	Streams  []jsonStream      `json:"streams"`
+	Streams  []jsonStreamIn    `json:"streams"`
 	Counts   map[string]uint64 `json:"counts"`
 	Overflow bool              `json:"overflow"`
 	Events   []jsonEventIn     `json:"events"`
 }
+
+// jsonStreamIn — поток при разборе: поля с типами, которые выводятся
+// строкой (теги ASDU, LAN), — без разбора.
+type jsonStreamIn struct {
+	jsonStream
+	Counter json.RawMessage `json:"counter"`
+	PRP     json.RawMessage `json:"prp"`
+}
+
+// goFieldName — ключ JSON с заглавной буквы: имя поля Go без тега json.
+var goFieldName = regexp.MustCompile(`"[A-Z]\w*":`)
 
 // jsonEventIn — событие при разборе: строковые поля вместо типов analysis.
 type jsonEventIn struct {
@@ -92,6 +104,12 @@ func TestAnalyzeOneFile(t *testing.T) {
 		t.Fatalf("%v; stderr: %s", err, errOut)
 	}
 	r := parseResult(t, []byte(out))
+	if k := goFieldName.FindString(out); k != "" {
+		t.Errorf("в JSON имя поля Go %s", k)
+	}
+	if !strings.Contains(out, `"tags":"80 82 83 85 87"`) || !strings.Contains(out, `"lans":"A"`) {
+		t.Errorf("теги ASDU и LAN не строкой:\n%s", out)
+	}
 	if r.Tool.Name != "svanalyzer" || len(r.Files) != 1 || r.Files[0].Name != "eth0.pcap" ||
 		r.Files[0].Path != eth0 || r.Files[0].Frames != 16000 || r.Files[0].SVFrames != 16000 {
 		t.Fatalf("файлы %+v", r.Files)

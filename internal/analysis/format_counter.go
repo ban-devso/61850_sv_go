@@ -52,43 +52,53 @@ type counterStream struct {
 
 // FormatCounts — число проблем формата decode по кодам.
 type FormatCounts struct {
-	LengthBad      uint64 // SV_LENGTH_BAD
-	FieldSize      uint64 // ASDU_FIELD_SIZE
-	NoASDUMismatch uint64 // NOASDU_MISMATCH: noASDU ≠ числу ASDU в кадре
+	LengthBad      uint64 `json:"length_bad"`      // SV_LENGTH_BAD
+	FieldSize      uint64 `json:"field_size"`      // ASDU_FIELD_SIZE
+	NoASDUMismatch uint64 `json:"noasdu_mismatch"` // NOASDU_MISMATCH: noASDU ≠ числу ASDU в кадре
 }
 
 // CounterMetrics — метрики группы в StreamMetrics.Counter [02, 3.5 P0/P1].
 type CounterMetrics struct {
 	// MinSmpCnt и MaxSmpCnt — по всем валидным ASDU потока.
-	MinSmpCnt, MaxSmpCnt int
+	MinSmpCnt int `json:"min_smpcnt"`
+	MaxSmpCnt int `json:"max_smpcnt"`
 	// OrderOK — порядок smpCnt корректен: нет шагов назад, дублей
 	// и разрывов по счётчику (разрывы по времени с шагом 1 не нарушают
 	// порядок).
-	OrderOK bool
+	OrderOK bool `json:"order_ok"`
 	// Gaps — разрывы вперёд по счётчику (шаг > 1, меньше половины модуля,
 	// или любой шаг ≠ 1 через разрыв по времени); Backs — SMPCNT_BACK,
 	// из них Restarts — перезапуски MU; Duplicates — повторы smpCnt;
 	// OutOfRange — ASDU со smpCnt ≥ частоты.
-	Gaps, Backs, Restarts, Duplicates, OutOfRange uint64
+	Gaps       uint64 `json:"gaps"`
+	Backs      uint64 `json:"backs"`
+	Restarts   uint64 `json:"restarts"`
+	Duplicates uint64 `json:"duplicates"`
+	OutOfRange uint64 `json:"out_of_range"`
 
 	// NoASDUMin и NoASDUMax — ASDU потока в кадре; NoASDUChanges — смены
 	// noASDU между соседними кадрами.
-	NoASDUMin, NoASDUMax int
-	NoASDUChanges        uint64
+	NoASDUMin     int    `json:"noasdu_min"`
+	NoASDUMax     int    `json:"noasdu_max"`
+	NoASDUChanges uint64 `json:"noasdu_changes"`
 
 	// Tags — объединение тегов ASDU (String: «80 82 83 85 87»);
 	// TagsVaried — набор тегов менялся.
-	Tags       decode.TagSet
-	TagsVaried bool
+	Tags       decode.TagSet `json:"tags"`
+	TagsVaried bool          `json:"tags_varied"`
 	// ChannelsMin и ChannelsMax — каналов в seqData.
-	ChannelsMin, ChannelsMax int
+	ChannelsMin int `json:"channels_min"`
+	ChannelsMax int `json:"channels_max"`
 	// Наличие полей хотя бы в одном ASDU.
-	HasSmpRate, HasRefrTm, HasGmIdentity bool
+	HasSmpRate    bool `json:"has_smprate"`
+	HasRefrTm     bool `json:"has_refrtm"`
+	HasGmIdentity bool `json:"has_gmidentity"`
 
 	// Format — проблемы формата кадров, отнесённых к потоку по svID.
-	Format FormatCounts
+	Format FormatCounts `json:"format"`
 	// ConfRevFirst и ConfRevLast — confRev первого и последнего ASDU.
-	ConfRevFirst, ConfRevLast uint32
+	ConfRevFirst uint32 `json:"confrev_first"`
+	ConfRevLast  uint32 `json:"confrev_last"`
 }
 
 // Теги полей ASDU [05, 1.2].

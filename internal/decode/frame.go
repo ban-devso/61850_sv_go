@@ -112,6 +112,9 @@ func (t *TagSet) Add(tag byte) {
 	}
 }
 
+// MarshalText — теги строкой, как String (JSON).
+func (t TagSet) MarshalText() ([]byte, error) { return []byte(t.String()), nil }
+
 // String возвращает теги через пробел, например "80 82 83 85 87".
 // Аллоцирует; не для горячего пути.
 func (t TagSet) String() string {

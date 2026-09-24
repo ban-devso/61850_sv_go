@@ -192,34 +192,36 @@ type prpStream struct {
 
 // PRPLANMetrics — метрики одной LAN потока [02, 3.5].
 type PRPLANMetrics struct {
-	Frames uint64 // кадров потока, полученных по LAN
+	Frames uint64 `json:"frames"` // кадров потока, полученных по LAN
 	// SeqGaps и SeqLost — разрывы SeqNr (Source, src MAC) и сумма
 	// пропущенных SeqNr (PRP_SEQ_GAP); общие для svID одного src MAC.
-	SeqGaps uint64
-	SeqLost uint64
-	LSDUBad uint64 // кадров с неверным LSDUsize
+	SeqGaps uint64 `json:"seq_gaps"`
+	SeqLost uint64 `json:"seq_lost"`
+	LSDUBad uint64 `json:"lsdu_bad"` // кадров с неверным LSDUsize
 }
 
 // PRPMetrics — метрики группы в StreamMetrics.PRP [02, 3.5]. У потока без
 // RCT нулевые. У потока одной LAN заполнена её структура (A или B); у
 // объединённого потока — обе, а также Pairs, OnlyA, OnlyB и OneLANShare.
 type PRPMetrics struct {
-	RCT bool // кадры потока несут PRP RCT
+	RCT bool `json:"rct"` // кадры потока несут PRP RCT
 	// LANs — где встречался ключ потока: LANA, LANB, LANAB (обе),
 	// LANOther (только LanId не A/B).
-	LANs LAN
-	A, B PRPLANMetrics
+	LANs LAN           `json:"lans"`
+	A    PRPLANMetrics `json:"a"`
+	B    PRPLANMetrics `json:"b"`
 	// WrongLAN — кадров с LanId не A/B (у потока такой LAN и у объединённого
 	// — по ключу).
-	WrongLAN uint64
+	WrongLAN uint64 `json:"wrong_lan"`
 	// Pairs — отсчётов объединённого потока, пришедших по обеим LAN
 	// (вторые копии отброшены).
-	Pairs uint64
+	Pairs uint64 `json:"pairs"`
 	// OnlyA и OnlyB — отсчётов (ASDU), пришедших только по LAN A или B,
 	// когда поток дублируется (PRP_LAN_MISSING); OneLANShare — их доля
 	// от ASDU объединённого потока.
-	OnlyA, OnlyB uint64
-	OneLANShare  float64
+	OnlyA       uint64  `json:"only_a"`
+	OnlyB       uint64  `json:"only_b"`
+	OneLANShare float64 `json:"one_lan_share"`
 }
 
 // prpOnMACFrame вызывается в порядке поступления на каждый кадр с RCT

@@ -32,6 +32,25 @@ const (
 	LANAB               // объединённый поток A+B
 )
 
+// String — имя LAN: "none" (без RCT), "A", "B", "other", "A+B".
+func (l LAN) String() string {
+	switch l {
+	case LANNone:
+		return "none"
+	case LANA:
+		return "A"
+	case LANB:
+		return "B"
+	case LANAB:
+		return "A+B"
+	default:
+		return "other"
+	}
+}
+
+// MarshalText — LAN строкой, как String (JSON).
+func (l LAN) MarshalText() ([]byte, error) { return []byte(l.String()), nil }
+
 // CombinedFile — Source.File объединённого потока A/B.
 const CombinedFile = -1
 

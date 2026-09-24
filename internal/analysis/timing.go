@@ -38,39 +38,43 @@ type timingStream struct {
 type TimingMetrics struct {
 	// Intervals — интервалов в статистике: dt > 0 без кадров с меткой
 	// назад и без пауз (dt > k·Δt_frame), паузы описаны отдельно.
-	Intervals uint64
+	Intervals uint64 `json:"intervals"`
 	// DtMin, DtMax — точные; DtP50, DtP99 — по гистограмме (погрешность
 	// не больше половины корзины, ≤ 1/256 значения).
-	DtMin, DtMax, DtP50, DtP99 int64
+	DtMin int64 `json:"dt_min_ns"`
+	DtMax int64 `json:"dt_max_ns"`
+	DtP50 int64 `json:"dt_p50_ns"`
+	DtP99 int64 `json:"dt_p99_ns"`
 	// Histogram — непустые корзины гистограммы интервалов по возрастанию.
-	Histogram []HistBin
+	Histogram []HistBin `json:"histogram"`
 
 	// Jitter — переходов, превысивших порог TIME_JITTER (с учётом всех
 	// окон агрегации).
-	Jitter uint64
+	Jitter uint64 `json:"jitter"`
 	// Pauses — пауз (dt > k·Δt_frame, в том числе позже признанных потерями
 	// захвата); PauseTime — суммарное время без потока Σ(dt − Δt_frame);
 	// WholeSecondPauses — из них пауз в целые секунды (|dt − N с| <
 	// WholeSecondTol, N ≥ 1).
-	Pauses            uint64
-	PauseTime         int64
-	WholeSecondPauses uint64
+	Pauses            uint64 `json:"pauses"`
+	PauseTime         int64  `json:"pause_time_ns"`
+	WholeSecondPauses uint64 `json:"whole_second_pauses"`
 	// NegativeDt — переходов с dt < 0 (метка кадра назад).
-	NegativeDt uint64
+	NegativeDt uint64 `json:"negative_dt"`
 }
 
 // HistBin — корзина гистограммы интервалов [Lo, Hi) нс с числом N.
 type HistBin struct {
-	Lo, Hi int64
-	N      uint64
+	Lo int64  `json:"lo_ns"`
+	Hi int64  `json:"hi_ns"`
+	N  uint64 `json:"n"`
 }
 
 // TimingFileMetrics — метрики группы в FileInfo.Timing.
 type TimingFileMetrics struct {
 	// TimeBack — кадров с меткой меньше предыдущей (событий
 	// CAPTURE_TIME_BACK); MaxBack — наибольший откат метки, нс.
-	TimeBack uint64
-	MaxBack  int64
+	TimeBack uint64 `json:"time_back"`
+	MaxBack  int64  `json:"max_back_ns"`
 }
 
 // onFileFrame вызывается на каждый кадр файла (SV и не SV) первым шагом

@@ -27,13 +27,14 @@ type syncStream struct {
 // SyncMetrics — метрики группы в StreamMetrics.Sync [02, 3.5], [05, 12.4].
 type SyncMetrics struct {
 	// First и Last — smpSynch первого и последнего ASDU потока.
-	First, Last uint8
+	First uint8 `json:"first"`
+	Last  uint8 `json:"last"`
 	// Changes — число смен smpSynch (событий SYNC_CHANGE до агрегации).
-	Changes uint64
+	Changes uint64 `json:"changes"`
 	// Time — время с smpSynch = 0, 1, 2 и прочими значениями (индекс 3):
 	// интервал между соседними кадрами относится к значению последнего
-	// ASDU предыдущего кадра; отрицательные dt не учитываются.
-	Time [SyncStates]time.Duration
+	// ASDU предыдущего кадра; отрицательные dt не учитываются. В JSON — нс.
+	Time [SyncStates]time.Duration `json:"time_ns"`
 }
 
 // syncIndex — индекс значения smpSynch в SyncMetrics.Time.
