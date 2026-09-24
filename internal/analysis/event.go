@@ -186,13 +186,21 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	SYNC_CHANGE        Before/After — smpSynch; FlagSyncLost / FlagSyncRestored
 //	SMPCNT0_PHASE      Before — φ потока, After — φ группы, Dt — расхождение,
 //	                   нс; с FlagPhaseJump — φ до и после скачка
-//	PRP_LAN_MISSING    Before — smpCnt, After — LAN, где отсчёт есть
+//	PRP_LAN_MISSING    Before/After — smpCnt первого и последнего отсчёта
+//	                   серии; FrameLAN — LAN, где отсчёты есть (в другой
+//	                   их нет), FrameFile — её файл
 //	PRP_SEQ_GAP        Before/After — SeqNr, SeqGap — пропущено кадров
 type Event struct {
-	Stream   StreamKey
-	Source   Source
-	Code     Code
-	Severity Severity
+	Stream StreamKey
+	Source Source
+	// FrameFile и FrameLAN — файл и LAN кадра начала события (номер
+	// StartFrame — в этом файле). У событий обычных потоков и файлов они
+	// совпадают с Source, у объединённого потока A+B — файл и LAN кадра,
+	// из которого взят отсчёт.
+	FrameFile int
+	FrameLAN  LAN
+	Code      Code
+	Severity  Severity
 
 	StartFrame, EndFrame uint64 // номера кадров в файле источника
 	StartTS, EndTS       int64  // нс Unix

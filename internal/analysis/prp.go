@@ -28,8 +28,8 @@ package analysis
 // Отсчёт, пропавший в обеих LAN (пауза публикации), в очередь не попадает
 // и события не даёт. В первые Config.StartArtifact файла M событие —
 // артефакт старта захвата (I, FlagStartArtifact) [02, 3.4 CAPTURE_LOSS],
-// [05, 11.4]. Номера кадров события — из файла LAN P; Before — LAN P,
-// After — LAN M (значения LAN).
+// [05, 11.4]. Номера кадров события — из файла LAN P (FrameFile,
+// FrameLAN = P); Before и After — smpCnt первого и последнего отсчёта.
 
 // prpSeqSpan — допуск перестановки кадров по SeqNr. Поиск второй копии по
 // очереди ключа не проверяет записи с SeqNr раньше искомого больше чем на
@@ -132,6 +132,10 @@ type prpRun struct {
 	startTS, endTS   int64
 	frames           uint32
 	asdus            uint64
+	// file — файл первого кадра серии; startCnt, endCnt — smpCnt первого
+	// и последнего отсчёта.
+	file             int32
+	startCnt, endCnt uint16
 	open             bool
 }
 
@@ -445,9 +449,9 @@ func (e *Engine) prpClassify(en *prpPending) {
 	}
 	r := &k.miss[miss]
 	if !r.open {
-		*r = prpRun{open: true, startNum: en.obs.Num, startTS: en.obs.TS}
+		*r = prpRun{open: true, startNum: en.obs.Num, startTS: en.obs.TS, file: en.obs.File, startCnt: en.cnt}
 	}
-	r.endNum, r.endTS = en.obs.Num, en.obs.TS
+	r.endNum, r.endTS, r.endCnt = en.obs.Num, en.obs.TS, en.cnt
 	r.frames++
 	r.asdus += uint64(en.n)
 }
@@ -470,8 +474,10 @@ func (e *Engine) prpFlush(ks *keyState, miss int) {
 		Severity:   CodePRPLanMissing.DefaultSeverity(),
 		StartFrame: r.startNum, EndFrame: r.endNum,
 		StartTS: r.startTS, EndTS: r.endTS,
-		Count:  r.frames,
-		Before: int64(prpLAN(have)), After: int64(prpLAN(miss)),
+		FrameFile: int(r.file),
+		FrameLAN:  prpLAN(have),
+		Count:     r.frames,
+		Before:    int64(r.startCnt), After: int64(r.endCnt),
 	}
 	e.prpStartArtifact(&ev, k.lan[miss].s.fs)
 	e.emit(&ev)

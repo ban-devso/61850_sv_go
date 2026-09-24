@@ -57,6 +57,7 @@ func (fs *fileState) account(ts int64) (back bool) {
 func (fs *fileState) event(code Code, cf *capture.Frame) Event {
 	return Event{
 		Source:     Source{File: fs.idx},
+		FrameFile:  fs.idx,
 		Code:       code,
 		Severity:   code.DefaultSeverity(),
 		StartFrame: cf.Num, EndFrame: cf.Num,
@@ -277,7 +278,8 @@ type stream struct {
 }
 
 // event строит событие потока с кадрами начала from и конца to (from == nil
-// — событие одного кадра to) и серьёзностью по умолчанию.
+// — событие одного кадра to) и серьёзностью по умолчанию; файл и LAN
+// кадра — из from.
 func (s *stream) event(code Code, from, to *frameObs) Event {
 	if from == nil {
 		from = to
@@ -285,6 +287,8 @@ func (s *stream) event(code Code, from, to *frameObs) Event {
 	return Event{
 		Stream:     s.key,
 		Source:     s.src,
+		FrameFile:  int(from.File),
+		FrameLAN:   from.LAN,
 		Code:       code,
 		Severity:   code.DefaultSeverity(),
 		StartFrame: from.Num, EndFrame: to.Num,

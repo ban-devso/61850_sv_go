@@ -64,7 +64,12 @@ func (e *Event) describe(b *strings.Builder) {
 	case CodeSmpCnt0Phase:
 		e.describePhase(b)
 	case CodePRPLanMissing:
-		fmt.Fprintf(b, "отсчёт smpCnt %d только в LAN %s", e.Before, lanName(e.After))
+		if e.Before == e.After {
+			fmt.Fprintf(b, "отсчёт smpCnt %d", e.Before)
+		} else {
+			fmt.Fprintf(b, "отсчёты smpCnt %d…%d", e.Before, e.After)
+		}
+		fmt.Fprintf(b, " только в LAN %s, нет в LAN %s", lanName(e.FrameLAN), lanName(otherLAN(e.FrameLAN)))
 	case CodePRPSeqGap:
 		fmt.Fprintf(b, "разрыв PRP SeqNr %d → %d: пропущено %d %s",
 			e.Before, e.After, e.SeqGap, plural(int64(e.SeqGap), "кадр", "кадра", "кадров"))
@@ -157,9 +162,17 @@ var asduFields = map[int64]asduField{
 	0x89: {"gmIdentity", 8},
 }
 
+// otherLAN — вторая сеть пары A/B.
+func otherLAN(l LAN) LAN {
+	if l == LANA {
+		return LANB
+	}
+	return LANA
+}
+
 // lanName — имя LAN для текстов: A, B, A+B.
-func lanName(v int64) string {
-	switch LAN(v) { //nolint:gosec // значение LAN мало
+func lanName(l LAN) string {
+	switch l {
 	case LANA:
 		return "A"
 	case LANB:

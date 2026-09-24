@@ -32,6 +32,7 @@ type jsonEventIn struct {
 	SvID       string     `json:"svid"`
 	Src        string     `json:"src"`
 	Source     jsonSource `json:"source"`
+	Frame      jsonSource `json:"frame"`
 	Start      string     `json:"start"`
 	End        string     `json:"end"`
 	StartTS    int64      `json:"start_ts"`
@@ -254,10 +255,17 @@ func TestWriteResult(t *testing.T) {
 				Source: analysis.Source{File: 0}, Code: analysis.CodeCaptureTimeBack, Severity: analysis.Warning,
 				StartFrame: 7, EndFrame: 7, StartTS: ts, EndTS: ts, Count: 1, Dt: -1500000,
 			},
+			{
+				Stream: key, Source: analysis.Source{File: analysis.CombinedFile, LAN: analysis.LANAB},
+				FrameFile: 1, FrameLAN: analysis.LANB,
+				Code: analysis.CodePRPLanMissing, Severity: analysis.Error,
+				StartFrame: 9, EndFrame: 9, StartTS: ts, EndTS: ts, Count: 1, Before: 17, After: 17,
+			},
 		},
 	}
 	res.Counts[analysis.CodePublisherPause] = 1
 	res.Counts[analysis.CodeCaptureTimeBack] = 1
+	res.Counts[analysis.CodePRPLanMissing] = 1
 	var buf bytes.Buffer
 	if err := writeResult(&buf, res, []inputFile{{path: "/d/eth0_dump_01_48_22", size: 123}}); err != nil {
 		t.Fatal(err)
@@ -267,10 +275,10 @@ func TestWriteResult(t *testing.T) {
 		r.Files[0].First != "2022-11-01T22:48:24.000363Z" {
 		t.Errorf("файл %+v", r.Files[0])
 	}
-	if len(r.Counts) != 2 || r.Counts["PUBLISHER_PAUSE"] != 1 || r.Counts["CAPTURE_TIME_BACK"] != 1 {
+	if len(r.Counts) != 3 || r.Counts["PUBLISHER_PAUSE"] != 1 || r.Counts["CAPTURE_TIME_BACK"] != 1 {
 		t.Errorf("счётчики %v", r.Counts)
 	}
-	if len(r.Events) != 2 {
+	if len(r.Events) != 3 {
 		t.Fatalf("событий %d", len(r.Events))
 	}
 	e := r.Events[0]
@@ -287,8 +295,12 @@ func TestWriteResult(t *testing.T) {
 		t.Errorf("событие\n%+v\nожидается\n%+v", e, want)
 	}
 	if f := r.Events[1]; f.SvID != "" || f.Src != "" || f.Source != (jsonSource{File: 0, LAN: "none"}) ||
-		f.Message != "метка времени кадра назад на 1,5 мс" {
+		f.Message != "метка времени кадра назад на 1,5 мс" || f.Frame != f.Source {
 		t.Errorf("событие файла %+v", f)
+	}
+	if m := r.Events[2]; m.Source != (jsonSource{File: -1, LAN: "A+B"}) || m.Frame != (jsonSource{File: 1, LAN: "B"}) ||
+		m.Message != "отсчёт smpCnt 17 только в LAN B, нет в LAN A" {
+		t.Errorf("событие объединённого потока %+v", m)
 	}
 	if !strings.Contains(buf.String(), "\"events\": [\n{") {
 		t.Errorf("события не по строке:\n%s", buf.String())

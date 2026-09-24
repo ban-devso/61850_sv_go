@@ -294,6 +294,12 @@ func TestGapPRPFiles(t *testing.T) {
 			if want[ev.Source] != ev.Code || ev.Seconds != 1 {
 				t.Errorf("%+v: %s N=%d, ожидается %s N=1", ev.Source, ev.Code, ev.Seconds, want[ev.Source])
 			}
+			// Кадр начала объединённого — последний кадр LAN A до паузы
+			// (номер 6000 в eth0).
+			if ev.Source.File == CombinedFile && (ev.FrameFile != 0 || ev.FrameLAN != LANA || ev.StartFrame != 6000) {
+				t.Errorf("объединённый: кадр %d файла %d LAN %d, ожидается 6000 файла 0 LAN A",
+					ev.StartFrame, ev.FrameFile, ev.FrameLAN)
+			}
 		}
 	})
 	t.Run("потеря 10 кадров в LAN A", func(t *testing.T) {

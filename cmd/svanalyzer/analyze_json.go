@@ -86,12 +86,15 @@ type jsonStream struct {
 
 // jsonEvent — событие; для событий уровня файла svid и src пусты.
 type jsonEvent struct {
-	Code       analysis.Code       `json:"code"`
-	Severity   analysis.Severity   `json:"severity"`
-	Message    string              `json:"message"`
-	SvID       string              `json:"svid,omitempty"`
-	Src        string              `json:"src,omitempty"`
-	Source     jsonSource          `json:"source"`
+	Code     analysis.Code     `json:"code"`
+	Severity analysis.Severity `json:"severity"`
+	Message  string            `json:"message"`
+	SvID     string            `json:"svid,omitempty"`
+	Src      string            `json:"src,omitempty"`
+	Source   jsonSource        `json:"source"`
+	// Frame — файл и LAN кадра начала (у объединённого потока A+B —
+	// кадра, из которого взят отсчёт); start_frame — номер в этом файле.
+	Frame      jsonSource          `json:"frame"`
 	Start      string              `json:"start"`
 	End        string              `json:"end"`
 	StartTS    int64               `json:"start_ts"`
@@ -233,6 +236,7 @@ func eventJSON(ev *analysis.Event) jsonEvent {
 	je := jsonEvent{
 		Code: ev.Code, Severity: ev.Severity, Message: ev.Message(),
 		SvID: ev.Stream.SvID, Source: sourceJSON(ev.Source),
+		Frame: sourceJSON(analysis.Source{File: ev.FrameFile, LAN: ev.FrameLAN}),
 		Start: jsonTime(ev.StartTS), End: jsonTime(ev.EndTS), StartTS: ev.StartTS, EndTS: ev.EndTS,
 		StartFrame: ev.StartFrame, EndFrame: ev.EndFrame, Count: ev.Count,
 		Before: ev.Before, After: ev.After, DtNs: ev.Dt,

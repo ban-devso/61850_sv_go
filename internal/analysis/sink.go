@@ -34,7 +34,8 @@ import (
 //     Config.JitterAggregate, timing.go), не сливаются: каждое окно —
 //     своё событие.
 //
-// У интервала Count — сумма Count, Start* и Before — у события с меньшей
+// У интервала Count — сумма Count, Start*, FrameFile, FrameLAN и Before —
+// у события с меньшей
 // меткой начала, End* и After — у события с большей меткой конца;
 // LostByCnt, LostByTime, Seconds и SeqGap суммируются; Dt — наибольший
 // по модулю.
@@ -50,8 +51,8 @@ import (
 // Память: события плюс запись на пару (поток, источник), у которой были
 // события; на кадр без событий приёмник не вызывается.
 
-// sinkKey — поток и источник события; lan — пропавшая LAN у
-// PRP_LAN_MISSING (иначе LANNone).
+// sinkKey — поток и источник события; lan — LAN, где отсчёты есть,
+// у PRP_LAN_MISSING (другая — пропавшая; иначе LANNone).
 type sinkKey struct {
 	stream StreamKey
 	src    Source
@@ -77,7 +78,11 @@ func (k *sink) init(cfg *Config) {
 
 // emit принимает событие; ev после возврата не используется. Детекторы
 // вызывают его для всех событий, кроме разрывов (те идут через gapEvent).
+// У событий не объединённого потока файл и LAN кадра — Source.
 func (e *Engine) emit(ev *Event) {
+	if ev.Source.File != CombinedFile {
+		ev.FrameFile, ev.FrameLAN = ev.Source.File, ev.Source.LAN
+	}
 	e.sink.add(ev)
 }
 
@@ -91,7 +96,7 @@ func (k *sink) add(ev *Event) {
 	}
 	key := sinkKey{stream: ev.Stream, src: ev.Source}
 	if ev.Code == CodePRPLanMissing {
-		key.lan = LAN(ev.After) //nolint:gosec // значение LAN мало
+		key.lan = ev.FrameLAN
 	}
 	i, seen := k.last[key]
 	if seen && i >= 0 && mergeable(&k.events[i], ev) {
@@ -147,6 +152,7 @@ func detectorAggregated(c Code) bool {
 func merge(k, ev *Event) {
 	if ev.StartTS < k.StartTS {
 		k.StartTS, k.StartFrame, k.Before = ev.StartTS, ev.StartFrame, ev.Before
+		k.FrameFile, k.FrameLAN = ev.FrameFile, ev.FrameLAN
 	}
 	if ev.EndTS >= k.EndTS {
 		k.EndTS, k.EndFrame, k.After = ev.EndTS, ev.EndFrame, ev.After

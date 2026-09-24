@@ -63,9 +63,9 @@ func TestSinkMerge(t *testing.T) {
 		ev.Source, ev.Dt = Source{File: 0}, -4_000
 		return ev
 	}
-	lanMissing := func(from, to uint64, missing LAN) Event {
+	lanMissing := func(from, to uint64, present LAN) Event {
 		ev := sinkEv(sinkKeyA, CodePRPLanMissing, from, to)
-		ev.Source, ev.After = Source{File: CombinedFile, LAN: LANAB}, int64(missing)
+		ev.Source, ev.FrameLAN = Source{File: CombinedFile, LAN: LANAB}, present
 		return ev
 	}
 
@@ -207,6 +207,7 @@ func TestSinkMergeFields(t *testing.T) {
 	want := a
 	want.EndFrame, want.EndTS, want.After = 12, 12_000, 105
 	want.Count, want.Dt, want.LostByCnt, want.LostByTime, want.SeqGap = 2, 750, 3, 3, 3
+	want.FrameFile, want.FrameLAN = sinkSrcA.File, sinkSrcA.LAN // у обычного потока — Source
 	if got != want {
 		t.Errorf("интервал\n%+v\nожидается\n%+v", got, want)
 	}

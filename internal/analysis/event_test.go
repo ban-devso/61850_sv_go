@@ -113,10 +113,12 @@ func TestEventMessage(t *testing.T) {
 		{"SMPCNT0_PHASE скачок", ev(CodeSmpCnt0Phase, func(e *Event) {
 			e.Before, e.After, e.Dt, e.Flags = 872_000, 1_900_000, 1_028_000, FlagPhaseJump
 		}), "скачок фазы smpCnt = 0 872 мкс → 1,9 мс"},
-		{
-			"PRP_LAN_MISSING", ev(CodePRPLanMissing, func(e *Event) { e.Before, e.After = 100, int64(LANA) }),
-			"отсчёт smpCnt 100 только в LAN A",
-		},
+		{"PRP_LAN_MISSING", ev(CodePRPLanMissing, func(e *Event) {
+			e.Before, e.After, e.FrameLAN = 100, 100, LANA
+		}), "отсчёт smpCnt 100 только в LAN A, нет в LAN B"},
+		{"PRP_LAN_MISSING серия", ev(CodePRPLanMissing, func(e *Event) {
+			e.Before, e.After, e.FrameLAN = 3998, 2, LANB
+		}), "отсчёты smpCnt 3998…2 только в LAN B, нет в LAN A"},
 		{
 			"PRP_SEQ_GAP", ev(CodePRPSeqGap, func(e *Event) { e.Before, e.After, e.SeqGap = 970, 975, 4 }),
 			"разрыв PRP SeqNr 970 → 975: пропущено 4 кадра",

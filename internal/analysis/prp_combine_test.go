@@ -210,9 +210,19 @@ func TestPRPLanMissing(t *testing.T) {
 			var only uint64
 			for i, w := range tt.want {
 				ev := &evs[i]
-				got := miss{ev.StartFrame, ev.EndFrame, ev.Count, LAN(ev.Before), LAN(ev.After), ev.Severity, ev.Flags}
+				got := miss{ev.StartFrame, ev.EndFrame, ev.Count, ev.FrameLAN, otherLAN(ev.FrameLAN), ev.Severity, ev.Flags}
 				if got != w || ev.Source != combSrc || ev.Stream.SvID != "AMU1" {
 					t.Errorf("событие %d: %+v (src %+v), ожидается %+v", i, got, ev.Source, w)
+				}
+				// Кадры — из файла LAN, где отсчёты есть; smpCnt серии
+				// (4000 отсч./с) подряд.
+				wantFile := 0
+				if len(tt.files) == 2 && w.present == LANB {
+					wantFile = 1
+				}
+				if ev.FrameFile != wantFile || modStep(int(ev.After), int(ev.Before), 4000) != int(w.count)-1 {
+					t.Errorf("событие %d: файл %d, smpCnt %d…%d; ожидается файл %d, %d отсчётов",
+						i, ev.FrameFile, ev.Before, ev.After, wantFile, w.count)
 				}
 				only += uint64(w.count)
 			}
