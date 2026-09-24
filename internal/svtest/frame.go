@@ -1,5 +1,10 @@
 package svtest
 
+import (
+	"encoding/binary"
+	"hash/crc32"
+)
+
 // MAC — адрес Ethernet.
 type MAC [6]byte
 
@@ -133,8 +138,19 @@ func NewFrame(svID string, smpCnt uint16) Frame {
 
 // SeqData возвращает датасет из n каналов (INT32 + quality 0) с детерминированными
 // значениями.
+//
+// Значение канала c — 1000·(c+1) с чередующимся знаком (+, −, +, …), как токи
+// и напряжения 9-2LE в единицах масштаба [05, 2]; quality — 0 (good).
 func SeqData(n int) []byte {
-	panic("svtest: SeqData не реализован")
+	b := make([]byte, channelSize*n)
+	for c := range n {
+		v := int32(c+1) * 1000
+		if c%2 == 1 {
+			v = -v
+		}
+		binary.BigEndian.PutUint32(b[channelSize*c:], uint32(v)) //nolint:gosec // дополнительный код INT32
+	}
+	return b
 }
 
 // Encode кодирует кадр в байты Ethernet.
@@ -143,6 +159,223 @@ func (f *Frame) Encode() []byte {
 }
 
 // AppendEncode дописывает закодированный кадр к dst и возвращает результат.
+//
+// Раскладка кадра [05, 1.1, 6.1, 6.2]: MAC, теги 802.1Q, HSR-тег, EtherType
+// 0x88BA, заголовок SV, APDU, паддинг, RCT PRP-1, FCS.
 func (f *Frame) AppendEncode(dst []byte) []byte {
-	panic("svtest: AppendEncode не реализован")
+	start := len(dst)
+	dst = append(dst, f.Dst[:]...)
+	dst = append(dst, f.Src[:]...)
+	for _, v := range f.VLANs {
+		dst = binary.BigEndian.AppendUint16(dst, EtherTypeVLAN)
+		dst = binary.BigEndian.AppendUint16(dst, v.tci())
+	}
+	hsrOff := -1
+	if f.HSR != nil {
+		dst = binary.BigEndian.AppendUint16(dst, EtherTypeHSR)
+		hsrOff = len(dst)
+		dst = append(dst, 0, 0) // Path | LSDUsize — после сборки кадра
+		dst = binary.BigEndian.AppendUint16(dst, f.HSR.SeqNr)
+	}
+	dst = binary.BigEndian.AppendUint16(dst, EtherTypeSV)
+
+	hdr := len(dst)
+	dst = append(dst, make([]byte, svHeaderLen)...)
+	dst = f.appendAPDU(dst)
+	// Length = 8 + длина APDU [05, 1.1].
+	length := len(dst) - hdr
+	if f.Length >= 0 {
+		length = f.Length
+	}
+	r1 := f.Reserved1 &^ simulateBit
+	if f.Simulate {
+		r1 |= simulateBit
+	}
+	binary.BigEndian.PutUint16(dst[hdr:], f.APPID)
+	binary.BigEndian.PutUint16(dst[hdr+2:], uint16(length&0xFFFF))
+	binary.BigEndian.PutUint16(dst[hdr+4:], r1)
+	binary.BigEndian.PutUint16(dst[hdr+6:], f.Reserved2)
+
+	dst = append(dst, make([]byte, f.Padding)...)
+	if f.PRP != nil {
+		// LSDUsize — от EtherType до конца кадра без FCS, включая паддинг
+		// и сам RCT; теги VLAN не учитываются [05, 6.1].
+		lsdu := f.PRP.LSDUSize
+		if lsdu < 0 {
+			lsdu = len(dst) - start + rctLen - ethHeaderLen - vlanTagLen*len(f.VLANs)
+		}
+		dst = binary.BigEndian.AppendUint16(dst, f.PRP.SeqNr)
+		dst = binary.BigEndian.AppendUint16(dst, nibble12(f.PRP.LanID, lsdu))
+		dst = binary.BigEndian.AppendUint16(dst, PRPSuffix)
+	}
+	if f.HSR != nil {
+		// LSDUsize HSR — от поля Path до конца кадра без FCS [05, 6.2].
+		lsdu := f.HSR.LSDUSize
+		if lsdu < 0 {
+			lsdu = len(dst) - hsrOff
+		}
+		binary.BigEndian.PutUint16(dst[hsrOff:], nibble12(f.HSR.Path, lsdu))
+	}
+	if f.FCS {
+		// CRC32 Ethernet передаётся младшим байтом вперёд.
+		dst = binary.LittleEndian.AppendUint32(dst, crc32.ChecksumIEEE(dst[start:]))
+	}
+	return dst
+}
+
+// Размеры частей кадра, байт.
+const (
+	ethHeaderLen = 14 // dst + src + EtherType
+	vlanTagLen   = 4
+	svHeaderLen  = 8 // APPID, Length, Reserved1, Reserved2
+	rctLen       = 6
+	fcsLen       = 4
+	channelSize  = 8 // INT32 + quality [05, 2]
+)
+
+// simulateBit — бит Simulate в Reserved1 [05, 1.1].
+const simulateBit = 0x8000
+
+// Теги BER savPdu и ASDU [05, 1.2].
+const (
+	tagSavPdu     = 0x60
+	tagNoASDU     = 0x80
+	tagSecurity   = 0xA1
+	tagSeqASDU    = 0xA2
+	tagASDU       = 0x30
+	tagSvID       = 0x80
+	tagDatSet     = 0x81
+	tagSmpCnt     = 0x82
+	tagConfRev    = 0x83
+	tagRefrTm     = 0x84
+	tagSmpSynch   = 0x85
+	tagSmpRate    = 0x86
+	tagSeqData    = 0x87
+	tagSmpMod     = 0x88
+	tagGmIdentity = 0x89
+)
+
+// tci возвращает TCI тега 802.1Q: PCP(3) | DEI(1) | VID(12).
+func (v VLAN) tci() uint16 {
+	t := uint16(v.Priority&0x7)<<13 | v.VID&0x0FFF
+	if v.DEI {
+		t |= 1 << 12
+	}
+	return t
+}
+
+// nibble12 упаковывает 4-битное значение и 12-битный размер в одно слово
+// (LanId | LSDUsize у RCT, Path | LSDUsize у HSR).
+func nibble12(hi uint8, size int) uint16 {
+	return uint16(hi&0xF)<<12 | uint16(size&0x0FFF)
+}
+
+func (f *Frame) appendAPDU(dst []byte) []byte {
+	n := f.NoASDU
+	if n < 0 {
+		n = len(f.ASDUs)
+	}
+	body := appendTLV(nil, tagNoASDU, appendBERUint(nil, n), false)
+	if f.Security != nil {
+		tag := f.SecurityTag
+		if tag == 0 {
+			tag = tagSecurity
+		}
+		body = appendTLV(body, tag, f.Security, false)
+	}
+	var seq, asdu []byte
+	for i := range f.ASDUs {
+		asdu = f.ASDUs[i].appendFields(asdu[:0], f.LongForm)
+		seq = appendTLV(seq, tagASDU, asdu, f.LongForm)
+	}
+	body = appendTLV(body, tagSeqASDU, seq, f.LongForm)
+	body = appendTLVs(body, f.PDUExtra)
+	return appendTLV(dst, tagSavPdu, body, f.LongForm)
+}
+
+// appendFields дописывает поля ASDU в фиксированном порядке тегов
+// 80…89 и незнакомые теги Extra [05, 1.2].
+func (a *ASDU) appendFields(dst []byte, long bool) []byte {
+	var buf [8]byte
+	dst = appendTLV(dst, tagSvID, []byte(a.SvID), long)
+	if a.DatSet != nil {
+		dst = appendTLV(dst, tagDatSet, []byte(*a.DatSet), false)
+	}
+	dst = a.appendFixed(dst, tagSmpCnt, binary.BigEndian.AppendUint16(buf[:0], a.SmpCnt), 2)
+	dst = a.appendFixed(dst, tagConfRev, binary.BigEndian.AppendUint32(buf[:0], a.ConfRev), 4)
+	if a.RefrTm != nil {
+		dst = a.appendFixed(dst, tagRefrTm, a.RefrTm, 8)
+	}
+	dst = a.appendFixed(dst, tagSmpSynch, []byte{a.SmpSynch}, 1)
+	if a.SmpRate != nil {
+		dst = a.appendFixed(dst, tagSmpRate, binary.BigEndian.AppendUint16(buf[:0], *a.SmpRate), 2)
+	}
+	dst = appendTLV(dst, tagSeqData, a.SeqData, long)
+	if a.SmpMod != nil {
+		v := binary.BigEndian.AppendUint16(buf[:0], *a.SmpMod)
+		if a.SmpModLen == 1 {
+			// libiec61850-subscriber ждёт 1 байт [05, 1.2].
+			dst = a.appendFixed(dst, tagSmpMod, v[1:], 1)
+		} else {
+			dst = a.appendFixed(dst, tagSmpMod, v, 2)
+		}
+	}
+	if a.GmIdentity != nil {
+		dst = a.appendFixed(dst, tagGmIdentity, a.GmIdentity, 8)
+	}
+	return appendTLVs(dst, a.Extra)
+}
+
+// appendFixed дописывает поле фиксированного размера size (или FieldSize[tag]):
+// значение обрезается справа или дополняется нулями справа.
+func (a *ASDU) appendFixed(dst []byte, tag byte, val []byte, size int) []byte {
+	if s, ok := a.FieldSize[tag]; ok {
+		size = s
+	}
+	dst = append(dst, tag)
+	dst = appendBERLen(dst, size, false)
+	n := min(len(val), size)
+	dst = append(dst, val[:n]...)
+	return append(dst, make([]byte, size-n)...)
+}
+
+func appendTLVs(dst []byte, tlvs []TLV) []byte {
+	for _, t := range tlvs {
+		dst = appendTLV(dst, t.Tag, t.Value, false)
+	}
+	return dst
+}
+
+func appendTLV(dst []byte, tag byte, val []byte, long bool) []byte {
+	dst = append(dst, tag)
+	dst = appendBERLen(dst, len(val), long)
+	return append(dst, val...)
+}
+
+// appendBERLen дописывает длину BER: короткая форма для < 128, иначе
+// 0x81 L или 0x82 L L [05, 1.2]; long — всегда длинная форма.
+func appendBERLen(dst []byte, n int, long bool) []byte {
+	switch {
+	case n < 0x80 && !long:
+		return append(dst, byte(n&0xFF))
+	case n <= 0xFF:
+		return append(dst, 0x81, byte(n&0xFF))
+	case n <= 0xFFFF:
+		return append(dst, 0x82, byte(n>>8&0xFF), byte(n&0xFF))
+	default:
+		panic("svtest: длина BER больше 65535")
+	}
+}
+
+// appendBERUint дописывает неотрицательное число как минимальный BER INTEGER:
+// старший бит первого байта — знаковый, поэтому 128…255 занимают 2 байта.
+func appendBERUint(dst []byte, v int) []byte {
+	n := 1
+	for n < 8 && v >= 1<<(8*n-1) {
+		n++
+	}
+	for i := n - 1; i >= 0; i-- {
+		dst = append(dst, byte(v>>(8*i)&0xFF))
+	}
+	return dst
 }
