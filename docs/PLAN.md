@@ -97,10 +97,10 @@
 
 ### 1.4 CLI `svanalyzer dump`
 
-- [ ] `svanalyzer dump <файл> [--limit N] [--svid ID]` — JSON Lines, по строке
+- [x] `svanalyzer dump <файл> [--limit N] [--svid ID]` — JSON Lines, по строке
       на кадр: номер, время, MAC, VLAN, APPID, Length, Simulate, PRP (LAN, SeqNr,
       LSDU ok), ASDU (svID, smpCnt, confRev, smpSynch, число каналов), проблемы формата.
-- [ ] Логирование через `log/slog`; ошибки в stderr, данные в stdout.
+- [x] Логирование через `log/slog`; ошибки в stderr, данные в stdout.
 
 ### Приёмка этапа 1
 

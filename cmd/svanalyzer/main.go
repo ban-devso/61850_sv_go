@@ -9,10 +9,13 @@
 package main
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"os"
+	"os/signal"
 )
 
 // version задаётся при сборке: -ldflags "-X main.version=...".
@@ -26,20 +29,26 @@ const usageText = `svanalyzer — анализатор дампов SV-пото�
   svanalyzer <команда> [аргументы]
 
 Команды:
-  dump     построчный разбор кадров SV (JSON Lines)
+  dump     построчный разбор кадров SV (JSON Lines):
+           dump <файл> [--limit N] [--svid ID]
   analyze  анализ дампа, отчёт в JSON / xlsx
   serve    локальный web-интерфейс
   version  версия сборки
 `
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout); err != nil {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
+	stop()
+	if err != nil {
 		_, _ = fmt.Fprintln(os.Stderr, "svanalyzer:", err)
 		os.Exit(1)
 	}
 }
 
-func run(args []string, out io.Writer) error {
+// run выполняет подкоманду: данные пишутся в out, журнал и справка
+// по флагам — в errOut.
+func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 	if len(args) == 0 {
 		return usage(out)
 	}
@@ -48,7 +57,10 @@ func run(args []string, out io.Writer) error {
 	case "version":
 		_, err := fmt.Fprintln(out, version)
 		return err
-	case "dump", "analyze", "serve":
+	case "dump":
+		log := slog.New(slog.NewTextHandler(errOut, nil))
+		return runDump(ctx, args[1:], out, errOut, log)
+	case "analyze", "serve":
 		return fmt.Errorf("%s: %w", args[0], errNotImplemented)
 	case "help", "-h", "--help":
 		return usage(out)
