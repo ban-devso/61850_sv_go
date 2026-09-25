@@ -18,6 +18,7 @@ import type {
   StreamsResponse,
   TimelineMark,
   TimelineResponse,
+  ToolVersion,
 } from "./types";
 import { readSSE } from "./sse";
 
@@ -48,6 +49,10 @@ async function json<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 const base = (id: string) => `/api/analyses/${encodeURIComponent(id)}`;
+
+export function getVersion(signal?: AbortSignal): Promise<ToolVersion> {
+  return json("/api/version", { signal });
+}
 
 export function listAnalyses(signal?: AbortSignal): Promise<AnalysisListItem[]> {
   return json("/api/analyses", { signal });

@@ -477,6 +477,15 @@ func TestExport(t *testing.T) {
 	}
 }
 
+func TestVersion(t *testing.T) {
+	ts := newTestServer(t, func(c *Config) { c.Version = "v0.1.0" })
+	code, b := ts.do(http.MethodGet, "/api/version", nil)
+	if want := `{"name":"svanalyzer","version":"v0.1.0"}`; code != http.StatusOK ||
+		strings.TrimSpace(string(b)) != want {
+		t.Fatalf("код %d: %s", code, b)
+	}
+}
+
 func TestNotFound(t *testing.T) {
 	ts := newTestServer(t)
 	for _, p := range []string{"/api/analyses/нет", "/api/analyses/x/streams", "/api/analyses/x/events", "/api/nothing"} {

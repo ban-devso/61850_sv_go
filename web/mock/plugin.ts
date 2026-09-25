@@ -353,6 +353,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   const url = new URL(req.url ?? "/", "http://mock");
   const parts = url.pathname.split("/").filter(Boolean); // api, analyses, id, ...
   const m = req.method ?? "GET";
+  if (m === "GET" && url.pathname === "/api/version")
+    return send(res, 200, { name: "svanalyzer", version: "mock" });
   if (parts[0] !== "api" || parts[1] !== "analyses") return err(res, 404, "нет такого пути");
 
   if (parts.length === 2) {

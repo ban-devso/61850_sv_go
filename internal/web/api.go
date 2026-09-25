@@ -122,6 +122,17 @@ func (s *Server) summary(e *entry) summaryJSON {
 	return out
 }
 
+// versionJSON — ответ GET /api/version.
+type versionJSON struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+}
+
+// handleVersion отдаёт имя и версию инструмента для интерфейса.
+func (s *Server) handleVersion(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, versionJSON{Name: report.ToolName, Version: s.cfg.Version})
+}
+
 func (s *Server) handleList(w http.ResponseWriter, _ *http.Request) {
 	items := s.reg.list()
 	out := make([]listItemJSON, len(items))

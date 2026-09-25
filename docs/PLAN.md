@@ -310,7 +310,7 @@ vodovod (фазы A, B, Uc ≈ 0), векторы AMU6/AMU9 против AMU1 н
 ## Этап 7. Поставка
 
 - [ ] `task build-windows` — exe без cgo; проверка запуска на Windows.
-- [ ] Версия из git-тега в `svanalyzer version` и в интерфейсе.
+- [x] Версия из git-тега в `svanalyzer version` и в интерфейсе (`GET /api/version`, подвал боковой панели).
 - [ ] `CHANGELOG.md` (Keep a Changelog), руководство пользователя в `README.md`.
 - [ ] Первый релиз и примечания к выпуску.
 

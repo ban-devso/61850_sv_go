@@ -32,6 +32,18 @@
     return parts.join(" · ");
   }
 
+  let version = $state("");
+  $effect(() => {
+    const ctl = new AbortController();
+    api
+      .getVersion(ctl.signal)
+      .then((v) => (version = `${v.name} ${v.version}`))
+      .catch(() => {
+        /* сервер недоступен — версия не показывается */
+      });
+    return () => ctl.abort();
+  });
+
   async function remove(a: AnalysisListItem) {
     if (a.state === "running" && !confirm(`Анализ «${a.name}» ещё идёт. Прервать и удалить?`))
       return;
@@ -109,6 +121,7 @@
       На вкладке «События»: <kbd>j</kbd> <kbd>k</kbd> — по событиям, <kbd>Enter</kbd> — открыть поток.
     </p>
     <p>На графиках: выделение мышью — увеличить, двойной клик — весь поток.</p>
+    {#if version}<p class="ver" title="Версия сборки">{version}</p>{/if}
   </div>
 </aside>
 
@@ -248,6 +261,12 @@
   }
   .side-foot p {
     margin: 0 0 6px;
+  }
+  .side-foot .ver {
+    margin: 10px 0 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--faint);
   }
   @media (max-width: 860px) {
     .side {

@@ -61,9 +61,15 @@ export interface FileInfo {
 
 export type SevCounts = Record<Severity, number>;
 
+/** Имя и версия инструмента (GET /api/version, поле tool отчёта). */
+export interface ToolVersion {
+  name: string;
+  version: string;
+}
+
 export interface ReportSummary {
   schema_version: string;
-  tool: { name: string; version: string };
+  tool: ToolVersion;
   run: RunInfo;
   files: FileInfo[];
   counts: Record<string, number>;

@@ -113,6 +113,7 @@ func New(cfg Config) *Server {
 // routes регистрирует обработчики [06].
 func (s *Server) routes() {
 	m := s.mux
+	m.HandleFunc("GET /api/version", s.handleVersion)
 	m.HandleFunc("GET /api/analyses", s.handleList)
 	m.HandleFunc("POST /api/analyses", s.handleUpload)
 	m.HandleFunc("POST /api/analyses/local", s.handleLocal)
