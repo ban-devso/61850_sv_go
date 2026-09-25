@@ -1,0 +1,239 @@
+== dump (1).pcap
+  ANY-FRAME pause 2.114 ms before frame 49 at 1709138949.870033
+  AME7 frame=49 dt=2.124ms smpCnt 153 -> 162
+  AME8 frame=50 dt=2.123ms smpCnt 153 -> 162
+  AME5 frame=51 dt=2.470ms smpCnt 151 -> 162
+  AME6 frame=52 dt=2.469ms smpCnt 151 -> 162
+  AME3 frame=53 dt=2.510ms smpCnt 4783 -> 4794
+  AME2 frame=54 dt=2.522ms smpCnt 4783 -> 4794
+  AME1 frame=55 dt=2.517ms smpCnt 4783 -> 4794
+  AME4 frame=56 dt=2.525ms smpCnt 4783 -> 4794
+== dump.pcap
+== dumps/eth0_dump_23_36_27_29-10-2022.pcap
+  AMU8 frame=79621 dt=1000.732ms smpCnt 3998 -> 3999
+== dumps/eth0_dump_23_36_29_29-10-2022.pcap
+== dumps/eth0_dump_23_37_49_29-10-2022.pcap
+== dumps/eth0_dump_23_37_57_29-10-2022.pcap
+  AMU6 frame=86151 dt=1000.439ms smpCnt 3998 -> 3999
+  AMU8 frame=86155 dt=1000.452ms smpCnt 3996 -> 0
+== dumps/eth0_dump_23_37_59_29-10-2022.pcap
+== dumps/eth0_dump_23_38_21_29-10-2022.pcap
+== dumps/eth0_dump_23_39_15_29-10-2022.pcap
+  AMU2 frame=79392 dt=1000.398ms smpCnt 3999 -> 0
+== dumps/eth0_dump_23_39_17_29-10-2022.pcap
+== dumps/eth0_dump_23_45_31_29-10-2022.pcap
+  AMU10 frame=75340 dt=1000.431ms smpCnt 3998 -> 3999
+  AMU7 frame=75341 dt=1000.424ms smpCnt 3998 -> 3999
+  AMU6 frame=75342 dt=1000.432ms smpCnt 3996 -> 0
+  AMU2 frame=75343 dt=1000.437ms smpCnt 3998 -> 3999
+  AMU9 frame=75344 dt=1000.442ms smpCnt 3997 -> 0
+  AMU5 frame=75345 dt=1000.436ms smpCnt 3998 -> 3999
+  AMU4 frame=75346 dt=1000.445ms smpCnt 3998 -> 3999
+  AMU8 frame=75347 dt=1000.446ms smpCnt 3998 -> 3999
+  AMU3 frame=75349 dt=1000.450ms smpCnt 3997 -> 0
+== dumps/eth0_dump_23_45_33_29-10-2022.pcap
+== dumps/eth0_dump_23_54_13_29-10-2022.pcap
+  AMU10 frame=59097 dt=1000.365ms smpCnt 2 -> 0
+  AMU7 frame=59099 dt=1000.357ms smpCnt 2 -> 0
+  AMU3 frame=59100 dt=1000.357ms smpCnt 3 -> 0
+  AMU4 frame=87103 dt=1000.365ms smpCnt 2 -> 0
+  AMU8 frame=87104 dt=1000.364ms smpCnt 2 -> 0
+  AMU6 frame=87105 dt=1000.365ms smpCnt 3 -> 0
+== dumps/eth0_dump_23_54_16_29-10-2022.pcap
+== dumps/eth0_dump_23_54_34_29-10-2022.pcap
+== dumps/eth1_dump_23_36_27_29-10-2022.pcap
+  AMU8 frame=79631 dt=1000.719ms smpCnt 3998 -> 3999
+== dumps/eth1_dump_23_36_29_29-10-2022.pcap
+== dumps/eth1_dump_23_37_49_29-10-2022.pcap
+== dumps/eth1_dump_23_37_57_29-10-2022.pcap
+  AMU8 frame=86218 dt=1000.455ms smpCnt 3996 -> 0
+  AMU6 frame=86220 dt=1000.410ms smpCnt 3998 -> 3999
+== dumps/eth1_dump_23_37_59_29-10-2022.pcap
+== dumps/eth1_dump_23_38_21_29-10-2022.pcap
+== dumps/eth1_dump_23_39_15_29-10-2022.pcap
+  AMU2 frame=79414 dt=1000.414ms smpCnt 3999 -> 0
+== dumps/eth1_dump_23_39_17_29-10-2022.pcap
+== dumps/eth1_dump_23_45_31_29-10-2022.pcap
+  AMU10 frame=75707 dt=1000.441ms smpCnt 3998 -> 3999
+  AMU7 frame=75708 dt=1000.474ms smpCnt 3998 -> 3999
+  AMU2 frame=75709 dt=1000.486ms smpCnt 3998 -> 3999
+  AMU9 frame=75710 dt=1000.490ms smpCnt 3997 -> 0
+  AMU6 frame=75711 dt=1000.488ms smpCnt 3996 -> 0
+  AMU4 frame=75712 dt=1000.485ms smpCnt 3998 -> 3999
+  AMU5 frame=75713 dt=1000.446ms smpCnt 3998 -> 3999
+  AMU3 frame=75714 dt=1000.484ms smpCnt 3997 -> 0
+  AMU8 frame=75715 dt=1000.487ms smpCnt 3998 -> 3999
+== dumps/eth1_dump_23_45_33_29-10-2022.pcap
+== dumps/eth1_dump_23_54_13_29-10-2022.pcap
+  AMU10 frame=59097 dt=1000.411ms smpCnt 2 -> 0
+  AMU7 frame=59099 dt=1000.363ms smpCnt 2 -> 0
+  AMU3 frame=59100 dt=1000.361ms smpCnt 3 -> 0
+  AMU4 frame=87105 dt=1000.381ms smpCnt 2 -> 0
+  AMU8 frame=87106 dt=1000.383ms smpCnt 2 -> 0
+  AMU6 frame=87107 dt=1000.356ms smpCnt 3 -> 0
+== dumps/eth1_dump_23_54_16_29-10-2022.pcap
+== dumps/eth1_dump_23_54_34_29-10-2022.pcap
+== dumps/prp0_dump_23_36_27_29-10-2022.pcap
+  AMU8 frame=79664 dt=1000.732ms smpCnt 3998 -> 3999
+== dumps/prp0_dump_23_36_29_29-10-2022.pcap
+== dumps/prp0_dump_23_37_49_29-10-2022.pcap
+== dumps/prp0_dump_23_37_57_29-10-2022.pcap
+  AMU6 frame=86246 dt=1000.439ms smpCnt 3998 -> 3999
+  AMU8 frame=86250 dt=1000.452ms smpCnt 3996 -> 0
+== dumps/prp0_dump_23_37_59_29-10-2022.pcap
+== dumps/prp0_dump_23_38_21_29-10-2022.pcap
+== dumps/prp0_dump_23_39_15_29-10-2022.pcap
+  AMU2 frame=79428 dt=1000.398ms smpCnt 3999 -> 0
+== dumps/prp0_dump_23_39_17_29-10-2022.pcap
+== dumps/prp0_dump_23_45_31_29-10-2022.pcap
+  AMU10 frame=75988 dt=1000.441ms smpCnt 3998 -> 3999
+  AMU7 frame=75989 dt=1000.439ms smpCnt 3998 -> 3999
+  AMU6 frame=75990 dt=1000.452ms smpCnt 3996 -> 0
+  AMU2 frame=75991 dt=1000.456ms smpCnt 3998 -> 3999
+  AMU9 frame=75992 dt=1000.462ms smpCnt 3997 -> 0
+  AMU5 frame=75993 dt=1000.436ms smpCnt 3998 -> 3999
+  AMU4 frame=75994 dt=1000.460ms smpCnt 3998 -> 3999
+  AMU8 frame=75995 dt=1000.461ms smpCnt 3998 -> 3999
+  AMU3 frame=75997 dt=1000.465ms smpCnt 3997 -> 0
+== dumps/prp0_dump_23_45_33_29-10-2022.pcap
+== dumps/prp0_dump_23_54_13_29-10-2022.pcap
+  AMU10 frame=59410 dt=1000.372ms smpCnt 2 -> 0
+  AMU7 frame=59412 dt=1000.357ms smpCnt 2 -> 0
+  AMU3 frame=59413 dt=1000.357ms smpCnt 3 -> 0
+  AMU4 frame=87419 dt=1000.365ms smpCnt 2 -> 0
+  AMU8 frame=87420 dt=1000.364ms smpCnt 2 -> 0
+  AMU6 frame=87421 dt=1000.365ms smpCnt 3 -> 0
+== dumps/prp0_dump_23_54_16_29-10-2022.pcap
+== dumps/prp0_dump_23_54_34_29-10-2022.pcap
+== tavriya/RAS/dumps/eth0_dump_01_34_53_01-11-2022.pcap
+== tavriya/RAS/dumps/eth1_dump_01_34_53_01-11-2022.pcap
+== tavriya/RAS/dumps/prp0_dump_01_34_53_01-11-2022.pcap
+== tavriya_upd_01/RAS/dumps/eth0_dump_09_33_51_05-11-2022.pcap
+  AMU9 frame=41455 dt=1000.282ms smpCnt 3997 -> 0
+  AMU1 frame=41456 dt=1000.288ms smpCnt 3999 -> 0
+  AMU8 frame=69477 dt=1000.300ms smpCnt 3997 -> 0
+  AMU4 frame=69478 dt=1000.298ms smpCnt 3997 -> 0
+== tavriya_upd_01/RAS/dumps/eth0_dump_09_33_53_05-11-2022.pcap
+== tavriya_upd_01/RAS/dumps/eth0_dump_23_22_33_05-11-2022.pcap
+  AMU2 frame=51769 dt=1000.274ms smpCnt 3999 -> 0
+  AMU8 frame=67791 dt=1000.270ms smpCnt 3999 -> 0
+  AMU9 frame=67792 dt=1000.283ms smpCnt 3999 -> 0
+  AMU5 frame=67793 dt=1000.281ms smpCnt 3999 -> 0
+  AMU1 frame=67794 dt=1000.280ms smpCnt 3999 -> 0
+  AMU6 frame=67795 dt=1000.280ms smpCnt 3999 -> 0
+== tavriya_upd_01/RAS/dumps/eth1_dump_09_33_51_05-11-2022.pcap
+  AMU9 frame=41534 dt=1000.274ms smpCnt 3997 -> 0
+  AMU1 frame=41535 dt=1000.305ms smpCnt 3999 -> 0
+  AMU8 frame=69554 dt=1000.327ms smpCnt 3997 -> 0
+  AMU4 frame=69555 dt=1000.323ms smpCnt 3997 -> 0
+== tavriya_upd_01/RAS/dumps/eth1_dump_09_33_53_05-11-2022.pcap
+== tavriya_upd_01/RAS/dumps/eth1_dump_23_22_33_05-11-2022.pcap
+  AMU2 frame=52009 dt=1000.281ms smpCnt 3999 -> 0
+  AMU8 frame=68031 dt=1000.278ms smpCnt 3999 -> 0
+  AMU9 frame=68032 dt=1000.295ms smpCnt 3999 -> 0
+  AMU6 frame=68033 dt=1000.288ms smpCnt 3999 -> 0
+  AMU1 frame=68034 dt=1000.296ms smpCnt 3999 -> 0
+  AMU5 frame=68035 dt=1000.302ms smpCnt 3999 -> 0
+== tavriya_upd_01/RAS/dumps/prp0_dump_09_33_51_05-11-2022.pcap
+  AMU9 frame=41540 dt=1000.282ms smpCnt 3997 -> 0
+  AMU1 frame=41541 dt=1000.288ms smpCnt 3999 -> 0
+  AMU8 frame=69559 dt=1000.300ms smpCnt 3997 -> 0
+  AMU4 frame=69560 dt=1000.298ms smpCnt 3997 -> 0
+== tavriya_upd_01/RAS/dumps/prp0_dump_09_33_53_05-11-2022.pcap
+== tavriya_upd_01/RAS/dumps/prp0_dump_23_22_33_05-11-2022.pcap
+  AMU2 frame=52105 dt=1000.274ms smpCnt 3999 -> 0
+  AMU8 frame=68124 dt=1000.270ms smpCnt 3999 -> 0
+  AMU9 frame=68125 dt=1000.283ms smpCnt 3999 -> 0
+  AMU5 frame=68126 dt=1000.281ms smpCnt 3999 -> 0
+  AMU1 frame=68127 dt=1000.280ms smpCnt 3999 -> 0
+  AMU6 frame=68128 dt=1000.280ms smpCnt 3999 -> 0
+== vodovod/RAS/dumps/eth0_dump_01_45_08_01-11-2022.pcap
+  AMU7 frame=44484 dt=1000.227ms smpCnt 3999 -> 0
+  AMU10 frame=44485 dt=1000.233ms smpCnt 3999 -> 0
+  AMU9 frame=44489 dt=1000.539ms smpCnt 3998 -> 3999
+  AMU2 frame=44491 dt=1000.492ms smpCnt 3998 -> 3999
+  AMU1 frame=44493 dt=1000.492ms smpCnt 3998 -> 3999
+  AMU6 frame=44494 dt=1000.492ms smpCnt 3998 -> 3999
+  AMU5 frame=44495 dt=1000.497ms smpCnt 3998 -> 3999
+  AMU4 frame=84495 dt=1000.540ms smpCnt 3998 -> 3999
+== vodovod/RAS/dumps/eth0_dump_01_48_22_01-11-2022.pcap
+  AMU9 frame=50107 dt=1000.448ms smpCnt 3996 -> 0
+  AMU2 frame=50108 dt=1000.454ms smpCnt 3996 -> 0
+  AMU5 frame=50109 dt=1000.454ms smpCnt 3996 -> 0
+  AMU1 frame=50110 dt=1000.448ms smpCnt 3996 -> 0
+  AMU6 frame=50111 dt=1000.454ms smpCnt 3996 -> 0
+  AMU10 frame=50118 dt=1000.715ms smpCnt 3998 -> 3999
+  AMU7 frame=50119 dt=1000.707ms smpCnt 3998 -> 3999
+  AMU4 frame=82113 dt=1000.451ms smpCnt 3996 -> 0
+  AMU11 frame=82123 dt=1000.702ms smpCnt 3998 -> 3999
+  AMU8 frame=82131 dt=1000.721ms smpCnt 3998 -> 3999
+== vodovod/RAS/dumps/eth0_dump_01_48_24_01-11-2022.pcap
+== vodovod/RAS/dumps/eth1_dump_01_45_08_01-11-2022.pcap
+  AMU7 frame=44837 dt=1000.282ms smpCnt 3999 -> 0
+  AMU10 frame=44838 dt=1000.288ms smpCnt 3999 -> 0
+  AMU9 frame=44842 dt=1000.538ms smpCnt 3998 -> 3999
+  AMU2 frame=44844 dt=1000.539ms smpCnt 3998 -> 3999
+  AMU1 frame=44846 dt=1000.535ms smpCnt 3998 -> 3999
+  AMU6 frame=44847 dt=1000.531ms smpCnt 3998 -> 3999
+  AMU5 frame=44848 dt=1000.537ms smpCnt 3998 -> 3999
+  AMU4 frame=84853 dt=1000.584ms smpCnt 3998 -> 3999
+== vodovod/RAS/dumps/eth1_dump_01_48_22_01-11-2022.pcap
+  TIME BACKWARDS at frame 34960
+  AMU9 frame=50398 dt=1000.457ms smpCnt 3996 -> 0
+  AMU2 frame=50399 dt=1000.461ms smpCnt 3996 -> 0
+  AMU5 frame=50400 dt=1000.460ms smpCnt 3996 -> 0
+  AMU1 frame=50401 dt=1000.457ms smpCnt 3996 -> 0
+  AMU6 frame=50402 dt=1000.459ms smpCnt 3996 -> 0
+  AMU10 frame=50409 dt=1000.711ms smpCnt 3998 -> 3999
+  AMU7 frame=50410 dt=1000.710ms smpCnt 3998 -> 3999
+  AMU4 frame=82405 dt=1000.456ms smpCnt 3996 -> 0
+  AMU11 frame=82415 dt=1000.751ms smpCnt 3998 -> 3999
+  AMU8 frame=82423 dt=1000.712ms smpCnt 3998 -> 3999
+== vodovod/RAS/dumps/eth1_dump_01_48_24_01-11-2022.pcap
+== vodovod/RAS/dumps/prp0_dump_01_48_22_01-11-2022.pcap
+  AMU9 frame=50422 dt=1000.448ms smpCnt 3996 -> 0
+  AMU2 frame=50423 dt=1000.454ms smpCnt 3996 -> 0
+  AMU5 frame=50424 dt=1000.454ms smpCnt 3996 -> 0
+  AMU1 frame=50425 dt=1000.448ms smpCnt 3996 -> 0
+  AMU6 frame=50426 dt=1000.454ms smpCnt 3996 -> 0
+  AMU10 frame=50433 dt=1000.715ms smpCnt 3998 -> 3999
+  AMU7 frame=50434 dt=1000.707ms smpCnt 3998 -> 3999
+  AMU4 frame=82432 dt=1000.456ms smpCnt 3996 -> 0
+  AMU11 frame=82442 dt=1000.717ms smpCnt 3998 -> 3999
+  AMU8 frame=82450 dt=1000.721ms smpCnt 3998 -> 3999
+== vodovod/RAS/dumps/prp0_dump_01_48_24_01-11-2022.pcap
+== xun.pcap
+== zavokz_02/RAS/dumps/eth0_dump_14_10_49_01-11-2022.pcap
+== zavokz_02/RAS/dumps/eth0_dump_14_11_07_01-11-2022.pcap
+  AMU9 frame=75557 dt=1000.261ms smpCnt 3999 -> 0
+  AMU3 frame=75558 dt=1000.270ms smpCnt 3999 -> 0
+  AMU5 frame=75559 dt=1000.269ms smpCnt 3999 -> 0
+  AMU8 frame=75560 dt=1000.285ms smpCnt 3999 -> 0
+  AMU4 frame=75561 dt=1000.284ms smpCnt 3999 -> 0
+  AMU6 frame=75562 dt=1000.285ms smpCnt 3999 -> 0
+  AMU7 frame=75563 dt=1000.286ms smpCnt 3999 -> 0
+  AMU1 frame=75564 dt=1000.493ms smpCnt 3998 -> 3999
+== zavokz_02/RAS/dumps/eth0_dump_14_11_09_01-11-2022.pcap
+== zavokz_02/RAS/dumps/eth1_dump_14_10_49_01-11-2022.pcap
+  TIME BACKWARDS at frame 112526
+== zavokz_02/RAS/dumps/eth1_dump_14_11_07_01-11-2022.pcap
+  AMU9 frame=75774 dt=1000.281ms smpCnt 3999 -> 0
+  AMU5 frame=75775 dt=1000.263ms smpCnt 3999 -> 0
+  AMU3 frame=75776 dt=1000.285ms smpCnt 3999 -> 0
+  AMU8 frame=75777 dt=1000.289ms smpCnt 3999 -> 0
+  AMU4 frame=75778 dt=1000.289ms smpCnt 3999 -> 0
+  AMU7 frame=75779 dt=1000.289ms smpCnt 3999 -> 0
+  AMU1 frame=75780 dt=1000.519ms smpCnt 3998 -> 3999
+  AMU6 frame=75781 dt=1000.290ms smpCnt 3999 -> 0
+== zavokz_02/RAS/dumps/eth1_dump_14_11_09_01-11-2022.pcap
+== zavokz_02/RAS/dumps/prp0_dump_14_10_49_01-11-2022.pcap
+== zavokz_02/RAS/dumps/prp0_dump_14_11_07_01-11-2022.pcap
+  AMU9 frame=75811 dt=1000.261ms smpCnt 3999 -> 0
+  AMU3 frame=75812 dt=1000.270ms smpCnt 3999 -> 0
+  AMU5 frame=75813 dt=1000.269ms smpCnt 3999 -> 0
+  AMU8 frame=75814 dt=1000.285ms smpCnt 3999 -> 0
+  AMU4 frame=75815 dt=1000.284ms smpCnt 3999 -> 0
+  AMU6 frame=75816 dt=1000.285ms smpCnt 3999 -> 0
+  AMU7 frame=75817 dt=1000.286ms smpCnt 3999 -> 0
+  AMU1 frame=75818 dt=1000.500ms smpCnt 3998 -> 3999
+== zavokz_02/RAS/dumps/prp0_dump_14_11_09_01-11-2022.pcap

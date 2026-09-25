@@ -1,0 +1,26 @@
+#!/bin/sh
+# Эталон приёмки этапа 2 на реальных дампах (docs/PLAN.md, «Приёмка этапа 2»):
+# вывод svbig.py, svgap2.py, svphase.py, svcnt.py и svprp.py по всем дампам
+# в каталог эталонов. Его читает internal/analysis/acceptance_realdumps_test.go.
+#
+# Запуск из корня репозитория:
+#     sh tools/pyref/svaccept.sh [testdata/real [testdata/golden/real/accept]]
+set -eu
+
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "${1:-testdata/real}" && pwd)
+mkdir -p "${2:-testdata/golden/real/accept}"
+out=$(cd "${2:-testdata/golden/real/accept}" && pwd)
+
+cd "$root"
+# Дампы в лексическом порядке путей относительно корня (как realFiles в Go).
+list() {
+	find -L . -name '*.pcap' | sed 's|^\./||' | LC_ALL=C sort | tr '\n' '\0'
+}
+
+list | xargs -0 python3 "$here/svbig.py" >"$out/svbig.txt"
+list | xargs -0 python3 "$here/svgap2.py" >"$out/svgap2.txt"
+list | xargs -0 python3 "$here/svphase.py" >"$out/svphase.txt"
+python3 "$here/svcnt.py" "$here" . >"$out/svcnt.txt"
+python3 "$here/svprp.py" seqall . >"$out/svprp_seqall.jsonl"
+python3 "$here/svprp.py" pairs . >"$out/svprp_pairs.jsonl"

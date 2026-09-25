@@ -1,0 +1,21 @@
+dumps/eth0_dump_23_54_13_29-10-2022.pcap AMU10 src=9c:d3:32:00:a0:e5 lan=a dup=[] back=[(59097, 2, 0)] range=0
+dumps/eth0_dump_23_54_13_29-10-2022.pcap AMU3 src=9c:d3:32:00:a6:df lan=a dup=[] back=[(59100, 3, 0)] range=0
+dumps/eth0_dump_23_54_13_29-10-2022.pcap AMU4 src=9c:d3:32:00:a6:cd lan=a dup=[] back=[(87103, 2, 0)] range=0
+dumps/eth0_dump_23_54_13_29-10-2022.pcap AMU6 src=9c:d3:32:00:a6:c0 lan=a dup=[] back=[(87105, 3, 0)] range=0
+dumps/eth0_dump_23_54_13_29-10-2022.pcap AMU7 src=9c:d3:32:00:ec:bd lan=a dup=[] back=[(59099, 2, 0)] range=0
+dumps/eth0_dump_23_54_13_29-10-2022.pcap AMU8 src=9c:d3:32:00:ab:86 lan=a dup=[] back=[(87104, 2, 0)] range=0
+dumps/eth1_dump_23_54_13_29-10-2022.pcap AMU10 src=9c:d3:32:00:a0:e5 lan=b dup=[] back=[(59097, 2, 0)] range=0
+dumps/eth1_dump_23_54_13_29-10-2022.pcap AMU3 src=9c:d3:32:00:a6:df lan=b dup=[] back=[(59100, 3, 0)] range=0
+dumps/eth1_dump_23_54_13_29-10-2022.pcap AMU4 src=9c:d3:32:00:a6:cd lan=b dup=[] back=[(87105, 2, 0)] range=0
+dumps/eth1_dump_23_54_13_29-10-2022.pcap AMU6 src=9c:d3:32:00:a6:c0 lan=b dup=[] back=[(87107, 3, 0)] range=0
+dumps/eth1_dump_23_54_13_29-10-2022.pcap AMU7 src=9c:d3:32:00:ec:bd lan=b dup=[] back=[(59099, 2, 0)] range=0
+dumps/eth1_dump_23_54_13_29-10-2022.pcap AMU8 src=9c:d3:32:00:ab:86 lan=b dup=[] back=[(87106, 2, 0)] range=0
+dumps/prp0_dump_23_36_29_29-10-2022.pcap AMU9 src=9c:d3:32:00:ab:85 lan=0 dup=[(66605, 3619, 27)] back=[] range=0
+dumps/prp0_dump_23_54_13_29-10-2022.pcap AMU10 src=9c:d3:32:00:a0:e5 lan=0 dup=[] back=[(59410, 2, 0)] range=0
+dumps/prp0_dump_23_54_13_29-10-2022.pcap AMU3 src=9c:d3:32:00:a6:df lan=0 dup=[] back=[(59413, 3, 0)] range=0
+dumps/prp0_dump_23_54_13_29-10-2022.pcap AMU4 src=9c:d3:32:00:a6:cd lan=0 dup=[] back=[(87419, 2, 0)] range=0
+dumps/prp0_dump_23_54_13_29-10-2022.pcap AMU6 src=9c:d3:32:00:a6:c0 lan=0 dup=[] back=[(87421, 3, 0)] range=0
+dumps/prp0_dump_23_54_13_29-10-2022.pcap AMU7 src=9c:d3:32:00:ec:bd lan=0 dup=[] back=[(59412, 2, 0)] range=0
+dumps/prp0_dump_23_54_13_29-10-2022.pcap AMU8 src=9c:d3:32:00:ab:86 lan=0 dup=[] back=[(87420, 2, 0)] range=0
+zavokz_02/RAS/dumps/prp0_dump_14_11_07_01-11-2022.pcap AMU7 src=9c:d3:32:00:ec:bd lan=0 dup=[(63973, 3617, 18)] back=[] range=0
+ИТОГО {'files': 71, 'lenbad': 0, 'nomis': 0, 'fsize': 0, 'dup': 2, 'back': 18, 'range': 0}
