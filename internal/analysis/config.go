@@ -125,6 +125,11 @@ type Config struct {
 	// чтобы шум около нуля не давал ложных переходов (эвристика)
 	// [PLAN, этап 6].
 	ZeroCrossHysteresis float64 `yaml:"zero_cross_hysteresis"`
+	// GridFrequencyTol — период между переходами засчитывается, если
+	// частота по нему в пределах GridFrequency·(1 ± GridFrequencyTol):
+	// у канала без сигнала (шум вокруг нуля) переходы случайны
+	// (эвристика) [PLAN, этап 6].
+	GridFrequencyTol float64 `yaml:"grid_frequency_tol"`
 }
 
 // DecodeOptions — настройки разбора кадров для анализа: кадры, которые
@@ -180,5 +185,6 @@ func DefaultConfig() Config {
 
 		GridFrequency:       50,  // [05, 2]: 50 или 60 Гц
 		ZeroCrossHysteresis: 0.1, // эвристика
+		GridFrequencyTol:    0.2, // эвристика: 40–60 Гц при 50 Гц
 	}
 }

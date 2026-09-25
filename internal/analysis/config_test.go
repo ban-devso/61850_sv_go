@@ -106,7 +106,7 @@ func TestParseConfigFull(t *testing.T) {
 	c.IfaceLANA, c.IfaceLANB, c.IfaceLRE = "lan1, enp1s0", "lan2", "lre0,prp1"
 	c.JitterCommonWindow, c.JitterCommonShare, c.JitterCommonMinStreams = 20*time.Millisecond, 0.7, 4
 	c.PRP0 = true
-	c.GridFrequency, c.ZeroCrossHysteresis = 60, 0.2
+	c.GridFrequency, c.ZeroCrossHysteresis, c.GridFrequencyTol = 60, 0.2, 0.1
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {

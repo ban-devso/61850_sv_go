@@ -59,6 +59,9 @@ type Frequency struct {
 	// Mean — число периодов, делённое на их общую длительность; Min, Max —
 	// по периодам; NaN — нет ни одного периода.
 	Mean, Min, Max float64
+	// Rejected — периодов вне GridFrequency·(1 ± Config.GridFrequencyTol):
+	// не засчитаны (шум канала без сигнала).
+	Rejected int
 }
 
 // gridOf — частота сети запроса.
@@ -114,7 +117,8 @@ func (r *Result) RMS(ctx context.Context, q RMSQuery) (*RMSData, error) {
 	sc := scales(s.Channels, scaled)
 	rms, end := slidingRMS(s, d.Window, sc)
 	d.series(s, rms, end, normPx(q.Px))
-	d.Freq = frequency(s, ref, r.cfg.ZeroCrossHysteresis)
+	d.Freq = frequency(s, ref, r.cfg.ZeroCrossHysteresis,
+		float64(grid)*(1-r.cfg.GridFrequencyTol), float64(grid)*(1+r.cfg.GridFrequencyTol))
 	return d, nil
 }
 
@@ -215,8 +219,8 @@ func (d *RMSData) series(s *SampleSet, rms [][]float64, end []int, px int) {
 // Период — только между переходами одного участка отсчётов подряд:
 // внутри участка отсчёты равномерны (1/частота отсчётов по часам MU),
 // поэтому длина периода — по дробным номерам отсчётов, без джиттера
-// меток кадров.
-func frequency(s *SampleSet, ref int, h float64) Frequency {
+// меток кадров. Периоды с частотой вне [lo, hi] не засчитываются.
+func frequency(s *SampleSet, ref int, h, lo, hi float64) Frequency {
 	f := Frequency{Ref: ref, Mean: math.NaN(), Min: math.NaN(), Max: math.NaN()}
 	if s.Channels == 0 || s.Len() < 2 {
 		return f
@@ -261,9 +265,13 @@ func frequency(s *SampleSet, ref int, h float64) Frequency {
 		p := float64(s.Value(i-1, ref)) - mean
 		frac := float64(i-1) + (-p)/(v-p) // p < 0 ≤ v
 		armed = false
-		if hasPrev {
-			per := (frac - prevX) / float64(s.Rate)
-			hz := 1 / per
+		per := (frac - prevX) / float64(s.Rate)
+		hz := 1 / per
+		switch {
+		case !hasPrev:
+		case hz < lo || hz > hi:
+			f.Rejected++
+		default:
 			f.X = append(f.X, interpTS(s, frac))
 			f.Hz = append(f.Hz, hz)
 			totalPer += per

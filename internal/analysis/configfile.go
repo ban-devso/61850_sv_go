@@ -206,6 +206,10 @@ func (c *Config) Validate() error {
 	if c.ZeroCrossHysteresis >= 1 {
 		add(fmt.Errorf("zero_cross_hysteresis: %g не меньше 1", c.ZeroCrossHysteresis))
 	}
+	add(share("grid_frequency_tol", c.GridFrequencyTol, true))
+	if c.GridFrequencyTol >= 1 {
+		add(fmt.Errorf("grid_frequency_tol: %g не меньше 1", c.GridFrequencyTol))
+	}
 	return errors.Join(errs...)
 }
 
@@ -313,6 +317,9 @@ var configDocs = map[string]string{
 	"zero_cross_hysteresis": "Частота сети по переходам через ноль: переход вверх засчитывается,\n" +
 		"если сигнал до него опускался ниже −(эта доля)·пик опорного канала,\n" +
 		"[0, 1) (эвристика) [PLAN, этап 6].",
+	"grid_frequency_tol": "Частота сети: период засчитывается, если частота по нему в пределах\n" +
+		"grid_frequency·(1 ± эта доля), (0, 1); иначе — шум канала без сигнала\n" +
+		"(эвристика) [PLAN, этап 6].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями

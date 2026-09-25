@@ -113,3 +113,26 @@ func TestRMSGapAndDecimate(t *testing.T) {
 		t.Fatalf("сеть 55 Гц: %v", err)
 	}
 }
+
+// TestRMSNoiseFrequency: у канала без сигнала (шум) периоды вне
+// grid_frequency·(1 ± grid_frequency_tol) не засчитываются.
+func TestRMSNoiseFrequency(t *testing.T) {
+	t.Parallel()
+	c := waveStream("MU1", 4000, wavePhase)
+	c.Channels = 2
+	c.Signal = func(ts float64, _ int) int32 {
+		// Детерминированный «шум» ±5 единиц с периодом ~0,7 мс.
+		return int32(math.Round(5 * math.Sin(ts*9000)))
+	}
+	fx := runSeries(t, svtest.Generate(c))
+	s := fx.stream(t, "MU1", LANNone)
+	d, err := fx.res.RMS(context.Background(), RMSQuery{
+		Stream: s, From: sampleAt(100), To: sampleAt(3000), Ref: -1, Open: fx.open,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if d.Freq.Ref != 0 || len(d.Freq.Hz) != 0 || d.Freq.Rejected == 0 || !math.IsNaN(d.Freq.Mean) {
+		t.Fatalf("частота %+v", d.Freq)
+	}
+}
