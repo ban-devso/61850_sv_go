@@ -13,7 +13,13 @@ import (
 // и возвращает результат. Кадры не SV и слишком короткие подаются как
 // df == nil.
 func Run(ctx context.Context, cfg Config, files []FileInfo, src capture.Source) (*Result, error) {
-	e := NewEngine(cfg, files)
+	return RunWith(ctx, cfg, Options{}, files, src)
+}
+
+// RunWith — Run с дополнительными возможностями движка opts (ряды для
+// графиков, индекс смещений).
+func RunWith(ctx context.Context, cfg Config, opts Options, files []FileInfo, src capture.Source) (*Result, error) {
+	e := NewEngineWith(cfg, opts, files)
 	if err := e.run(ctx, src); err != nil {
 		return nil, err
 	}

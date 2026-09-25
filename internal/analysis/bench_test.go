@@ -14,6 +14,12 @@ import (
 // прогрева: одна секунда кадров разобрана заранее и подаётся по кругу
 // с растущими меткой и SeqNr. Требование: 0 аллокаций на кадр.
 func BenchmarkEngineFeed(b *testing.B) {
+	benchmarkEngineFeed(b, Options{})
+}
+
+// benchmarkEngineFeed — BenchmarkEngineFeed с возможностями движка opts.
+func benchmarkEngineFeed(b *testing.B, opts Options) {
+	b.Helper()
 	const perSec = 4000
 	pkts := svtest.Generate(ethStream("AMU1", macA, perSec))
 	dfs := make([]decode.Frame, len(pkts))
@@ -22,7 +28,7 @@ func BenchmarkEngineFeed(b *testing.B) {
 			b.Fatal(err)
 		}
 	}
-	e := NewEngine(DefaultConfig(), []FileInfo{{Name: "eth0"}})
+	e := NewEngineWith(DefaultConfig(), opts, []FileInfo{{Name: "eth0"}})
 	var cf capture.Frame
 	base := pkts[0].TS
 	feed := func(i int) {
@@ -30,6 +36,7 @@ func BenchmarkEngineFeed(b *testing.B) {
 		df.PRP.SeqNr = uint16(i) //nolint:gosec // SeqNr по модулю 2¹⁶
 		cf.Num = uint64(i) + 1   //nolint:gosec // i ≥ 0
 		cf.TS = base + int64(i)*250_000
+		cf.Offset = 24 + int64(i)*int64(len(pkts[0].Data)+16)
 		e.Feed(&cf, df)
 	}
 	n := 0

@@ -169,6 +169,22 @@ type Result struct {
 	Counts [NumCodes]uint64
 	// Overflow — события сверх Config.MaxEvents не сохранены.
 	Overflow bool
+
+	// series — пирамиды рядов по индексу Streams (Options.Series), index —
+	// контрольные точки по индексу Files (Options.SeekIndex); см. series.go.
+	series []*Series
+	index  [][]Checkpoint
+}
+
+// Options — необязательные возможности движка для web-интерфейса; это не
+// пороги анализа, поэтому не часть Config и файла --config. По умолчанию
+// выключены: CLI analyze за них не платит.
+type Options struct {
+	// Series — строить пирамиду рядов потоков для графиков (series.go).
+	Series bool
+	// SeekIndex — вести по файлам индекс «время → смещение» для
+	// перечитывания участка файла (детальный ряд, series_detail.go).
+	SeekIndex bool
 }
 
 // Engine ведёт потоковый анализ: кадры подаются по одному в порядке
@@ -206,6 +222,7 @@ type Result struct {
 // phaseAttrs → sinkFinish → сборка метрик.
 type Engine struct {
 	cfg   Config
+	opts  Options
 	files []*fileState
 	// comb — псевдофайл объединённых потоков (Source.File = CombinedFile).
 	comb fileState
@@ -243,8 +260,14 @@ type Engine struct {
 
 // NewEngine создаёт анализ для набора файлов одного захвата.
 func NewEngine(cfg Config, files []FileInfo) *Engine {
+	return NewEngineWith(cfg, Options{}, files)
+}
+
+// NewEngineWith создаёт анализ с дополнительными возможностями opts.
+func NewEngineWith(cfg Config, opts Options, files []FileInfo) *Engine {
 	e := &Engine{
 		cfg:     cfg,
+		opts:    opts,
 		svidIdx: make(map[string]uint32),
 		streams: make(map[streamID]*stream),
 		keys:    make(map[keyID]*keyState),
@@ -277,6 +300,9 @@ func (e *Engine) file(i int) *fileState {
 func (e *Engine) Feed(cf *capture.Frame, df *decode.Frame) {
 	fs := e.file(max(cf.Source, 0))
 	back := fs.account(cf.TS)
+	if e.opts.SeekIndex {
+		fs.seek.add(cf.TS, cf.Offset, cf.Num)
+	}
 	e.onFileFrame(fs, cf, back)
 	if df != nil {
 		fs.svFrames++
@@ -411,6 +437,7 @@ func (e *Engine) Finish() *Result {
 		Streams: e.streamMetrics(),
 	}
 	e.sink.fill(res)
+	e.seriesFinish(res)
 	e.result = res
 	return res
 }

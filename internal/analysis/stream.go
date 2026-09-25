@@ -30,6 +30,9 @@ type fileState struct {
 	warming int
 	warmMin int64
 
+	// seek — индекс «время → смещение» (Options.SeekIndex).
+	seek seekIndex
+
 	// Состояния групп детекторов на уровне файла.
 	counter counterFile //nolint:unused // заготовка группы, format_counter.go
 	timing  timingFile  // timing.go
@@ -261,6 +264,9 @@ type stream struct {
 	warming bool
 	warm    warmState
 
+	// series — корзины рядов (Options.Series), nil — ряды не строятся.
+	series *seriesBuilder
+
 	// Последний кадр и ASDU, прошедшие dispatch.
 	prevFrame frameObs
 	prevASDU  asduObs
@@ -362,6 +368,9 @@ func (e *Engine) streamOf(fs *fileState, src Source, df *decode.Frame, svid []by
 	ks := e.keyOf(id.key, prio)
 	ks.lans |= 1 << src.LAN
 	s := &stream{key: ks.key, src: src, ks: ks, fs: fs, warming: true, prio: prio}
+	if e.opts.Series {
+		s.series = &seriesBuilder{}
+	}
 	if src.LAN != LANNone {
 		s.mac = e.macOf(src, df.Src)
 	}
@@ -421,6 +430,9 @@ func (e *Engine) combinedStream(ks *keyState) *stream {
 		combined: true,
 		warming:  true,
 		prio:     ks.prio,
+	}
+	if e.opts.Series {
+		s.series = &seriesBuilder{}
 	}
 	ks.comb = s
 	e.order = append(e.order, s)
@@ -542,6 +554,9 @@ func (e *Engine) dispatch(s *stream, fr *frameObs, asdus []asduObs) {
 	s.phase.onFrame(e, s, tr)
 	if e.spy != nil {
 		e.spy(s, tr)
+	}
+	if s.series != nil {
+		s.series.frame(s, tr)
 	}
 	if s.rateConfirm {
 		s.confirmRate(tr)
