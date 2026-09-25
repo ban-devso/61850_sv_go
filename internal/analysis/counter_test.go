@@ -421,8 +421,12 @@ func TestCounterNoASDUChange(t *testing.T) {
 	res := run(t, DefaultConfig(), pkts)
 	wantCounterCodes(t, res, CodeNoASDUMismatch)
 	evs := eventsByCode(res)[CodeNoASDUMismatch]
-	if len(evs) != 1 || evs[0].Before != 1 || evs[0].After != 2 || evs[0].EndFrame != 6001 {
+	if len(evs) != 1 || evs[0].Before != 1 || evs[0].After != 2 || evs[0].EndFrame != 6001 ||
+		evs[0].Flags != FlagNoASDUChange {
 		t.Fatalf("NOASDU_MISMATCH: %+v", evs)
+	}
+	if msg := evs[0].Message(); msg != "смена noASDU в потоке 1 → 2" {
+		t.Errorf("текст %q", msg)
 	}
 	m := mustStream(t, res, "MU", Source{0, LANNone}).Counter
 	if m.NoASDUChanges != 1 || m.NoASDUMin != 1 || m.NoASDUMax != 2 || !m.OrderOK {

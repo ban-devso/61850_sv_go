@@ -205,6 +205,7 @@ func (c *counterStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
 		c.m.NoASDUChanges++
 		ev := tr.event(s, CodeNoASDUMismatch)
 		ev.Before, ev.After = int64(tr.Prev.NoASDU), int64(n)
+		ev.Flags |= FlagNoASDUChange
 		e.emit(&ev)
 	}
 }
