@@ -44,6 +44,8 @@ type Event struct {
 	PhaseBefore, PhaseAfter int64
 	// Flags — имена флагов ("start_artifact"…), без флагов — [].
 	Flags []string
+	// Channel — канал seqData с 1 у QUALITY; 0 — событие не о канале.
+	Channel int32
 
 	ev *analysis.Event
 }
@@ -64,7 +66,7 @@ func (r *Report) Event(i int) Event {
 		StartFrame: ev.StartFrame, EndFrame: ev.EndFrame, Count: ev.Count,
 		Before: ev.Before, After: ev.After, Dt: ev.Dt,
 		LostByCnt: ev.LostByCnt, LostByTime: ev.LostByTime, Seconds: ev.Seconds, SeqGap: ev.SeqGap,
-		HasPhase: ev.HasPhase, Flags: ev.Flags.Names(),
+		HasPhase: ev.HasPhase, Flags: ev.Flags.Names(), Channel: ev.Channel,
 		ev: ev,
 	}
 	if ev.HasPhase {
@@ -184,6 +186,8 @@ func eventAttrs(ev *analysis.Event) []Attr {
 		return []Attr{num("smpCnt с", ev.Before), num("smpCnt по", ev.After), {"есть в LAN", ev.FrameLAN.String()}}
 	case analysis.CodePRPSeqGap:
 		return []Attr{num("SeqNr до", ev.Before), num("SeqNr после", ev.After), num("пропущено", int64(ev.SeqGap))}
+	case analysis.CodeQuality, analysis.CodeDatasetSizeChange, analysis.CodeHSRLSDUBad:
+		return datasetAttrs(ev)
 	default:
 		return formatAttrs(ev)
 	}
@@ -220,6 +224,22 @@ func phaseAttrs(ev *analysis.Event) []Attr {
 		return []Attr{phase("φ подгруппы", ev.Before), phase("φ группы", ev.After), {"расхождение", signed(ev.Dt)}}
 	default:
 		return []Attr{phase("φ", ev.Before), phase("φ группы", ev.After), {"расхождение", signed(ev.Dt)}}
+	}
+}
+
+// datasetAttrs — QUALITY, DATASET_SIZE_CHANGE, HSR_LSDU_BAD.
+func datasetAttrs(ev *analysis.Event) []Attr {
+	switch ev.Code {
+	case analysis.CodeQuality:
+		return []Attr{
+			num("канал", int64(ev.Channel)),
+			{"quality до", "0x" + strconv.FormatInt(ev.Before, 16)},
+			{"quality после", "0x" + strconv.FormatInt(ev.After, 16)},
+		}
+	case analysis.CodeDatasetSizeChange:
+		return []Attr{num("seqData до, байт", ev.Before), num("seqData после, байт", ev.After)}
+	default:
+		return []Attr{num("LSDUsize", ev.Before), num("ожидается", ev.After)}
 	}
 }
 

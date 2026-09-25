@@ -2,6 +2,7 @@ package report
 
 import (
 	"archive/zip"
+	"cmp"
 	"errors"
 	"io"
 	"strconv"
@@ -514,6 +515,18 @@ func streamColumns(zone string) []streamColumn {
 		{"dt макс, мкс", colFloat, func(s *Stream) any { return micros(s.Timing.DtMax) }},
 		{"Скачков dt (TIME_JITTER)", colText, func(s *Stream) any { return s.Timing.Jitter }},
 
+		// Quality и датасет (P1); у объединённого потока — пусто.
+		{"quality: признаки", colText, qualityVal(func(q *Quality) any { return cmp.Or(q.Attrs, "нет") })},
+		{"quality: доля invalid", colPercent, qualityVal(func(q *Quality) any { return q.InvalidShare })},
+		{"quality: доля questionable", colPercent, qualityVal(func(q *Quality) any { return q.QuestionableShare })},
+		{"Каналы derived", colText, qualityVal(func(q *Quality) any { return text(q.Derived) })},
+		{"Смен quality (QUALITY)", colText, qualityVal(func(q *Quality) any { return q.Changes })},
+		{"Смен размера seqData", colText, qualityVal(func(q *Quality) any { return q.SizeChanges })},
+
+		// HSR [05, 6.2]; без тега — пусто.
+		{"HSR: кадры", colText, hsrVal(func(h *HSR) any { return h.Frames })},
+		{"HSR: LSDU bad", colText, hsrVal(func(h *HSR) any { return h.LSDUBad })},
+
 		// Сохранённые события потока.
 		{"События E", colText, func(s *Stream) any { return s.Events.E }},
 		{"События W", colText, func(s *Stream) any { return s.Events.W }},
@@ -527,6 +540,24 @@ func phaseVal(f func(p *Phase) any) func(s *Stream) any {
 			return nil
 		}
 		return f(&s.Phase)
+	}
+}
+
+func qualityVal(f func(q *Quality) any) func(s *Stream) any {
+	return func(s *Stream) any {
+		if s.Quality.ASDUs == 0 {
+			return nil
+		}
+		return f(&s.Quality)
+	}
+}
+
+func hsrVal(f func(h *HSR) any) func(s *Stream) any {
+	return func(s *Stream) any {
+		if s.HSR.Frames == 0 {
+			return nil
+		}
+		return f(&s.HSR)
 	}
 }
 

@@ -115,6 +115,8 @@ type jsonStream struct {
 	Capture analysis.CaptureMetrics `json:"capture"`
 	// Events — сохранённые события потока по серьёзности.
 	Events jsonSeverity `json:"events"`
+	// Dataset — quality каналов, размер датасета и HSR (P1).
+	Dataset analysis.DatasetMetrics `json:"dataset"`
 }
 
 // jsonEvent — событие; у событий файла svid и src пусты, stream = −1.
@@ -149,6 +151,8 @@ type jsonEvent struct {
 	// не определены.
 	PhaseBefore *int64 `json:"phase_before_ns"`
 	PhaseAfter  *int64 `json:"phase_after_ns"`
+	// Channel — канал seqData с 1 у QUALITY; 0 — событие не о канале.
+	Channel int32 `json:"channel"`
 }
 
 // WriteJSON пишет отчёт в JSON. События выводятся по одному в строке, без
@@ -255,10 +259,16 @@ func streamJSON(s *Stream) jsonStream {
 			Times: s.SmpCnt0.Times, Truncated: s.SmpCnt0.Truncated,
 		},
 		Counter: m.Counter, Timing: m.Timing, Sync: m.Sync, PRP: m.PRP, Phase: m.Phase, Capture: m.Capture,
-		Events: jsonSeverity(s.Events),
+		Events: jsonSeverity(s.Events), Dataset: m.Dataset,
 	}
 	if js.SmpCnt0.Times == nil {
 		js.SmpCnt0.Times = []int64{}
+	}
+	if js.Dataset.Quality.Channels == nil {
+		js.Dataset.Quality.Channels = []analysis.QualityChannel{}
+	}
+	if js.Dataset.Quality.Derived == nil {
+		js.Dataset.Quality.Derived = []int{}
 	}
 	if s.ID.VLANID >= 0 {
 		js.VLANID = &s.ID.VLANID
@@ -289,7 +299,7 @@ func eventJSON(ev *Event) jsonEvent {
 		StartFrame: ev.StartFrame, EndFrame: ev.EndFrame, Count: ev.Count,
 		Before: ev.Before, After: ev.After, DtNs: ev.Dt,
 		LostByCnt: ev.LostByCnt, LostByTime: ev.LostByTime, Seconds: ev.Seconds, SeqGap: ev.SeqGap,
-		Flags: ev.Flags,
+		Flags: ev.Flags, Channel: ev.Channel,
 	}
 	if ev.HasSrc {
 		je.Src = ev.Src.String()

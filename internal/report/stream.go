@@ -1,6 +1,8 @@
 package report
 
 import (
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/ban-devso/61850_sv_go/internal/analysis"
@@ -26,8 +28,36 @@ type Stream struct {
 	// Events — сохранённые события потока по серьёзности (при Overflow —
 	// не все).
 	Events SeverityCounts
+	// Quality — quality каналов и размер датасета, HSR — тег HSR (P1).
+	Quality Quality
+	HSR     HSR
 
 	m *analysis.StreamMetrics
+}
+
+// Quality — quality каналов seqData [02, 3.1 п. 9] и смены размера
+// датасета. Счётчики по каналам и признакам — в JSON (dataset.quality).
+// У объединённого потока A+B quality не разбирается (ASDUs = 0).
+type Quality struct {
+	// ASDUs — ASDU с разобранным quality.
+	ASDUs uint64
+	// InvalidShare и QuestionableShare — доли ASDU, где хотя бы у одного
+	// канала validity invalid (или reserved) / questionable.
+	InvalidShare, QuestionableShare float64
+	// Attrs — признаки, встречавшиеся в потоке, через пробел в порядке
+	// битов («invalid test»); "" — все каналы good без флагов.
+	Attrs string
+	// Derived — номера каналов с derived (с 1) через запятую («4, 8»).
+	Derived string
+	// Changes — событий QUALITY до агрегации; SizeChanges — смен размера
+	// seqData без смены confRev (DATASET_SIZE_CHANGE).
+	Changes, SizeChanges uint64
+}
+
+// HSR — тег HSR кадров потока [05, 6.2].
+type HSR struct {
+	Frames  uint64 // кадров с тегом HSR; 0 — HSR нет
+	LSDUBad uint64 // из них с неверным LSDUsize (HSR_LSDU_BAD)
 }
 
 // StreamID — идентификация потока [02, 3.2].
@@ -224,6 +254,8 @@ func (r *Report) buildStreams() []Stream {
 			Span:    r.newSpan(m),
 			SmpCnt0: r.newSmpCnt0(&m.SmpCnt0),
 			Capture: Capture{Losses: m.Capture.Losses, StartArtifact: m.Capture.StartArtifact},
+			Quality: newQuality(&m.Dataset),
+			HSR:     HSR{Frames: m.Dataset.HSR.Frames, LSDUBad: m.Dataset.HSR.LSDUBad},
 			m:       m,
 		}
 	}
@@ -322,6 +354,25 @@ func (r *Report) newSpan(m *analysis.StreamMetrics) Span {
 
 func (r *Report) newSmpCnt0(z *analysis.SmpCntZeros) SmpCnt0 {
 	return SmpCnt0{Count: z.Count, First: r.time(z.First), Last: r.time(z.Last), Times: z.Times, Truncated: z.Truncated}
+}
+
+func newQuality(d *analysis.DatasetMetrics) Quality {
+	q := &d.Quality
+	var attrs []string
+	for a := range analysis.NumQualityAttrs {
+		if q.Attrs[a] != 0 {
+			attrs = append(attrs, analysis.QualityAttr(a).String()) //nolint:gosec // < NumQualityAttrs
+		}
+	}
+	derived := make([]string, len(q.Derived))
+	for i, c := range q.Derived {
+		derived[i] = strconv.Itoa(c)
+	}
+	return Quality{
+		ASDUs: q.ASDUs, InvalidShare: q.InvalidShare(), QuestionableShare: q.QuestionableShare(),
+		Attrs: strings.Join(attrs, " "), Derived: strings.Join(derived, ", "),
+		Changes: q.Changes, SizeChanges: d.SizeChanges,
+	}
 }
 
 // rateSource — имя источника частоты для JSON и текст для таблиц.

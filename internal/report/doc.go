@@ -55,7 +55,9 @@
 // (медиана, min, max, участки), Timing.Pauses/PauseTime/WholeSecondPauses,
 // PRP (по сетям), Span (первый и последний кадр, StartDelay, EndEarly),
 // Timing.NegativeDt, Capture.StartArtifact; P1 — Timing.DtP50/DtP99/
-// DtMin/DtMax, Format.ConfRevFirst/Last, Events (события по серьёзности).
+// DtMin/DtMax, Format.ConfRevFirst/Last, Events (события по серьёзности),
+// Quality (признаки quality, доли invalid и questionable, каналы derived,
+// смены размера seqData) и HSR (кадры, LSDU bad).
 //
 // # xlsx
 //

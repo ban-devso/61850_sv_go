@@ -309,6 +309,17 @@ func TestEventAttrs(t *testing.T) {
 			"noASDU до=1; noASDU после=2",
 		},
 		{"диапазон", analysis.Event{Code: analysis.CodeSmpCntRange, Before: 4000, After: 4005}, "частота=4000; smpCnt=4005"},
+		{
+			"quality",
+			analysis.Event{Code: analysis.CodeQuality, Channel: 3, Before: 0, After: 0x802},
+			"канал=3; quality до=0x0; quality после=0x802",
+		},
+		{
+			"размер датасета",
+			analysis.Event{Code: analysis.CodeDatasetSizeChange, Before: 64, After: 32},
+			"seqData до, байт=64; seqData после, байт=32",
+		},
+		{"HSR", analysis.Event{Code: analysis.CodeHSRLSDUBad, Before: 10, After: 96}, "LSDUsize=10; ожидается=96"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
