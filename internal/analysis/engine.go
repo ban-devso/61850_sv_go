@@ -225,7 +225,9 @@ type Options struct {
 //  6. Объединённый поток: для серий LAN A/B — e.prpCombine (prp.go);
 //     группа PRP сама отдаёт отобранные кадры в e.feedStream объединённого
 //     потока, который проходит тот же шаг 5.
-//  7. Межпотоковые: e.crossOnFileFrame (cross.go) с водяным знаком файла.
+//  7. Межпотоковые: e.crossOnFileFrame (cross.go) с водяным знаком файла,
+//     затем e.jitterOnFileFrame (jitter_common.go) — общая причина
+//     TIME_JITTER по тому же водяному знаку.
 //
 // Finish: prpFinish → завершение прогрева всех потоков → prpHoldFinish →
 // counterFinish → timingFinish → syncFinish → identFinish → phaseFinish →
@@ -324,6 +326,7 @@ func (e *Engine) Feed(cf *capture.Frame, df *decode.Frame) {
 		e.feedRCT(fs, cf)
 	}
 	e.crossOnFileFrame(fs, cf)
+	e.jitterOnFileFrame(fs)
 }
 
 // Трейлер PRP-1 (RCT) [05, 6.1]: SeqNr, LanId и LSDUsize, суффикс 0x88FB.

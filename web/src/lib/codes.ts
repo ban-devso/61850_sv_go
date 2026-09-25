@@ -78,6 +78,7 @@ export const FLAG_TITLES: Record<string, string> = {
   sync_restored: "восстановление синхронизации",
   phase_jump: "скачок φ",
   noasdu_change: "смена noASDU",
+  common_cause: "общая причина: хост захвата или коммутатор",
 };
 
 // Как rateSource в internal/report/stream.go

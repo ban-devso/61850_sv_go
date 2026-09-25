@@ -64,6 +64,9 @@ func TestParseConfigIface(t *testing.T) {
 		{"iface_lan_b: eth0\n", `iface_lan_b: шаблон "eth0" уже задан в iface_lan_a`},
 		{"iface_lre: \"prp0, ETH1\"\n", `iface_lre: шаблон "ETH1" уже задан в iface_lan_b`},
 		{"iface_lre: \"prp_0\"\n", `iface_lre: шаблон "prp_0" — не слово`},
+		{"jitter_common_share: 0\n", "jitter_common_share: 0 вне (0, 1]"},
+		{"jitter_common_window: 0s\n", "jitter_common_window: должно быть больше 0"},
+		{"jitter_common_min_streams: 0\n", "jitter_common_min_streams: 0 меньше 1"},
 	} {
 		if _, err := ParseConfig([]byte(tt.yaml)); err == nil || !strings.Contains(err.Error(), tt.err) {
 			t.Errorf("%q: ошибка %v, ожидается с %q", tt.yaml, err, tt.err)

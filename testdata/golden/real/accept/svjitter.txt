@@ -1,0 +1,20 @@
+== dump (1).pcap
+AME6 9c:d3:32:01:41:1d lan=0 frame=173 count=20 common=0 flag=0
+AME8 9c:d3:32:01:41:14 lan=0 frame=243 count=18 common=0 flag=0
+AME1 9c:d3:32:01:41:19 lan=0 frame=881 count=20 common=0 flag=0
+AME7 9c:d3:32:01:41:14 lan=0 frame=897 count=19 common=0 flag=0
+AME2 9c:d3:32:01:41:13 lan=0 frame=2443 count=8 common=0 flag=0
+AME3 9c:d3:32:01:41:3a lan=0 frame=2644 count=7 common=0 flag=0
+AME4 9c:d3:32:01:41:1b lan=0 frame=2877 count=20 common=0 flag=0
+AME5 9c:d3:32:01:41:1c lan=0 frame=9194 count=7 common=0 flag=0
+ИТОГО окон=8 с флагом=0 задержек=119 общих=0
+== xun.pcap
+AME17 9c:d3:32:01:41:15 lan=0 frame=2393 count=15 common=15 flag=1
+AME18 9c:d3:32:01:41:20 lan=0 frame=2395 count=15 common=15 flag=1
+AME19 9c:d3:32:01:41:33 lan=0 frame=2403 count=8 common=8 flag=1
+AME20 9c:d3:32:01:41:0b lan=0 frame=2423 count=7 common=7 flag=1
+AME22 9c:d3:32:01:41:12 lan=0 frame=2424 count=12 common=12 flag=1
+AME21 9c:d3:32:01:41:24 lan=0 frame=2426 count=13 common=13 flag=1
+AME23 9c:d3:32:01:41:37 lan=0 frame=2434 count=10 common=10 flag=1
+AME24 9c:d3:32:01:41:23 lan=0 frame=3636 count=15 common=0 flag=0
+ИТОГО окон=8 с флагом=7 задержек=95 общих=80

@@ -178,6 +178,7 @@ export interface Stream {
     pause_time_ns: number;
     whole_second_pauses: number;
     negative_dt: number;
+    jitter_common?: number;
   };
   sync: { first: number; last: number; changes: number; time_ns: number[] };
   prp: {

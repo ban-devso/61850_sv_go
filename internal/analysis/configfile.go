@@ -186,6 +186,9 @@ func (c *Config) Validate() error {
 		add(fmt.Errorf("vlan_priority: %d больше %d", c.VLANPriority, maxVLANPriority))
 	}
 	add(c.validateIface())
+	add(positiveDur("jitter_common_window", c.JitterCommonWindow))
+	add(share("jitter_common_share", c.JitterCommonShare, true))
+	add(minInt("jitter_common_min_streams", c.JitterCommonMinStreams, 1))
 	return errors.Join(errs...)
 }
 
@@ -279,6 +282,12 @@ var configDocs = map[string]string{
 		"в таком файле — PRP_WRONG_LAN [PLAN, уточнения п. 19].",
 	"iface_lre": "Роль файла «выход LRE» по имени интерфейса, как iface_lan_a: дубль\n" +
 		"в таком файле — PRP_DUP_LEAK вместо DUPLICATE [PLAN, уточнения п. 17].",
+	"jitter_common_window": "TIME_JITTER, общая причина: окно сопоставления задержек кадров\n" +
+		"между потоками файла, время захвата (эвристика) [PLAN, этап 5].",
+	"jitter_common_share": "TIME_JITTER, общая причина: доля активных потоков файла с задержкой\n" +
+		"в окне, (0, 1] (эвристика) [PLAN, этап 5].",
+	"jitter_common_min_streams": "TIME_JITTER, общая причина: не меньше этого числа потоков\n" +
+		"(эвристика) [PLAN, этап 5].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями

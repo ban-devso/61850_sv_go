@@ -341,6 +341,16 @@ func TestFlagsText(t *testing.T) {
 	if got := ev.FlagsText(); got != "артефакт старта захвата, кратно периоду отсчёта, x" {
 		t.Errorf("флаги %q", got)
 	}
+	// У каждого флага событий есть текст.
+	for _, f := range analysis.EventFlags(0xFFFF).Names() {
+		if flagTexts[f] == "" {
+			t.Errorf("флаг %s без текста", f)
+		}
+	}
+	ev = Event{Flags: analysis.FlagCommonCause.Names()}
+	if got := ev.FlagsText(); got != "общая причина: хост захвата или коммутатор" {
+		t.Errorf("флаги %q", got)
+	}
 }
 
 // TestPRPP1Attrs — атрибуты PRP_WRONG_LAN, PRP_LSDU_BAD, PRP_DUP_LEAK.

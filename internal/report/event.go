@@ -120,6 +120,7 @@ var flagTexts = map[string]string{
 	"phase_jump":             "скачок φ",
 	"noasdu_change":          "смена noASDU",
 	"appid_vlan_conflict":    "разные APPID/VLAN",
+	"common_cause":           "общая причина: хост захвата или коммутатор",
 }
 
 // FlagsText — флаги по-русски через запятую.

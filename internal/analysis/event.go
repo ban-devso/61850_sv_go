@@ -167,6 +167,10 @@ const (
 	// FlagAPPIDVLANConflict — SVID_CONFLICT из-за разных APPID/VLAN при
 	// одинаковых svID и src MAC, а не из-за разных src MAC [02, 3.2].
 	FlagAPPIDVLANConflict
+	// FlagCommonCause — TIME_JITTER, большинство задержек окна совпали по
+	// времени захвата с задержками многих потоков файла: общая причина —
+	// хост захвата или коммутатор, а не MU (jitter_common.go).
+	FlagCommonCause
 )
 
 // flagNames — имена флагов для JSON, по номеру бита.
@@ -179,6 +183,7 @@ var flagNames = [...]string{
 	"phase_jump",
 	"noasdu_change",
 	"appid_vlan_conflict",
+	"common_cause",
 }
 
 // Has сообщает, выставлены ли все флаги f2.
@@ -225,7 +230,8 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	DUPLICATE          Before/After — smpCnt, Dt — интервал до дубля
 //	CAPTURE_TIME_BACK  Dt — шаг метки назад (< 0)
 //	TIME_JITTER        Dt — интервал с наибольшим отклонением, Before/After —
-//	                   наименьший и наибольший интервал окна, Count — кадров
+//	                   наименьший и наибольший интервал окна, Count — кадров;
+//	                   FlagCommonCause — общая причина задержек
 //	SYNC_CHANGE        Before/After — smpSynch; FlagSyncLost / FlagSyncRestored
 //	SMPCNT0_PHASE      Before — φ потока, After — медиана φ группы, Dt —
 //	                   расхождение Before − After; без потока (Stream

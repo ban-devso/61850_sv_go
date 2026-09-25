@@ -64,6 +64,9 @@ func (e *Event) describe(b *strings.Builder) {
 		} else {
 			b.WriteString(FormatDuration(e.Dt))
 		}
+		if e.Flags.Has(FlagCommonCause) {
+			b.WriteString(", общая причина: хост захвата или коммутатор")
+		}
 	case CodeSyncChange:
 		what := "потеря"
 		if e.Flags.Has(FlagSyncRestored) || !e.Flags.Has(FlagSyncLost) && e.After != 0 {

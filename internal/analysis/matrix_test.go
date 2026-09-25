@@ -552,6 +552,16 @@ func mxMatrix() []mxRow {
 		},
 	)
 
+	// --- TIME_JITTER, общая причина [PLAN, этап 5]: задержка 600 мкс у ≥ 50 %
+	// потоков файла (не меньше 3) в окне 10 мс — флаг у окон всех этих
+	// потоков; у 2 потоков из 8 — без флага.
+	rows = append(rows,
+		oneFile("задержка захвата 600 мкс у 8 потоков", stall(mixAligned(8, nil), stallAt(1500)),
+			ev(CodeTimeJitter, sFile).fl(FlagCommonCause).times(8).cnt(1)),
+		oneFile("задержка 600 мкс у 2 потоков из 8", stall(mixAligned(8, nil), stallAt(1500), 3, 6),
+			ev(CodeTimeJitter, sFile).times(2).cnt(1)),
+	)
+
 	return rows
 }
 

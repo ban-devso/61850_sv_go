@@ -17,6 +17,10 @@ type timingEngine struct{} //nolint:unused // заготовка группы
 type timingFile struct {
 	backs   uint64
 	maxBack int64
+
+	// common — задержки TIME_JITTER файла для флага общей причины
+	// (jitter_common.go).
+	common jitterFile
 }
 
 // timingStream — состояние группы на уровне потока.
@@ -30,6 +34,10 @@ type timingStream struct {
 	win     Event
 	winOpen bool
 	winDev  int64 // худшее |dt − Δt_frame| окна
+
+	// common — сопоставление задержек окна с другими потоками файла
+	// (флаг общей причины, jitter_common.go).
+	common jitterStream
 }
 
 // TimingMetrics — метрики группы в StreamMetrics.Timing: статистика
@@ -61,6 +69,9 @@ type TimingMetrics struct {
 	WholeSecondPauses uint64 `json:"whole_second_pauses"`
 	// NegativeDt — переходов с dt < 0 (метка кадра назад).
 	NegativeDt uint64 `json:"negative_dt"`
+	// JitterCommon — из Jitter задержек, совпавших с задержками многих
+	// потоков файла (общая причина, jitter_common.go).
+	JitterCommon uint64 `json:"jitter_common"`
 }
 
 // HistBin — корзина гистограммы интервалов [Lo, Hi) нс с числом N.
@@ -139,28 +150,33 @@ func (t *timingStream) addJitter(e *Engine, s *stream, tr *frameTransition, dev 
 		if dev > t.winDev {
 			t.win.Dt, t.winDev = tr.Dt, dev
 		}
+		e.jitterNote(s, tr)
 		return
 	}
-	t.flushJitter(e)
+	t.flushJitter(e, s)
 	t.win = tr.event(s, CodeTimeJitter)
 	t.win.SeqGap = 0
 	t.win.Before, t.win.After = tr.Dt, tr.Dt
 	t.winDev, t.winOpen = dev, true
+	t.common.jitterOpen()
+	e.jitterNote(s, tr)
 }
 
-// flushJitter отдаёт открытое окно TIME_JITTER в приёмник.
-func (t *timingStream) flushJitter(e *Engine) {
+// flushJitter отдаёт открытое окно TIME_JITTER потока s в приёмник через
+// сопоставление задержек (флаг общей причины, jitter_common.go).
+func (t *timingStream) flushJitter(e *Engine, s *stream) {
 	if t.winOpen {
 		t.winOpen = false
-		e.emit(&t.win)
+		e.jitterClose(s, &t.win)
 	}
 }
 
-// timingFinish вызывается в Finish после counterFinish: закрывает окна
-// TIME_JITTER.
+// timingFinish вызывается в Finish после counterFinish: решает задержки,
+// ждущие сопоставления, и закрывает окна TIME_JITTER.
 func (e *Engine) timingFinish() {
+	e.jitterFinish()
 	for _, s := range e.order {
-		s.timing.flushJitter(e)
+		s.timing.flushJitter(e, s)
 	}
 }
 
@@ -174,6 +190,7 @@ func (t *timingStream) fill(m *TimingMetrics) {
 		m.Histogram = h.bins()
 	}
 	m.Jitter, m.NegativeDt = t.jitter, t.negDt
+	m.JitterCommon = t.common.total
 }
 
 // fill заполняет метрики файла.

@@ -89,6 +89,17 @@ type Config struct {
 	IfaceLANA string `yaml:"iface_lan_a"`
 	IfaceLANB string `yaml:"iface_lan_b"`
 	IfaceLRE  string `yaml:"iface_lre"`
+
+	// TIME_JITTER, флаг «общая причина» (jitter_common.go): задержки кадров
+	// (переходы TIME_JITTER), совпавшие в окне JitterCommonWindow времени
+	// захвата у не меньше JitterCommonShare активных потоков файла и не
+	// меньше JitterCommonMinStreams потоков, — общие: хост захвата или
+	// коммутатор, а не MU (эвристика) [PLAN, этап 5]. На xun.pcap задержки
+	// повторяются через 256 мс у 7 из 8 потоков, разброс в группе до
+	// 4,7 мс; у восьмого потока — свои, через 64 мс после группы.
+	JitterCommonWindow     time.Duration `yaml:"jitter_common_window"`
+	JitterCommonShare      float64       `yaml:"jitter_common_share"`
+	JitterCommonMinStreams int           `yaml:"jitter_common_min_streams"`
 }
 
 // DefaultConfig возвращает пороги по умолчанию.
@@ -131,5 +142,8 @@ func DefaultConfig() Config {
 		IfaceLANB: "eth1", // [PLAN, уточнения п. 19], [05, 11.1]
 		IfaceLRE:  "prp0", // [PLAN, уточнения п. 17], [05, 11.1]
 
+		JitterCommonWindow:     10 * time.Millisecond, // эвристика, xun.pcap: разброс ≤ 4,7 мс
+		JitterCommonShare:      0.5,                   // эвристика, как CAPTURE_LOSS [02, 3.4]
+		JitterCommonMinStreams: 3,                     // эвристика: пара потоков — не «многие»
 	}
 }

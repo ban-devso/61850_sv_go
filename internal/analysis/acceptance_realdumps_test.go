@@ -4,6 +4,7 @@ package analysis
 
 import (
 	"bufio"
+	"cmp"
 	"encoding/json"
 	"maps"
 	"math"
@@ -19,17 +20,18 @@ import (
 
 // Приёмка этапа 2 на реальных дампах [PLAN, «Приёмка этапа 2», п. 2].
 // Эталон — вывод tools/pyref (svbig.py, svgap2.py, svgaps.py, svphase2.py,
-// svcnt.py, svprp.py, svident.py) в testdata/golden/real/accept, пересчитывается командой
+// svcnt.py, svprp.py, svident.py, svjitter.py) в testdata/golden/real/accept,
+// пересчитывается командой
 //
 //	sh tools/pyref/svaccept.sh
 //
-// Числа берутся из эталона; явно в тесте перечислено только то, чего
-// скрипты не считают (accJitter).
+// Числа берутся из эталона.
 //
 // Правила — с уточнениями п. 6–10 [PLAN, «Уточнения правил»]: φ по
 // участкам между разрывами, одно явление — одно событие, одиночный разрыв
 // в первые 50 мс — CAPTURE_LOSS; P1 группы «PRP» — п. 17, 19: дубль в prp0
-// — PRP_DUP_LEAK вместо DUPLICATE, роль файла по имени интерфейса.
+// — PRP_DUP_LEAK вместо DUPLICATE, роль файла по имени интерфейса; флаг
+// «общая причина» TIME_JITTER [PLAN, этап 5] — по svjitter.py.
 
 const acceptDir = goldenDir + "/accept"
 
@@ -108,6 +110,15 @@ type accPair struct {
 	} `json:"only"`
 }
 
+// accJit — окно TIME_JITTER по svjitter.py: svID, src MAC, кадр начала,
+// задержек и общих из них, флаг общей причины.
+type accJit struct {
+	svID, src     string
+	frame         uint64
+	count, common int
+	flag          bool
+}
+
 // accRef — весь эталон приёмки.
 type accRef struct {
 	big   map[string]*accBig
@@ -125,6 +136,8 @@ type accRef struct {
 	quality map[string][]qualityRefStream
 	// ident — svident.py (identity_realdumps_test.go).
 	ident map[string]*accIdent
+	// jitter — svjitter.py: окна TIME_JITTER по файлам.
+	jitter map[string][]accJit
 }
 
 // accLines читает строки файла эталона.
@@ -173,6 +186,7 @@ var (
 	reCnt    = regexp.MustCompile(`^(.*\.pcap) (\S+) src=\S+ lan=\S+ dup=\[(.*?)\] back=\[(.*?)\] range=(\d+)$`)
 	reCntFmt = regexp.MustCompile(`^(.*\.pcap) формат: lenbad=(\d+) nomis=(\d+) fsize=(\d+)$`)
 	reTriple = regexp.MustCompile(`\((\d+), (\d+), (\d+)\)`)
+	reJit    = regexp.MustCompile(`^(\S+) (\S+) lan=\S+ frame=(\d+) count=(\d+) common=(\d+) flag=([01])$`)
 )
 
 func loadAccRef(t *testing.T) *accRef {
@@ -180,7 +194,7 @@ func loadAccRef(t *testing.T) *accRef {
 	r := &accRef{
 		big: map[string]*accBig{}, early: map[string]int{}, breaks: map[string]map[uint64]bool{},
 		segs: map[string][]accSeg{}, phase: map[string]map[string]accPhaseEv{},
-		cnt: map[string]*accCnt{}, seq: map[string]accSeq{},
+		cnt: map[string]*accCnt{}, seq: map[string]accSeq{}, jitter: map[string][]accJit{},
 		quality: loadQualityRef(t),
 	}
 	r.ident = loadAccIdent(t)
@@ -279,6 +293,16 @@ func loadAccRef(t *testing.T) *accRef {
 		}
 		r.pairs = append(r.pairs, p)
 	}
+	for _, l := range accLines(t, "svjitter.txt") {
+		if name, ok := strings.CutPrefix(l, "== "); ok {
+			cur = name
+		} else if m := reJit.FindStringSubmatch(l); m != nil {
+			r.jitter[cur] = append(r.jitter[cur], accJit{
+				svID: m[1], src: m[2], frame: uint64(atoi(t, m[3])), //nolint:gosec // номер кадра > 0
+				count: atoi(t, m[4]), common: atoi(t, m[5]), flag: m[6] == "1",
+			})
+		}
+	}
 	if len(r.big) != 71 || len(r.phase) != 71 || len(r.pairs) != 23 {
 		t.Fatalf("эталон неполон: svbig %d файлов, svphase2 %d, пар %d", len(r.big), len(r.phase), len(r.pairs))
 	}
@@ -299,14 +323,6 @@ func isPRP0(f string) bool { return strings.HasPrefix(filepath.Base(f), "prp0") 
 func isEth(f string) bool {
 	b := filepath.Base(f)
 	return strings.HasPrefix(b, "eth0") || strings.HasPrefix(b, "eth1")
-}
-
-// accJitter — событий TIME_JITTER (окна агрегации 5 с) по файлам; pyref их
-// не считает. dump (1).pcap — задержки кадров 1,03–1,37 мс при 4800/2
-// [PLAN, уточнения п. 7]; xun.pcap — задержки 0,93–1,01 мс при 4800/2.
-var accJitter = map[string]int{
-	"dump (1).pcap": 8,
-	"xun.pcap":      8,
 }
 
 // accPhaseTol — допуск сверки φ с svphase2.py, мкс: медиана Go — по
@@ -580,12 +596,42 @@ func TestRealDumpsAcceptance(t *testing.T) {
 		}
 	})
 
+	// TIME_JITTER — окна агрегации 5 с [02, 3.4]; флаг общей причины
+	// [PLAN, этап 5] — по svjitter.py: на xun.pcap у 7 из 8 окон (у AME24
+	// задержки свои), на dump (1).pcap задержки совпадают только у пар
+	// потоков — флага нет.
 	t.Run("TIME_JITTER", func(t *testing.T) {
+		var nf int
 		for _, f := range files {
-			n := len(eventsByCode(results[f])[CodeTimeJitter])
-			if n > 10 || n != accJitter[f] {
-				t.Errorf("%s: TIME_JITTER %d событий, ожидается %d (≤ 10)", f, n, accJitter[f])
+			var got []accJit
+			var common uint64
+			for _, ev := range eventsByCode(results[f])[CodeTimeJitter] {
+				got = append(got, accJit{
+					svID: ev.Stream.SvID, src: net.HardwareAddr(ev.Stream.Src[:]).String(),
+					frame: ev.StartFrame, count: int(ev.Count), flag: ev.Flags.Has(FlagCommonCause),
+				})
+				if ev.Flags.Has(FlagCommonCause) {
+					nf++
+				}
 			}
+			var wantCommon uint64
+			want := slices.Clone(ref.jitter[f])
+			for i := range want {
+				wantCommon += uint64(want[i].common) //nolint:gosec // ≥ 0
+				want[i].common = 0
+			}
+			for i := range results[f].Streams {
+				common += results[f].Streams[i].Timing.JitterCommon
+			}
+			sortJit := func(a, b accJit) int { return cmp.Compare(a.frame, b.frame) }
+			slices.SortFunc(got, sortJit)
+			slices.SortFunc(want, sortJit)
+			if !slices.Equal(got, want) || common != wantCommon || len(got) > 10 {
+				t.Errorf("%s: TIME_JITTER %v, общих %d; по svjitter.py %v, общих %d", f, got, common, want, wantCommon)
+			}
+		}
+		if nf != 7 {
+			t.Errorf("TIME_JITTER с общей причиной %d, ожидается 7", nf)
 		}
 	})
 
@@ -754,7 +800,7 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 		w[CodeSVLengthBad] = uint64(c.format) //nolint:gosec // ≥ 0
 	}
 	w[CodePRPSeqGap] = accSeqGaps(ref, f)
-	w[CodeTimeJitter] = uint64(accJitter[f]) //nolint:gosec // ≥ 0
+	w[CodeTimeJitter] = uint64(len(ref.jitter[f]))
 	// Датасет, quality и HSR (svquality.py): QUALITY — переходы по каналам.
 	for _, s := range ref.quality[f] {
 		for _, n := range s.QualityEvents {
