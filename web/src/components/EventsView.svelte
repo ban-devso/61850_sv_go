@@ -11,6 +11,8 @@
   import type { EventItem, IssueFilter, IssueSort, SevCounts, Severity } from "../lib/types";
   import RangeChip from "./RangeChip.svelte";
   import WsButton from "./WsButton.svelte";
+  import PcapButton from "./PcapButton.svelte";
+  import { oscWindow, pcapWindow } from "../lib/wave";
 
   const PAGE = 200;
   const ROW_H = 52;
@@ -362,7 +364,26 @@
                       >{/each}{e.message}</span
                   >
                 </div>
-                <div role="gridcell"><WsButton event={e} small /></div>
+                <div role="gridcell" class="acts">
+                  <WsButton event={e} small />
+                  {#if e.stream >= 0}
+                    <button
+                      class="btn small"
+                      type="button"
+                      title="Осциллограмма на месте события"
+                      onclick={(ev) => {
+                        ev.stopPropagation();
+                        app.openOsc(e.stream, oscWindow(e.start_ts, e.end_ts));
+                      }}>Осц.</button
+                    >
+                  {/if}
+                  <PcapButton
+                    from={pcapWindow(e.start_ts, e.end_ts)[0]}
+                    to={pcapWindow(e.start_ts, e.end_ts)[1]}
+                    label="pcap"
+                    title="Фрагмент pcap вокруг события: все кадры, поля по 40 % (не больше 60 с)"
+                  />
+                </div>
               {:else}
                 <div role="gridcell" class="loading faint">…</div>
               {/if}
@@ -438,12 +459,12 @@
     border-radius: 50%;
   }
   .grid {
-    min-width: 1060px;
+    min-width: 1170px;
     font-size: 13px;
   }
   .row {
     display: grid;
-    grid-template-columns: 92px 176px 132px 124px 92px 96px minmax(220px, 1fr) 100px;
+    grid-template-columns: 92px 176px 132px 124px 92px 96px minmax(220px, 1fr) 208px;
     align-items: start;
     height: 52px;
     border-bottom: 1px solid var(--grid);
@@ -534,6 +555,11 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  .acts {
+    display: flex;
+    gap: 4px;
+    align-items: flex-start;
   }
   .loading {
     grid-column: 1 / -1;

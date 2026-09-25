@@ -6,6 +6,7 @@
   import Overview from "./components/Overview.svelte";
   import StreamView from "./components/StreamView.svelte";
   import EventsView from "./components/EventsView.svelte";
+  import OscView from "./components/OscView.svelte";
   import NewAnalysis from "./components/NewAnalysis.svelte";
   import RunningPanel from "./components/RunningPanel.svelte";
   import Toasts from "./components/Toasts.svelte";
@@ -49,6 +50,7 @@
     { k: "overview", l: "Обзор" },
     { k: "stream", l: "Поток" },
     { k: "events", l: "События" },
+    { k: "osc", l: "Осциллограмма" },
   ];
   let tabEls: HTMLButtonElement[] = $state([]);
 
@@ -121,6 +123,10 @@
       {:else if app.route.tab === "stream"}
         <div role="tabpanel" id="panel-stream" aria-labelledby="tab-stream">
           <StreamView />
+        </div>
+      {:else if app.route.tab === "osc"}
+        <div role="tabpanel" id="panel-osc" aria-labelledby="tab-osc">
+          <OscView />
         </div>
       {:else}
         <div role="tabpanel" id="panel-events" aria-labelledby="tab-events">

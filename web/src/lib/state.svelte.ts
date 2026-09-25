@@ -1,11 +1,19 @@
 // Состояние приложения (руны Svelte 5): текущий анализ, пояс, тема,
 // интервал с карты, маршрут.
 
-import type { AnalysisListItem, AnalysisSummary, EventItem, Stream, TimelineMark } from "./types";
+import type {
+  AnalysisListItem,
+  AnalysisSummary,
+  Basis,
+  EventItem,
+  Stream,
+  TimelineMark,
+} from "./types";
 import { analysisZone, UTC, type Zone } from "./time";
-import { formatHash, parseHash, type Route, type Tab } from "./router";
+import { formatHash, hasStream, parseHash, type Route, type Tab } from "./router";
 import * as api from "./api";
 import { eventZoom } from "./series";
+import type { Norm } from "./phasor";
 
 export type Theme = "auto" | "light" | "dark";
 export type TzMode = "analysis" | "utc";
@@ -40,6 +48,35 @@ export interface ToastMsg {
 /** Интервал фильтра (карта событий), нс. */
 export type Range = [number, number];
 
+export type OscView = "wave" | "phasors" | "compare";
+
+export interface OscState {
+  view: OscView;
+  /** Момент векторов, нс; null — начало окна. */
+  at: number | null;
+  /** Потоки векторной диаграммы; пусто — поток осциллограммы. */
+  phasorStreams: number[];
+  basis: Basis;
+  periods: number;
+  /** Нормировка длин векторов. */
+  norm: Norm;
+  /** Опорный канал векторов; null — Ua первого потока. */
+  ref: { stream: number; channel: number } | null;
+  /** Поток b сравнения; null — пара по умолчанию. */
+  compareB: number | null;
+}
+
+const OSC_DEFAULT: OscState = {
+  view: "wave",
+  at: null,
+  phasorStreams: [],
+  basis: "smpcnt",
+  periods: 1,
+  norm: "common",
+  ref: null,
+  compareB: null,
+};
+
 class App {
   analyses = $state<AnalysisListItem[]>([]);
   route = $state<Route>(parseHash(location.hash));
@@ -64,6 +101,8 @@ class App {
   themeTick = $state(0);
 
   range = $state<Range | null>(null);
+  /** Настройки вкладки «Осциллограмма» (живут, пока открыт анализ). */
+  osc = $state<OscState>({ ...OSC_DEFAULT });
   modalOpen = $state(false);
   toasts = $state<ToastMsg[]>([]);
 
@@ -95,7 +134,7 @@ class App {
 
   navigate(r: Partial<Route>, replace = false): void {
     const next: Route = { ...this.route, ...r };
-    if (next.tab !== "stream") {
+    if (!hasStream(next.tab)) {
       next.stream = null;
       next.from = null;
       next.to = null;
@@ -111,7 +150,26 @@ class App {
     if (tab === "stream") {
       const s = this.route.stream ?? this.streams[0]?.index ?? 0;
       this.navigate({ tab, stream: s, from: null, to: null });
+    } else if (tab === "osc") {
+      // Окно — последнее открытое, иначе из зума карточки потока
+      const o = this.oscLast;
+      const s = this.route.stream ?? o?.stream ?? this.streams[0]?.index ?? 0;
+      const keep = o && o.stream === s;
+      this.navigate({
+        tab,
+        stream: s,
+        from: keep ? o.from : this.route.from,
+        to: keep ? o.to : this.route.to,
+      });
     } else this.navigate({ tab });
+  }
+
+  /** Последнее окно осциллограммы: вернуться к нему со вкладки. */
+  oscLast: { stream: number; from: number | null; to: number | null } | null = null;
+
+  /** Осциллограмма потока на интервале (из зума карточки или события). */
+  openOsc(stream: number, win?: Range | null): void {
+    this.navigate({ tab: "osc", stream, from: win?.[0] ?? null, to: win?.[1] ?? null });
   }
 
   /** Карточка потока; zoom — видимый интервал, нс. */
@@ -173,6 +231,8 @@ class App {
       this.fileEvents = 0;
       this.mapCode = "";
       this.range = null;
+      this.oscLast = null;
+      this.osc = { ...OSC_DEFAULT };
     }
     try {
       const s = await api.getAnalysis(id, ctl.signal);

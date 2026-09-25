@@ -26,7 +26,13 @@ describe("router", () => {
     });
   });
 
-  it("неизвестная вкладка — обзор", () => expect(parseHash("#/a1/osc").tab).toBe("overview"));
+  it("неизвестная вкладка — обзор", () => expect(parseHash("#/a1/xyz").tab).toBe("overview"));
+
+  it("осциллограмма: поток и окно в маршруте", () => {
+    const r = parseHash("#/a1/osc/12?from=100&to=200");
+    expect(r).toEqual({ id: "a1", tab: "osc", stream: 12, from: 100, to: 200 });
+    expect(formatHash(r)).toBe("#/a1/osc/12?from=100&to=200");
+  });
 
   it("события", () =>
     expect(formatHash({ id: "x y", tab: "events", stream: null, from: null, to: null })).toBe(

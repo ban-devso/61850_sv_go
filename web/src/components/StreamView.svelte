@@ -14,7 +14,9 @@
   import { fmtD, fmtN, formatClock, formatDuration, formatTs } from "../lib/time";
   import type { EventItem } from "../lib/types";
   import StreamCharts from "./StreamCharts.svelte";
+  import PcapButton from "./PcapButton.svelte";
   import WsButton from "./WsButton.svelte";
+  import { clampSpan, oscWindow } from "../lib/wave";
 
   const options = $derived(rowOrder(app.streams));
   const stream = $derived(
@@ -83,6 +85,8 @@
       .filter(Boolean)
       .join(" · ");
 
+  const pcapWin = $derived<Range>(zoom ?? (stream ? [stream.first_ts, stream.last_ts] : [0, 0]));
+
   const windowText = $derived(
     zoom
       ? `Окно ${formatClock(zoom[0], app.zone)} – ${formatClock(zoom[1], app.zone)} · ${formatDuration(zoom[1] - zoom[0])}`
@@ -112,6 +116,28 @@
     <button class="btn small" type="button" disabled={!zoom} onclick={() => onzoom(null)}
       >Весь поток</button
     >
+    <button
+      class="btn small"
+      type="button"
+      title={zoom
+        ? "Осциллограмма видимого окна (не длиннее 2 с)"
+        : "Осциллограмма: выделите участок графика, иначе — 100 мс с середины потока"}
+      onclick={() => app.openOsc(stream.index, zoom ? clampSpan(zoom) : null)}
+      >Осциллограмма окна</button
+    >
+    <PcapButton
+      from={pcapWin[0]}
+      to={pcapWin[1]}
+      label="pcap окна"
+      title="Все кадры видимого окна"
+    />
+    <PcapButton
+      from={pcapWin[0]}
+      to={pcapWin[1]}
+      stream={stream.index}
+      label="pcap потока"
+      title="Только кадры потока в видимом окне"
+    />
     <span class="muted win">{windowText}</span>
   </div>
 
@@ -356,6 +382,13 @@
                   <span class="t">{formatClock(e.start_ts, app.zone)} · {e.message}</span>
                 </button>
                 <WsButton event={e} small />
+                <button
+                  class="btn small"
+                  type="button"
+                  title="Осциллограмма на месте события"
+                  onclick={() => app.openOsc(e.stream, oscWindow(e.start_ts, e.end_ts))}
+                  >Осц.</button
+                >
               </li>
             {:else}
               <li class="muted none">Событий нет</li>

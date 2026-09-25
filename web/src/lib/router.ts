@@ -1,8 +1,9 @@
-// Маршрут в hash: #/<id>/<вкладка>[/<поток>][?from=<нс>&to=<нс>].
+// Маршрут в hash: #/<id>/<вкладка>[/<поток>][?from=<нс>&to=<нс>]; поток и
+// интервал — у вкладок «Поток» (зум карточки) и «Осциллограмма» (окно).
 // Hash, а не history API: сервер отдаёт index.html на любые пути, но с hash
 // ссылку можно открыть и из файла сборки, и из dev-сервера одинаково.
 
-export type Tab = "overview" | "stream" | "events";
+export type Tab = "overview" | "stream" | "events" | "osc";
 
 export interface Route {
   id: string | null;
@@ -12,7 +13,12 @@ export interface Route {
   to: number | null;
 }
 
-const TABS: Tab[] = ["overview", "stream", "events"];
+const TABS: Tab[] = ["overview", "stream", "events", "osc"];
+
+/** Вкладки с потоком и интервалом в маршруте. */
+export function hasStream(t: Tab): boolean {
+  return t === "stream" || t === "osc";
+}
 
 export const EMPTY_ROUTE: Route = { id: null, tab: "overview", stream: null, from: null, to: null };
 
@@ -29,7 +35,7 @@ export function parseHash(hash: string): Route {
   if (parts.length === 0) return { ...EMPTY_ROUTE };
   const tab = TABS.includes(parts[1] as Tab) ? (parts[1] as Tab) : "overview";
   const q = new URLSearchParams(query);
-  const stream = tab === "stream" ? num(parts[2] ?? null) : null;
+  const stream = hasStream(tab) ? num(parts[2] ?? null) : null;
   const from = num(q.get("from"));
   const to = num(q.get("to"));
   const ok = from !== null && to !== null && to > from;
@@ -39,7 +45,7 @@ export function parseHash(hash: string): Route {
 export function formatHash(r: Route): string {
   if (!r.id) return "#/";
   let h = `#/${encodeURIComponent(r.id)}/${r.tab}`;
-  if (r.tab === "stream" && r.stream !== null) h += `/${r.stream}`;
+  if (hasStream(r.tab) && r.stream !== null) h += `/${r.stream}`;
   if (r.from !== null && r.to !== null) h += `?from=${Math.floor(r.from)}&to=${Math.ceil(r.to)}`;
   return h;
 }
