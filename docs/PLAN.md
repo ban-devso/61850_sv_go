@@ -312,7 +312,7 @@ vodovod (фазы A, B, Uc ≈ 0), векторы AMU6/AMU9 против AMU1 н
 - [ ] `task build-windows` — exe без cgo; проверка запуска на Windows.
 - [x] Версия из git-тега в `svanalyzer version` и в интерфейсе (`GET /api/version`, подвал боковой панели).
 - [x] `CHANGELOG.md` (Keep a Changelog), руководство пользователя в `README.md`.
-- [ ] Первый релиз и примечания к выпуску.
+- [x] Первый релиз `v0.1.0` и примечания к выпуску (`docs/release notes/`).
 
 ## Открытые решения
 
