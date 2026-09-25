@@ -48,9 +48,14 @@ type entry struct {
 	source  string
 	created time.Time
 
-	// paths и formats — файлы с диска (local) для детального ряда.
+	// paths и formats — файлы анализа для перечитывания участков
+	// (детальный ряд, осциллограмма, фрагмент pcap): файлы с диска (local)
+	// или временная копия загрузки (tempDir, tempcopy.go); nil — нет.
+	// Защищены filesMu: запросы держат RLock, удаление копии — Lock.
+	filesMu sync.RWMutex
 	paths   []string
 	formats []capture.Format
+	tempDir string
 
 	ctx    context.Context //nolint:containedctx // контекст анализа живёт вместе с ним
 	cancel context.CancelFunc

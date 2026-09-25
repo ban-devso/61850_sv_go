@@ -113,7 +113,7 @@ func (s *Server) listItem(e *entry) listItemJSON {
 
 func (s *Server) summary(e *entry) summaryJSON {
 	state, msg, rep := e.snapshot()
-	out := summaryJSON{listItemJSON: s.listItem(e), Error: msg, Detail: e.source == sourceLocal}
+	out := summaryJSON{listItemJSON: s.listItem(e), Error: msg, Detail: e.source == sourceLocal || e.hasFiles()}
 	out.State = state
 	if state == stateDone {
 		sum := rep.Summary()
@@ -160,6 +160,12 @@ func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	e.cancel()
+	// Копия удаляется после завершения анализа: до этого её пишет
+	// загрузка (и сама удалит при отмене).
+	go func() {
+		<-e.done
+		s.dropTemp(e)
+	}()
 	w.WriteHeader(http.StatusNoContent)
 }
 
@@ -264,10 +270,11 @@ func (s *Server) runLocal(e *entry, j *job, files []*capture.File) {
 	defer s.release()
 	res, rep, err := s.analyze(e, j)
 	if err == nil {
-		e.formats = make([]capture.Format, len(files))
+		formats := make([]capture.Format, len(files))
 		for i, f := range files {
-			e.formats[i] = f.Format()
+			formats[i] = f.Format()
 		}
+		e.setCopy("", e.paths, formats)
 	}
 	s.logFinish(e, err)
 	e.finish(res, rep, err)

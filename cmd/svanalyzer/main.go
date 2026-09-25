@@ -15,6 +15,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"syscall"
 	// База поясов в бинарнике: на Windows time.LoadLocation («--tz
 	// Europe/Moscow») без неё не работает.
 	_ "time/tzdata"
@@ -42,7 +43,7 @@ const usageText = `svanalyzer — анализатор дампов SV-пото�
 `
 
 func main() {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	err := run(ctx, os.Args[1:], os.Stdout, os.Stderr)
 	stop()
 	if err != nil {

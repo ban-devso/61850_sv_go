@@ -14,7 +14,6 @@ import (
 	"strings"
 
 	"github.com/ban-devso/61850_sv_go/internal/analysis"
-	"github.com/ban-devso/61850_sv_go/internal/capture"
 	"github.com/ban-devso/61850_sv_go/internal/report"
 )
 
@@ -58,10 +57,9 @@ func (s *Server) handleSeries(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if e.source == sourceLocal {
-		q.Open = func(file int, pos capture.Position) (*capture.File, error) {
-			return capture.OpenAt(e.paths[file], e.formats[file], pos)
-		}
+	if open, _, release, ok := e.useFiles(); ok {
+		defer release()
+		q.Open = open
 	}
 	d, err := res.Series(r.Context(), q)
 	switch {
@@ -172,7 +170,7 @@ func appendValues(b []byte, name string, v []float64, ok []bool) []byte {
 }
 
 // appendInt8s пишет значения; отрицательное — null.
-func appendInt8s[T int8 | int16](b []byte, name string, v []T) []byte {
+func appendInt8s[T int8 | int16 | int32](b []byte, name string, v []T) []byte {
 	b = append(b, `,"`...)
 	b = append(b, name...)
 	b = append(b, `":[`...)

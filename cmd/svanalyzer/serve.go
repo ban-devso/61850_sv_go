@@ -22,6 +22,7 @@ type serveOptions struct {
 	tz         string
 	configPath string
 	devOrigins stringList
+	noTempCopy bool
 }
 
 // stringList — повторяемый строковый флаг.
@@ -60,7 +61,7 @@ func runServe(ctx context.Context, args []string, errOut io.Writer, log *slog.Lo
 	}
 	srv := web.New(web.Config{
 		Analysis: cfg, Location: loc, Version: version, Vendor: oui.Describe,
-		DevOrigins: opts.devOrigins, Log: log,
+		DevOrigins: opts.devOrigins, NoTempCopy: opts.noTempCopy, Log: log,
 	})
 	url := "http://" + ln.Addr().String() + "/"
 	log.Info("svanalyzer serve: интерфейс запущен", "url", url, "timezone", loc.String())
@@ -108,11 +109,15 @@ func parseServeArgs(args []string, errOut io.Writer) (serveOptions, error) {
 	fs.StringVar(&opts.tz, "tz", "Local",
 		"часовой `пояс` времён отчётов: имя IANA (Europe/Moscow), Local — пояс машины, UTC")
 	fs.StringVar(&opts.configPath, "config", "", "пороги анализа из YAML-`файла` (docs/config.example.yaml)")
+	fs.BoolVar(&opts.noTempCopy, "no-temp-copy", false,
+		"не сохранять временную копию загруженных через браузер файлов: без неё у загрузки нет "+
+			"детального ряда, осциллограммы и фрагмента pcap")
 	fs.Var(&opts.devOrigins, "dev-origin",
 		"разрешить запросы с `Origin` сервера разработки фронтенда (task web-dev), можно несколько раз")
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(),
-			"Использование: svanalyzer serve [--addr 127.0.0.1:0] [--no-browser] [--tz Europe/Moscow] [--config cfg.yaml]")
+			"Использование: svanalyzer serve [--addr 127.0.0.1:0] [--no-browser] [--tz Europe/Moscow] "+
+				"[--config cfg.yaml] [--no-temp-copy]")
 		fs.PrintDefaults()
 	}
 	if err := fs.Parse(args); err != nil {

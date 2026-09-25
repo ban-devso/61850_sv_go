@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime"
 	"strconv"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -36,9 +37,14 @@ type Config struct {
 	Vendor func(mac [6]byte) string
 	// MaxRunning — одновременных анализов; 0 — GOMAXPROCS.
 	MaxRunning int
-	// TempDir — каталог временных копий загружаемых файлов (кроме
-	// последнего при загрузке нескольких); "" — os.TempDir.
+	// TempDir — каталог временных копий загружаемых файлов
+	// (svanalyzer-<pid>-…, tempcopy.go); "" — os.TempDir.
 	TempDir string
+	// NoTempCopy — не сохранять копию загрузки (serve --no-temp-copy):
+	// без неё у загрузки нет детального ряда, осциллограммы и фрагмента
+	// pcap; при count > 1 первые части всё равно пишутся во временные
+	// файлы и удаляются после анализа.
+	NoTempCopy bool
 	// DevOrigins — дополнительные разрешённые Origin для запросов не GET
 	// (сервер разработки Vite, task web-dev).
 	DevOrigins []string
@@ -62,6 +68,10 @@ type Server struct {
 
 	// hosts — допустимые значения Host и Origin (AllowAddr).
 	hosts atomic.Pointer[allowed]
+
+	// temps — анализы с временной копией загрузки (удаляются в Close).
+	tempMu sync.Mutex
+	temps  map[*entry]struct{}
 }
 
 // allowed — допустимые Host и Origin.
@@ -91,6 +101,10 @@ func New(cfg Config) *Server {
 		spa:    spaFS(),
 		ctx:    ctx,
 		cancel: cancel,
+		temps:  make(map[*entry]struct{}),
+	}
+	if !cfg.NoTempCopy {
+		s.sweepTemps()
 	}
 	s.routes()
 	return s
@@ -214,5 +228,9 @@ func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	return nil
 }
 
-// Close отменяет идущие анализы и открытые SSE.
-func (s *Server) Close() { s.cancel() }
+// Close отменяет идущие анализы и открытые SSE и удаляет временные копии
+// загрузок.
+func (s *Server) Close() {
+	s.cancel()
+	s.dropTemps()
+}

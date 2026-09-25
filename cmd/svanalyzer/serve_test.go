@@ -75,3 +75,16 @@ func TestServe(t *testing.T) {
 		t.Fatal("serve не остановился")
 	}
 }
+
+// TestServeNoTempCopy — флаг --no-temp-copy (по умолчанию копия включена).
+func TestServeNoTempCopy(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want bool
+	}{{nil, false}, {[]string{"--no-temp-copy"}, true}} {
+		opts, err := parseServeArgs(tt.args, io.Discard)
+		if err != nil || opts.noTempCopy != tt.want {
+			t.Errorf("%v: %v, %v", tt.args, opts.noTempCopy, err)
+		}
+	}
+}

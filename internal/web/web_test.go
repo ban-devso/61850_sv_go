@@ -71,8 +71,10 @@ func maxOf(v []*float64) float64 {
 	return m
 }
 
+// TestUploadSingle — загрузка без временной копии (serve --no-temp-copy):
+// детального ряда нет.
 func TestUploadSingle(t *testing.T) {
-	ts := newTestServer(t)
+	ts := newTestServer(t, func(c *Config) { c.NoTempCopy = true })
 	eth0, _ := pairFiles(t)
 	id := ts.upload("", namedFile{"eth0.pcap", eth0})
 
@@ -103,7 +105,7 @@ func TestUploadSingle(t *testing.T) {
 	}
 	s9 := streamIndex(t, &sr, "AMU9", "A")
 
-	// Загрузка: детального ряда нет, даже на узком интервале.
+	// Загрузка без копии: детального ряда нет, даже на узком интервале.
 	var ser seriesResp
 	ts.getJSON("/api/analyses/"+id+"/series?stream="+itoa(s9)+"&metric=dt", http.StatusOK, &ser)
 	if ser.LevelNs != 10e6 || maxOf(ser.Max) < 1e6 {
@@ -124,7 +126,7 @@ func TestUploadSingle(t *testing.T) {
 
 func TestUploadPair(t *testing.T) {
 	tmp := t.TempDir()
-	ts := newTestServer(t, func(c *Config) { c.TempDir = tmp })
+	ts := newTestServer(t, func(c *Config) { c.TempDir, c.NoTempCopy = tmp, true })
 	eth0, eth1 := pairFiles(t)
 	id := ts.upload("?count=2", namedFile{"eth0.pcap", eth0}, namedFile{"eth1.pcap", eth1})
 	sum := ts.wait(id)
