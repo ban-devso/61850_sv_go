@@ -14,6 +14,7 @@ import (
 
 	"github.com/ban-devso/61850_sv_go/internal/analysis"
 	"github.com/ban-devso/61850_sv_go/internal/capture"
+	"github.com/ban-devso/61850_sv_go/internal/oui"
 	"github.com/ban-devso/61850_sv_go/internal/report"
 )
 
@@ -65,7 +66,7 @@ func runAnalyze(ctx context.Context, args []string, out, errOut io.Writer, log *
 	}
 	elapsed := time.Since(start)
 	rep := report.Build(res, report.Options{
-		Location: loc, Version: version,
+		Location: loc, Version: version, Vendor: oui.Describe,
 		AnalyzedAt: start, Duration: elapsed, Inputs: inputs,
 	})
 	if err := writeOutput(opts.jsonPath, out, rep.WriteJSON); err != nil {
