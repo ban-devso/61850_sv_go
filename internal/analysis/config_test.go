@@ -59,6 +59,8 @@ func TestParseConfig(t *testing.T) {
 			wantErr: "jitter_delay_max_frames: 0.5 должно быть больше 1",
 		},
 		{name: "E меньше W", yaml: "phase_warn: 5ms\nphase_error: 2ms\n", wantErr: "phase_error: 2ms меньше phase_warn 5ms"},
+		{name: "частота сети 60", yaml: "grid_frequency: 60\n", want: func(c *Config) { c.GridFrequency = 60 }},
+		{name: "частота сети не 50/60", yaml: "grid_frequency: 55\n", wantErr: "grid_frequency: 55 Гц, допустимо 50 или 60"},
 		{name: "целое меньше минимума", yaml: "warmup_max_asdu: 1\n", wantErr: "warmup_max_asdu: 1 меньше 2"},
 		{
 			name:    "все ошибки сразу",
@@ -104,6 +106,7 @@ func TestParseConfigFull(t *testing.T) {
 	c.IfaceLANA, c.IfaceLANB, c.IfaceLRE = "lan1, enp1s0", "lan2", "lre0,prp1"
 	c.JitterCommonWindow, c.JitterCommonShare, c.JitterCommonMinStreams = 20*time.Millisecond, 0.7, 4
 	c.PRP0 = true
+	c.GridFrequency = 60
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {

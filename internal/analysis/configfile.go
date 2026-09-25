@@ -199,6 +199,9 @@ func (c *Config) Validate() error {
 	add(positiveDur("jitter_common_window", c.JitterCommonWindow))
 	add(share("jitter_common_share", c.JitterCommonShare, true))
 	add(minInt("jitter_common_min_streams", c.JitterCommonMinStreams, 1))
+	if c.GridFrequency != 50 && c.GridFrequency != 60 {
+		add(fmt.Errorf("grid_frequency: %d Гц, допустимо 50 или 60", c.GridFrequency))
+	}
 	return errors.Join(errs...)
 }
 
@@ -301,6 +304,8 @@ var configDocs = map[string]string{
 	"prp0": "Искать трейлер PRP-0 (4 байта без суффикса 0x88FB) эвристикой Wireshark,\n" +
 		"если PRP-1 не найден; кадр PRP-0 анализируется как кадр с RCT. По умолчанию\n" +
 		"выключено: случайный хвост кадра может дать ложный трейлер [02, 3.1 п. 10], [05, 6.1].",
+	"grid_frequency": "Номинальная частота сети, Гц: 50 или 60 [05, 2]. Окно RMS (один период)\n" +
+		"и ДПФ векторов на осциллограмме интерфейса [PLAN, этап 6].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями

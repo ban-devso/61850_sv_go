@@ -113,6 +113,12 @@ type Config struct {
 	// проекта не встречается, а поиск без суффикса может принять за трейлер
 	// случайный хвост кадра — появятся ложные потоки LAN A/B и события PRP.
 	PRP0 bool `yaml:"prp0"`
+
+	// GridFrequency — номинальная частота сети, Гц: 50 или 60 [05, 2]
+	// (9-2LE, конфигурация MU). По ней считаются осциллограмма, RMS и
+	// векторы по запросу интерфейса [PLAN, этап 6]: окно RMS — один
+	// период, окно ДПФ — целое число периодов.
+	GridFrequency int `yaml:"grid_frequency"`
 }
 
 // DecodeOptions — настройки разбора кадров для анализа: кадры, которые
@@ -165,5 +171,7 @@ func DefaultConfig() Config {
 		JitterCommonWindow:     10 * time.Millisecond, // эвристика, xun.pcap: разброс ≤ 4,7 мс
 		JitterCommonShare:      0.5,                   // эвристика, как CAPTURE_LOSS [02, 3.4]
 		JitterCommonMinStreams: 3,                     // эвристика: пара потоков — не «многие»
+
+		GridFrequency: 50, // [05, 2]: 50 или 60 Гц
 	}
 }
