@@ -40,6 +40,7 @@ func (e *Engine) streamMetrics() []StreamMetrics {
 		s.phase.fill(&m.Phase)
 		s.capture.fill(&m.Capture)
 		s.dataset.fill(&m.Dataset)
+		s.ident.fill(&m.Identity)
 		out = append(out, m)
 	}
 	return out

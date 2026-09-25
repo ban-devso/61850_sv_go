@@ -158,6 +158,8 @@ type StreamMetrics struct {
 	Phase   PhaseMetrics   // phase.go
 	Capture CaptureMetrics // cross.go
 	Dataset DatasetMetrics // dataset.go
+	// Identity — группа «конфигурация и идентификация» (identity.go).
+	Identity IdentityMetrics
 }
 
 // Result — результат анализа.
@@ -215,15 +217,16 @@ type Options struct {
 //     dispatch (stream.go) вызывает детекторы в порядке:
 //     counter.onFrame → counter.onASDU для каждого ASDU (переходы
 //     prev→cur внутри кадра и между кадрами) → gap.onTransition →
-//     timing.onTransition → sync.onFrame → prp.onFrame → phase.onFrame.
+//     timing.onTransition → sync.onFrame → prp.onFrame → phase.onFrame →
+//     ident.onFrame.
 //  6. Объединённый поток: для серий LAN A/B — e.prpCombine (prp.go);
 //     группа PRP сама отдаёт отобранные кадры в e.feedStream объединённого
 //     потока, который проходит тот же шаг 5.
 //  7. Межпотоковые: e.crossOnFileFrame (cross.go) с водяным знаком файла.
 //
 // Finish: prpFinish → завершение прогрева всех потоков → prpHoldFinish →
-// counterFinish → timingFinish → syncFinish → phaseFinish → crossFinish →
-// phaseAttrs → sinkFinish → сборка метрик.
+// counterFinish → timingFinish → syncFinish → identFinish → phaseFinish →
+// crossFinish → phaseAttrs → sinkFinish → сборка метрик.
 type Engine struct {
 	cfg   Config
 	opts  Options
@@ -440,6 +443,7 @@ func (e *Engine) Finish() *Result {
 	e.counterFinish()
 	e.timingFinish()
 	e.syncFinish()
+	e.identFinish()
 	e.phaseFinish()
 	e.crossFinish()
 	e.phaseAttrs()

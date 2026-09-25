@@ -59,11 +59,11 @@ func TestStreamSmpCntZeros(t *testing.T) {
 // TestStreamVLANPriority: priority первого тега 802.1Q потока, −1 без тега
 // [02, 3.5]; у объединённого потока A+B — как у потоков LAN.
 func TestStreamVLANPriority(t *testing.T) {
+	prio6 := leStream("AMU1", macA, 100)
+	prio6.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
 	noTag := leStream("AMU2", macB, 100)
 	noTag.VLANs = nil
-	res := run(t, DefaultConfig(), svtest.Mix(
-		svtest.Generate(leStream("AMU1", macA, 100)), svtest.Generate(noTag),
-	))
+	res := run(t, DefaultConfig(), svtest.Mix(svtest.Generate(prio6), svtest.Generate(noTag)))
 	if p := mustStream(t, res, "AMU1", Source{0, LANNone}).VLANPriority; p != 6 {
 		t.Errorf("AMU1: priority %d, ожидается 6", p)
 	}

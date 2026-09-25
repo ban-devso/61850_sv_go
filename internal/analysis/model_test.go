@@ -17,12 +17,17 @@ var (
 	macB = svtest.MAC{0x9C, 0xD3, 0x32, 0x00, 0xA6, 0xBC}
 )
 
-// leStream — поток как на реальных дампах без RCT: 4000/1, VLAN priority 6
-// VID 2, APPID 0x4000, общий dst.
+// testPriority — VLAN priority потоков тестов: ожидаемое по умолчанию
+// Config.VLANPriority (4, как в `dump (1)`), иначе priority 6 объектов
+// [05, 11.1] давал бы VLAN_PRIORITY в каждом результате.
+const testPriority = 4
+
+// leStream — поток как на реальных дампах без RCT: 4000/1, VLAN VID 2
+// (priority testPriority), APPID 0x4000, общий dst.
 func leStream(svID string, src svtest.MAC, frames int) svtest.StreamConfig {
 	c := svtest.StreamLE(svID, frames)
 	c.Src = src
-	c.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
+	c.VLANs = []svtest.VLAN{{Priority: testPriority, VID: 2}}
 	c.PRP = nil
 	return c
 }
@@ -41,6 +46,9 @@ func TestStreamKey(t *testing.T) {
 		name    string
 		streams []svtest.StreamConfig
 		want    []want
+		// codes — ожидаемые коды: варианты одного svID — SVID_CONFLICT
+		// [02, 3.2], поток без тега — VLAN_MISSING.
+		codes []Code
 	}{
 		{
 			name: "svID и src MAC различают потоки при одинаковых APPID и dst",
@@ -64,16 +72,18 @@ func TestStreamKey(t *testing.T) {
 				leStream("AMU1", macA, 100),
 				leStream("AMU1", macB, 100),
 			},
-			want: []want{{"AMU1", macA, 2}, {"AMU1", macB, 2}},
+			want:  []want{{"AMU1", macA, 2}, {"AMU1", macB, 2}},
+			codes: []Code{CodeSvIDConflict},
 		},
 		{
 			name: "VLAN ID различает потоки, без тега — NoVLAN",
 			streams: []svtest.StreamConfig{
-				withVID(leStream("AMU1", macA, 100), svtest.VLAN{VID: 2}),
-				withVID(leStream("AMU1", macA, 100), svtest.VLAN{VID: 3}),
+				withVID(leStream("AMU1", macA, 100), svtest.VLAN{Priority: testPriority, VID: 2}),
+				withVID(leStream("AMU1", macA, 100), svtest.VLAN{Priority: testPriority, VID: 3}),
 				withVID(leStream("AMU1", macA, 100)),
 			},
-			want: []want{{"AMU1", macA, 2}, {"AMU1", macA, 3}, {"AMU1", macA, NoVLAN}},
+			want:  []want{{"AMU1", macA, 2}, {"AMU1", macA, 3}, {"AMU1", macA, NoVLAN}},
+			codes: []Code{CodeSvIDConflict, CodeVLANMissing},
 		},
 	}
 	for _, tt := range tests {
@@ -97,7 +107,7 @@ func TestStreamKey(t *testing.T) {
 					t.Errorf("поток %d: кадров %d, ASDU %d, источник %+v", i, m.Frames, m.ASDUs, m.Source)
 				}
 			}
-			wantCodes(t, res)
+			wantCodes(t, res, tt.codes...)
 		})
 	}
 }

@@ -252,7 +252,7 @@ func TestGapClassify(t *testing.T) {
 // [PLAN, уточнения п. 1].
 func TestGapPRPFiles(t *testing.T) {
 	c := svtest.StreamLE("AMU1", 12000)
-	c.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
+	c.VLANs = []svtest.VLAN{{Priority: testPriority, VID: 2}}
 
 	// Объединённый поток A+B — вид LRE, как prp0, но событий разрывов не
 	// даёт: потоки LAN уже сообщили [PLAN, уточнения п. 8]; пауза — только

@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"bytes"
+	"encoding/binary"
 
 	"github.com/ban-devso/61850_sv_go/internal/capture"
 	"github.com/ban-devso/61850_sv_go/internal/decode"
@@ -180,6 +181,9 @@ type asduObs struct {
 	SmpSynch uint8
 	// SmpModLen — длина поля smpMod: 0 — нет, 1 или 2 байта.
 	SmpModLen uint8
+	// GmIdentity — поле gmIdentity (EUI-64 big-endian), если есть тег
+	// 0x89 (Tags) [05, 4].
+	GmIdentity uint64
 }
 
 // HasSmpRate сообщает, передано ли поле smpRate.
@@ -283,6 +287,7 @@ type stream struct {
 	phase   phaseStream   // phase.go
 	capture captureStream // cross.go
 	dataset datasetStream // dataset.go
+	ident   identStream   // identity.go
 }
 
 // event строит событие потока с кадрами начала from и конца to (from == nil
@@ -481,6 +486,9 @@ func (e *Engine) buildObs(cf *capture.Frame, df *decode.Frame, svid []byte, i *i
 			SmpSynch:  a.SmpSynch,
 			SmpModLen: a.SmpModLen,
 		})
+		if len(a.GmIdentity) == 8 {
+			e.asdus[len(e.asdus)-1].GmIdentity = binary.BigEndian.Uint64(a.GmIdentity)
+		}
 	}
 	e.obs.NoASDU = uint16(min(n, 0xFFFF)) //nolint:gosec // ограничено
 	return &e.obs
@@ -531,7 +539,7 @@ func (e *Engine) feedStream(s *stream, fr *frameObs, asdus []asduObs) {
 // в фиксированном порядке: counter.onFrame → counter.onASDU (каждый ASDU,
 // prev — предыдущий ASDU потока) → gap.onTransition и timing.onTransition
 // (только при наличии предыдущего кадра) → sync.onFrame → prp.onFrame →
-// phase.onFrame.
+// phase.onFrame → ident.onFrame.
 func (e *Engine) dispatch(s *stream, fr *frameObs, asdus []asduObs) {
 	// Переход хранится в потоке: указатель на него уходит в хуки, и на
 	// стеке он бы убегал в кучу.
@@ -553,6 +561,7 @@ func (e *Engine) dispatch(s *stream, fr *frameObs, asdus []asduObs) {
 	s.sync.onFrame(e, s, tr)
 	s.prp.onFrame(e, s, tr)
 	s.phase.onFrame(e, s, tr)
+	s.ident.onFrame(e, s, tr)
 	if e.spy != nil {
 		e.spy(s, tr)
 	}

@@ -79,10 +79,10 @@ var (
 )
 
 // mxStream — поток AMU1 захвата с дублированием PRP: 4000/1, 3 с, smpSynch 1,
-// VLAN priority 6 VID 2, как на реальных дампах.
+// VLAN VID 2 (priority testPriority), как на реальных дампах.
 func mxStream() svtest.StreamConfig {
 	c := svtest.StreamLE("AMU1", 12000)
-	c.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
+	c.VLANs = []svtest.VLAN{{Priority: testPriority, VID: 2}}
 	return c
 }
 
@@ -338,7 +338,8 @@ func mxMatrix() []mxRow {
 			ev(CodeSyncChange, sFile).fl(0)),
 	)
 
-	// --- confRev: CONFREV_CHANGE — P1, событий нет, только метрика.
+	// --- confRev [02, 3.4 CONFREV_CHANGE]: в каждой LAN и prp0, не
+	// в объединённом потоке; confRev первого и последнего ASDU — в метриках.
 	confRev := svtest.Defect{Kind: svtest.DefectConfRev, At: 6000, Value: 7}
 	confCheck := func(t *testing.T, res *Result) {
 		for i := range res.Streams {
@@ -347,10 +348,11 @@ func mxMatrix() []mxRow {
 			}
 		}
 	}
-	r := prpRow("confRev 1 → 7: prp0", vLRE, c, defs(confRev))
+	r := prpRow("confRev 1 → 7: prp0", vLRE, c, defs(confRev), ev(CodeConfRevChange, sFile))
 	r.check = confCheck
 	rows = append(rows, r)
-	r = prpRow("confRev 1 → 7: eth0 + eth1 + prp0", vTriple, c, defs(confRev))
+	r = prpRow("confRev 1 → 7: eth0 + eth1 + prp0", vTriple, c, defs(confRev),
+		ev(CodeConfRevChange, sEth0), ev(CodeConfRevChange, sEth1), ev(CodeConfRevChange, sPrp0))
 	r.check = confCheck
 	rows = append(rows, r)
 
@@ -527,7 +529,58 @@ func mxMatrix() []mxRow {
 		oneFile("HSR: неверный LSDUsize в двух кадрах", hsr, ev(CodeHSRLSDUBad, sFile).id("AMU1").cnt(2)),
 	)
 
+	rows = append(rows, identityRows(c)...)
 	return rows
+}
+
+// identityRows — строки группы «конфигурация и идентификация» [02, 3.2,
+// 3.4 P1]: события в каждом источнике захвата, не в объединённом потоке;
+// VLAN_PRIORITY — событие файла (источник без LAN).
+func identityRows(c svtest.StreamConfig) []mxRow {
+	sim := c
+	sim.Template = &svtest.Frame{Simulate: true}
+	noVLAN := c
+	noVLAN.VLANs = nil
+	prio6 := c
+	prio6.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
+	appid := c
+	appid.APPID = 0x8000
+	unicast := c
+	unicast.Dst = svtest.MAC{0x00, 0x0C, 0xCD, 0x04, 0x00, 0x01}
+	goose := c
+	goose.Dst = svtest.MAC{0x01, 0x0C, 0xCD, 0x01, 0x00, 0x01}
+	reserved := svtest.Defect{Kind: svtest.DefectSmpSynch, At: 6000, Value: 3}
+
+	twoMAC := mxStream()
+	twoMAC.PRP, twoMAC.Src = nil, macB
+	one := mxStream()
+	one.PRP = nil
+
+	gm := func(svID string, src svtest.MAC, id byte) []svtest.Packet {
+		g := gmStream(svID, src, 2, 0x001B19FFFE000000|uint64(id))
+		g.VLANs = one.VLANs
+		return svtest.Generate(g)
+	}
+	return []mxRow{
+		prpRow("Simulate во всех кадрах: eth0 + eth1 + prp0", vTriple, sim, nil,
+			ev(CodeSimulation, sEth0), ev(CodeSimulation, sEth1), ev(CodeSimulation, sPrp0)),
+		prpRow("smpSynch 1 → 3: prp0", vLRE, c, defs(reserved), ev(CodeSmpSynchReserved, sFile)),
+		prpRow("smpSynch 1 → 3: eth0 + eth1", vPair, c, defs(reserved),
+			ev(CodeSmpSynchReserved, sEth0), ev(CodeSmpSynchReserved, sEth1)),
+		prpRow("без тега 802.1Q: eth0 + eth1 + prp0", vTriple, noVLAN, nil,
+			ev(CodeVLANMissing, sEth0), ev(CodeVLANMissing, sEth1), ev(CodeVLANMissing, sPrp0)),
+		prpRow("priority 6: eth0 + eth1 + prp0 — по событию на файл", vTriple, prio6, nil,
+			ev(CodeVLANPriority, sFile), ev(CodeVLANPriority, Source{1, LANNone}), ev(CodeVLANPriority, sPrp0)),
+		prpRow("priority 6: LAN A и B в одном файле", vOneFile, prio6, nil, ev(CodeVLANPriority, sFile)),
+		prpRow("APPID 0x8000: prp0", vLRE, appid, nil, ev(CodeAPPIDRange, sFile)),
+		prpRow("dst не групповой: prp0", vLRE, unicast, nil, ev(CodeDstMACBad, sFile).err()),
+		prpRow("dst GOOSE 01-0C-CD-01: eth0", vEth0, goose, nil, ev(CodeDstMACBad, sEth0)),
+		oneFile("svID от двух src MAC", svtest.Mix(svtest.Generate(one), svtest.Generate(twoMAC)),
+			ev(CodeSvIDConflict, sFile)),
+		oneFile("MU_ASYNC: gmIdentity 2 против 1",
+			svtest.Mix(gm("AMU1", macA, 1), gm("AMU2", macB, 1), gm("AMU3", svtest.MAC{0x9C, 0xD3, 0x32, 0, 0, 3}, 2)),
+			ev(CodeMUAsync, sFile).id("AMU3")),
+	}
 }
 
 func TestDefectMatrix(t *testing.T) {

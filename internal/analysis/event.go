@@ -164,6 +164,9 @@ const (
 	// FlagNoASDUChange — NOASDU_MISMATCH из-за смены noASDU в потоке,
 	// а не из-за расхождения noASDU заголовка с числом ASDU кадра.
 	FlagNoASDUChange
+	// FlagAPPIDVLANConflict — SVID_CONFLICT из-за разных APPID/VLAN при
+	// одинаковых svID и src MAC, а не из-за разных src MAC [02, 3.2].
+	FlagAPPIDVLANConflict
 )
 
 // flagNames — имена флагов для JSON, по номеру бита.
@@ -175,6 +178,7 @@ var flagNames = [...]string{
 	"sync_restored",
 	"phase_jump",
 	"noasdu_change",
+	"appid_vlan_conflict",
 }
 
 // Has сообщает, выставлены ли все флаги f2.
@@ -238,6 +242,27 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	                   (значимые биты 0–13) до и после
 //	DATASET_SIZE_CHANGE Before/After — длина seqData до и после, байт
 //	HSR_LSDU_BAD       Before — LSDUsize тега HSR, After — ожидаемое значение
+//	CONFREV_CHANGE     Before/After — confRev
+//	SMPSYNCH_RESERVED  Before — smpSynch до (−1 — первый ASDU потока),
+//	                   After — резервное значение (3, 4, 255)
+//	SIMULATION         событие на первом кадре с битом Simulate после
+//	                   кадра без него (или первом кадре потока)
+//	VLAN_MISSING, APPID_RANGE, DST_MAC_BAD
+//	                   одно на поток, кадры — первый и последний кадр
+//	                   потока; Before — APPID (APPID_RANGE), dst MAC
+//	                   (DST_MAC_BAD, 48 бит, MACValue)
+//	VLAN_PRIORITY      событие файла (Stream пуст): Before — число потоков
+//	                   по значениям priority 0…7, по байту на значение
+//	                   (PriorityCounts), After — ожидаемый priority
+//	SVID_CONFLICT      поток — вариант svID, отличный от первого в файле:
+//	                   Before/After — src MAC первого варианта и этого
+//	                   (48 бит, MACValue); с FlagAPPIDVLANConflict — APPID
+//	                   и VLAN ID (APPID<<16 | VID) первого варианта с тем
+//	                   же src MAC и этого
+//	MU_ASYNC           Before — gmIdentity потока, After — gmIdentity
+//	                   большинства потоков при smpSynch = 2 (EUI-64,
+//	                   uint64 в int64); кадры — первый и последний кадр
+//	                   потока с этим gmIdentity
 type Event struct {
 	Stream StreamKey
 	Source Source

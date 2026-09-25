@@ -66,7 +66,7 @@ func replaceFrame(pkts []svtest.Packet, k int, mutate func(f *svtest.Frame)) []s
 	out := slices.Clone(pkts)
 	f := svtest.NewFrame("AMU1", uint16(k%4000)) //nolint:gosec // < 4000
 	f.Src = macA
-	f.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
+	f.VLANs = []svtest.VLAN{{Priority: testPriority, VID: 2}}
 	mutate(&f)
 	out[k].Data = f.Encode()
 	return out

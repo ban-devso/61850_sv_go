@@ -25,6 +25,8 @@ func TestSyncChange(t *testing.T) {
 		initial uint8
 		defects []svtest.Defect
 		want    []change
+		// reserved — есть SMPSYNCH_RESERVED (проверяет identity_test.go).
+		reserved bool
 	}{
 		{name: "smpSynch = 1 без смен", initial: 1},
 		{name: "smpSynch = 0 без смен", initial: 0},
@@ -72,17 +74,22 @@ func TestSyncChange(t *testing.T) {
 			want:    []change{{10, 11, 1, 0, FlagSyncLost}},
 		},
 		{
-			name: "резерв 1 → 3 → 0: события без флагов", initial: 1,
-			defects: []svtest.Defect{syncDefect(1000, 3), syncDefect(2000, 0)},
-			want: []change{
-				{1000, 1001, 1, 3, 0},
-				{2000, 2001, 3, 0, 0},
-			},
+			// Резервное значение — SMPSYNCH_RESERVED, смена сравнивается
+			// с последним нерезервным: 1 → 0 — потеря (identity.go).
+			name: "резерв 1 → 3 → 0: SMPSYNCH_RESERVED и потеря 1 → 0", initial: 1,
+			defects:  []svtest.Defect{syncDefect(1000, 3), syncDefect(2000, 0)},
+			want:     []change{{2000, 2001, 1, 0, FlagSyncLost}},
+			reserved: true,
 		},
 		{
-			name: "0 → 255: без флага", initial: 0,
-			defects: []svtest.Defect{syncDefect(1000, 255)},
-			want:    []change{{1000, 1001, 0, 255, 0}},
+			name: "резерв 1 → 4 → 1: только SMPSYNCH_RESERVED", initial: 1,
+			defects:  []svtest.Defect{syncDefect(1000, 4), syncDefect(2000, 1)},
+			reserved: true,
+		},
+		{
+			name: "0 → 255: только SMPSYNCH_RESERVED", initial: 0,
+			defects:  []svtest.Defect{syncDefect(1000, 255)},
+			reserved: true,
 		},
 	}
 	for _, tt := range tests {
@@ -90,11 +97,14 @@ func TestSyncChange(t *testing.T) {
 			c := leStream("AMU1", macA, 5000)
 			c.SmpSynch = tt.initial
 			res := run(t, DefaultConfig(), svtest.Generate(c, tt.defects...))
-			if len(tt.want) == 0 {
-				wantCodes(t, res)
-			} else {
-				wantCodes(t, res, CodeSyncChange)
+			var codes []Code
+			if len(tt.want) > 0 {
+				codes = append(codes, CodeSyncChange)
 			}
+			if tt.reserved {
+				codes = append(codes, CodeSmpSynchReserved)
+			}
+			wantCodes(t, res, codes...)
 			evs := eventsByCode(res)[CodeSyncChange]
 			if len(evs) != len(tt.want) {
 				t.Fatalf("SYNC_CHANGE: %d событий, ожидается %d: %+v", len(evs), len(tt.want), evs)
@@ -139,7 +149,8 @@ func TestSyncMetrics(t *testing.T) {
 	res := run(t, DefaultConfig(), pkts)
 	m := mustStream(t, res, "AMU1", Source{0, LANNone})
 	want := SyncMetrics{
-		First: 1, Last: 4, Changes: 3,
+		// Смена 2 → 4 (резерв) — SMPSYNCH_RESERVED, а не SYNC_CHANGE.
+		First: 1, Last: 4, Changes: 2,
 		// Время состояния — от кадра со значением до следующего кадра:
 		// кадры [0, 2000) — 1, [2000, 4000) — 0, [4000, 6000) — 2,
 		// [6000, 7999) — прочее (последний кадр времени не добавляет).
