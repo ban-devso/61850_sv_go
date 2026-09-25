@@ -24,11 +24,14 @@ func realDir() string {
 // fileStat — сводка разбора одного дампа.
 type fileStat struct {
 	frames, sv, short, asdus, withRCT, lsduBad int
-	problems                                   [numProblems]int
-	invalidASDU                                int
-	tags                                       TagSet
-	lans                                       map[uint8]int
-	tails                                      map[int]int // PayloadLen − Length
+	// prp0 — кадры, где эвристика PRP-0 нашла трейлер; prp0Diff — кадры,
+	// разбор которых с Options.PRP0 отличается от разбора без неё.
+	prp0, prp0Diff int
+	problems       [numProblems]int
+	invalidASDU    int
+	tags           TagSet
+	lans           map[uint8]int
+	tails          map[int]int // PayloadLen − Length
 }
 
 func scanDump(t *testing.T, path string) fileStat {
@@ -39,10 +42,18 @@ func scanDump(t *testing.T, path string) fileStat {
 	}
 	defer func() { _ = src.Close() }()
 	st := fileStat{lans: map[uint8]int{}, tails: map[int]int{}}
-	var f Frame
+	var f, f0 Frame
 	err = capture.Each(t.Context(), src, func(cf *capture.Frame) error {
 		st.frames++
-		switch err := f.Decode(cf.Data); {
+		err := f.Decode(cf.Data)
+		err0 := f0.DecodeWith(cf.Data, Options{PRP0: true})
+		if f0.PRP.PRP0 {
+			st.prp0++
+		}
+		if !errors.Is(err0, err) || !framesEqual(&f, &f0) {
+			st.prp0Diff++
+		}
+		switch {
 		case errors.Is(err, ErrNotSV):
 			return nil
 		case errors.Is(err, ErrShort):
@@ -107,19 +118,20 @@ func TestDecodeRealDumps(t *testing.T) {
 	if len(files) == 0 {
 		t.Skip("нет реальных дампов")
 	}
-	var totalFrames, totalSV, totalASDU int
+	var totalFrames, totalSV, totalASDU, totalPRP0 int
 	for _, path := range files {
 		st := scanDump(t, path)
 		totalFrames += st.frames
 		totalSV += st.sv
 		totalASDU += st.asdus
+		totalPRP0 += st.prp0
 		name := filepath.Base(path)
 		t.Logf("%s: кадров %d, SV %d, ASDU %d, RCT %d, LAN %v, хвост %v, теги %s",
 			name, st.frames, st.sv, st.asdus, st.withRCT, st.lans, st.tails, st.tags)
 		checkDump(t, name, &st)
 	}
-	t.Logf("итого: файлов %d, кадров %d, SV %d, ASDU %d",
-		len(files), totalFrames, totalSV, totalASDU)
+	t.Logf("итого: файлов %d, кадров %d, SV %d, ASDU %d, PRP-0 %d",
+		len(files), totalFrames, totalSV, totalASDU, totalPRP0)
 }
 
 func checkDump(t *testing.T, name string, st *fileStat) {
@@ -131,6 +143,10 @@ func checkDump(t *testing.T, name string, st *fileStat) {
 		if n != 0 {
 			t.Errorf("%s: %s × %d", name, Problem(p).Code(), n)
 		}
+	}
+	// PRP-0 в дампах нет: эвристика не должна находить трейлер [05, 6.1].
+	if st.prp0 != 0 || st.prp0Diff != 0 {
+		t.Errorf("%s: ложный PRP-0 в %d кадрах, разбор отличается в %d", name, st.prp0, st.prp0Diff)
 	}
 	if st.invalidASDU != 0 || st.lsduBad != 0 {
 		t.Errorf("%s: невалидных ASDU %d, LSDU не совпал %d", name, st.invalidASDU, st.lsduBad)

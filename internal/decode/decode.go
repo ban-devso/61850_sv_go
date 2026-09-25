@@ -1,6 +1,9 @@
 package decode
 
-import "encoding/binary"
+import (
+	"encoding/binary"
+	"hash/crc32"
+)
 
 // Размеры и теги кадра [05, 1.1, 1.2, 6.1, 6.2].
 const (
@@ -9,9 +12,13 @@ const (
 	hsrTagLen    = 6 // Path/LSDUsize, SeqNr, вложенный EtherType
 	svHeaderLen  = 8 // APPID, Length, Reserved1, Reserved2
 	rctLen       = 6
+	rct0Len      = 4 // RCT PRP-0: SeqNr, LanId | LSDUsize
 	fcsLen       = 4
 
 	simulateBit = 0x8000
+
+	prpLanA = 0xA // LanId LAN A [05, 6.1]
+	prpLanB = 0xB // LanId LAN B
 
 	tagSavPdu     = 0x60
 	tagNoASDU     = 0x80
@@ -44,8 +51,14 @@ const mandatoryTags = TagSet(1<<(tagSvID-0x80) | 1<<(tagSmpCnt-0x80) |
 //
 // Правила: граница PDU по Length [05, 1.1, 12.2 п. 1]; трейлер PRP-1
 // в последних 6 байтах, затем без 4 байт FCS [05, 6.1]; BER TLV savPdu,
-// seqASDU, ASDU с фиксированными размерами полей [05, 1.2].
+// seqASDU, ASDU с фиксированными размерами полей [05, 1.2]. PRP-0 не
+// ищется (DecodeWith).
 func (f *Frame) Decode(data []byte) error {
+	return f.DecodeWith(data, Options{})
+}
+
+// DecodeWith — Decode с настройками o.
+func (f *Frame) DecodeWith(data []byte, o Options) error {
 	*f = Frame{ASDUs: f.ASDUs[:0]}
 	apduOff, hsrOff, err := f.decodeL2(data)
 	if err != nil {
@@ -56,7 +69,7 @@ func (f *Frame) Decode(data []byte) error {
 	}
 	pduEnd, ok := f.decodeHeader(data, apduOff)
 	if ok {
-		f.decodeTrailer(data, pduEnd)
+		f.decodeTrailer(data, pduEnd, o.PRP0)
 	}
 	if f.HSR.Present {
 		end := len(data)
@@ -139,14 +152,47 @@ func (f *Frame) decodeHeader(data []byte, off int) (pduEnd int, ok bool) {
 }
 
 // decodeTrailer ищет RCT PRP-1 в последних 6 байтах, затем без 4 байт FCS
-// [05, 6.1, 12.2 п. 2].
-func (f *Frame) decodeTrailer(data []byte, pduEnd int) {
-	if f.findPRP(data, len(data), pduEnd) {
-		return
-	}
-	if f.findPRP(data, len(data)-fcsLen, pduEnd) {
+// [05, 6.1, 12.2 п. 2]; при prp0 и без PRP-1 — трейлер PRP-0 (prp0Trailer).
+func (f *Frame) decodeTrailer(data []byte, pduEnd int, prp0 bool) {
+	switch {
+	case f.findPRP(data, len(data), pduEnd):
+	case f.findPRP(data, len(data)-fcsLen, pduEnd):
 		f.PRP.AfterFCS = true
+	case prp0:
+		f.prp0Trailer(data, pduEnd)
 	}
+}
+
+// prp0Trailer ищет трейлер PRP-0 эвристикой Wireshark [05, 6.1 п. 2–3].
+//
+// Wireshark сканирует хвост дважды: до конца кадра и без 4 байт FCS
+// [11, стр. 852–917]. Второй проход ничего не добавляет: условие
+// LSDUsize = lsdu − i сдвигается вместе с концом, и трейлер перед FCS
+// первый проход находит при i + 4. Здесь FCS распознаётся по CRC32:
+//   - верный FCS — трейлер ищется только перед ним (AfterFCS). Иначе CRC
+//     со случайным словом 0xA…/0xB… нужного размера (вероятность 2/65536
+//     на кадр, раз в несколько секунд потока 4000 кадров/с) давал бы
+//     ложный PRP-0;
+//   - FCS нет или он неверный — хвост сканируется до конца кадра, байты
+//     после трейлера считаются паддингом (PadAfter).
+//
+// PRP-1 (с FCS и без) проверяется раньше PRP-0; в Wireshark PRP-1 на каждом
+// проходе перекрывает PRP-0 того же прохода [10, стр. 81–111].
+func (f *Frame) prp0Trailer(data []byte, pduEnd int) {
+	end, afterFCS := len(data), false
+	if hasFCS(data, pduEnd) {
+		end, afterFCS = end-fcsLen, true
+	}
+	if f.findPRP0(data, end, pduEnd) {
+		f.PRP.AfterFCS = afterFCS
+	}
+}
+
+// hasFCS сообщает, что после конца PDU есть 4 байта и они — CRC32 Ethernet
+// кадра (передаётся младшим байтом вперёд).
+func hasFCS(data []byte, pduEnd int) bool {
+	n := len(data) - fcsLen
+	return n >= pduEnd && crc32.ChecksumIEEE(data[:n]) == binary.LittleEndian.Uint32(data[n:])
 }
 
 // findPRP проверяет RCT, оканчивающийся в end. RCT целиком лежит после
@@ -169,6 +215,35 @@ func (f *Frame) findPRP(data []byte, end, pduEnd int) bool {
 		f.Problems.Add(PRPLSDUBad)
 	}
 	return true
+}
+
+// findPRP0 ищет RCT PRP-0 (SeqNr(16), LanId(4), LSDUsize(12)) в data[pduEnd:end]
+// эвристикой Wireshark [05, 6.1 п. 2], [10, стр. 81–111]: трейлер
+// оканчивается в end − i, i = 0, 1, … (паддинг после RCT), и принимается,
+// если LanId ∈ {A, B} и LSDUsize = end − i − 14 − 4·nVLAN — число байт от
+// EtherType до конца трейлера без VLAN. Первое совпадение с конца
+// выигрывает. Трейлер целиком лежит после конца PDU.
+func (f *Frame) findPRP0(data []byte, end, pduEnd int) bool {
+	lsdu := end - macHeaderLen - vlanTagLen*f.NVLAN
+	for i := 0; end-i-rct0Len >= pduEnd; i++ {
+		w := be16(data[end-i-2:])
+		lan := byte(w >> 12)
+		if (lan != prpLanA && lan != prpLanB) || int(w&0x0FFF) != lsdu-i {
+			continue
+		}
+		f.PRP = PRP{
+			Present:      true,
+			PRP0:         true,
+			SeqNr:        be16(data[end-i-rct0Len:]),
+			LanID:        lan,
+			LSDUSize:     w & 0x0FFF,
+			LSDUExpected: lsdu - i,
+			LSDUOK:       true,
+			PadAfter:     i,
+		}
+		return true
+	}
+	return false
 }
 
 // decodeSavPdu разбирает savPdu в data[off:end]. Нарушение структуры BER

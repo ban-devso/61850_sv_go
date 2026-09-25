@@ -86,17 +86,35 @@ type HSR struct {
 	LSDUExpected int
 }
 
-// PRP — трейлер PRP-1 [05, 6.1, 12.2 п. 2].
+// PRP — трейлер RCT PRP-1 или PRP-0 [05, 6.1, 12.2 п. 2].
 type PRP struct {
-	Present  bool
+	Present bool
+	// PRP0 — трейлер PRP-0 (4 байта без суффикса 0x88FB), найден эвристикой
+	// Wireshark (Options.PRP0); false — PRP-1.
+	PRP0     bool
 	SeqNr    uint16
-	LanID    uint8 // старший полубайт байта tail[-4]: 0xA или 0xB
+	LanID    uint8 // старший полубайт слова LanId | LSDUsize: 0xA или 0xB
 	LSDUSize uint16
-	// LSDUExpected = len(кадр без FCS) − 14 − 4·nVLAN.
+	// LSDUExpected — число байт от EtherType до конца трейлера без VLAN:
+	// len(кадр без FCS) − 14 − 4·nVLAN − PadAfter.
 	LSDUExpected int
-	LSDUOK       bool
+	// LSDUOK — LSDUSize = LSDUExpected. У PRP-0 всегда true: совпадение
+	// размера — условие, по которому трейлер найден.
+	LSDUOK bool
 	// AfterFCS — трейлер найден только после отбрасывания 4 байт FCS.
 	AfterFCS bool
+	// PadAfter — байт между трейлером PRP-0 и концом кадра без FCS
+	// (паддинг, добавленный после RCT); у PRP-1 всегда 0.
+	PadAfter int
+}
+
+// Options — настройки разбора кадра.
+type Options struct {
+	// PRP0 — искать трейлер PRP-0 эвристикой Wireshark, если PRP-1 не найден
+	// [05, 6.1 п. 2–3]. По умолчанию выключено: PRP-0 (IEC 62439-3:2010)
+	// в дампах проекта не встречается, а поиск без суффикса может принять
+	// за трейлер случайный хвост кадра.
+	PRP0 bool
 }
 
 // TagSet — битовая маска встреченных тегов ASDU: бит i ↔ тег 0x80+i
