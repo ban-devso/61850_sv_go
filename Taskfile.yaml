@@ -25,6 +25,13 @@ vars:
   TEST_CPU: '4'
   FUZZ_TIME: '5m'
 
+  # Фронтенд: web/ собирается в internal/web/dist (go:embed); сервер API
+  # для task web-dev — на этом адресе, Vite проксирует на него /api
+  WEB_DIR: '{{.ROOT_DIR}}/web'
+  WEB_DIST: '{{.ROOT_DIR}}/internal/web/dist'
+  WEB_API_ADDR: '127.0.0.1:8765'
+  WEB_DEV_ORIGIN: 'http://localhost:5173'
+
 tasks:
   install-formatters:
     desc: "Устанавливает форматтеры gci и gofumpt в ./bin"
@@ -102,13 +109,52 @@ tasks:
     cmds:
       - go test ./internal/decode/ -run '^$' -fuzz FuzzDecode -fuzztime {{.FUZZ_TIME}} -parallel {{.TEST_CPU}}
 
-  build:
-    desc: "Собирает приложение"
+  web-build:
+    desc: "Собирает фронтенд web/ в internal/web/dist (без web/ или Node — пропуск: встроится заглушка)"
     cmds:
+      - |
+        if [ ! -f {{.WEB_DIR}}/package.json ]; then
+          echo "ℹ️  нет web/package.json — фронтенд не собирается, serve отдаст страницу-заглушку"
+          exit 0
+        fi
+        if ! command -v npm >/dev/null 2>&1; then
+          echo "⚠️  npm не найден — фронтенд не собран, serve отдаст страницу-заглушку"
+          exit 0
+        fi
+        cd {{.WEB_DIR}} && npm ci && npm run build
+        # Vite с emptyOutDir удаляет dist целиком: .gitkeep держит каталог в git
+        touch {{.WEB_DIST}}/.gitkeep
+
+  web-dev:
+    desc: "Разработка фронтенда: svanalyzer serve на WEB_API_ADDR и vite dev с прокси /api"
+    deps: [web-dev-api, web-dev-vite]
+
+  web-dev-api:
+    internal: true
+    cmds:
+      - go run ./cmd/{{.APP}} serve --no-browser --addr {{.WEB_API_ADDR}} --dev-origin {{.WEB_DEV_ORIGIN}}
+
+  web-dev-vite:
+    internal: true
+    preconditions:
+      - sh: test -f {{.WEB_DIR}}/package.json
+        msg: "нет web/package.json — фронтенд ещё не создан"
+    dir: '{{.WEB_DIR}}'
+    env:
+      # Адрес API для прокси Vite (web/vite.config.ts)
+      SVANALYZER_API: 'http://{{.WEB_API_ADDR}}'
+    cmds:
+      - npm run dev
+
+  build:
+    desc: "Собирает приложение (с фронтендом, если есть web/)"
+    cmds:
+      - task: web-build
       - go build -trimpath -ldflags '{{.LDFLAGS}}' -o {{.BIN_DIR}}/{{.APP}} ./cmd/{{.APP}}/
 
   build-windows:
     desc: "Собирает exe для Windows (amd64, без cgo)"
+    deps: [web-build]
     env:
       GOOS: windows
       GOARCH: amd64
