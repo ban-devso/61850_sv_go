@@ -165,32 +165,31 @@ func logSummary(log *slog.Logger, res *analysis.Result, st capture.Stats, elapse
 	}
 }
 
-// codeCount — число событий кода c серьёзности sev. Серьёзность кода
-// постоянна, кроме SMPCNT0_PHASE (W или E): для него E считается по
-// сохранённым событиям, W — остаток Counts (при переполнении события сверх
-// лимита попадают в W).
+// codeCount — число событий кода c серьёзности sev. Серьёзность события
+// может отличаться от серьёзности кода: SMPCNT0_PHASE — W или E, артефакты
+// старта захвата PRP_SEQ_GAP и PRP_LAN_MISSING — I. Иная серьёзность
+// считается по сохранённым событиям, серьёзность кода — остаток Counts
+// (при переполнении события сверх лимита попадают в неё).
 func codeCount(res *analysis.Result, c analysis.Code, sev analysis.Severity) uint64 {
-	if c != analysis.CodeSmpCnt0Phase {
-		if c.DefaultSeverity() == sev {
-			return res.Counts[c]
-		}
-		return 0
-	}
-	var e uint64
+	def := c.DefaultSeverity()
+	var other [analysis.Error + 1]uint64
 	for i := range res.Events {
-		if ev := &res.Events[i]; ev.Code == c && ev.Severity == analysis.Error {
-			e += uint64(ev.Count)
+		if ev := &res.Events[i]; ev.Code == c && ev.Severity != def && ev.Severity <= analysis.Error {
+			other[ev.Severity] += uint64(ev.Count)
 		}
 	}
-	e = min(e, res.Counts[c])
-	switch sev {
-	case analysis.Error:
-		return e
-	case analysis.Warning:
-		return res.Counts[c] - e
-	default:
-		return 0
+	total := res.Counts[c]
+	if sev != def {
+		if sev > analysis.Error {
+			return 0
+		}
+		return min(other[sev], total)
 	}
+	var sum uint64
+	for _, n := range other {
+		sum += n
+	}
+	return total - min(sum, total)
 }
 
 // countsBySeverity — число событий по серьёзности.

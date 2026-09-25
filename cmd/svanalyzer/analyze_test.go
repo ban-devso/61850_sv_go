@@ -255,6 +255,31 @@ func TestAnalyzeHelp(t *testing.T) {
 	}
 }
 
+// TestCountsBySeverity: итог по серьёзности учитывает серьёзность событий,
+// а не только кода: артефакт старта PRP_SEQ_GAP — I, SMPCNT0_PHASE — W или E.
+func TestCountsBySeverity(t *testing.T) {
+	res := &analysis.Result{Events: []analysis.Event{
+		{Code: analysis.CodePRPSeqGap, Severity: analysis.Info, Count: 3},
+		{Code: analysis.CodePRPSeqGap, Severity: analysis.Warning, Count: 1},
+		{Code: analysis.CodePRPLanMissing, Severity: analysis.Info, Count: 2},
+		{Code: analysis.CodeSmpCnt0Phase, Severity: analysis.Error, Count: 1},
+		{Code: analysis.CodeSmpCnt0Phase, Severity: analysis.Warning, Count: 2},
+	}}
+	res.Counts[analysis.CodePRPSeqGap] = 5 // одно событие W сверх лимита
+	res.Counts[analysis.CodePRPLanMissing] = 2
+	res.Counts[analysis.CodeSmpCnt0Phase] = 3
+	got := countsBySeverity(res)
+	want := map[analysis.Severity]uint64{analysis.Error: 1, analysis.Warning: 4, analysis.Info: 5}
+	for sev, n := range want {
+		if got[sev] != n {
+			t.Errorf("%s: %d, ожидается %d", sev, got[sev], n)
+		}
+	}
+	if n := codeCount(res, analysis.CodePRPSeqGap, analysis.Warning); n != 2 {
+		t.Errorf("PRP_SEQ_GAP W: %d, ожидается 2", n)
+	}
+}
+
 // TestWriteResult сверяет JSON события: строковые код, серьёзность и флаги,
 // текст, источник и время; события уровня файла — без svid и src.
 func TestWriteResult(t *testing.T) {
