@@ -63,7 +63,8 @@ func (f *Frame) Decode(data []byte) error {
 		if f.PRP.AfterFCS {
 			end -= fcsLen
 		}
-		f.HSR.LSDUOK = int(f.HSR.LSDUSize) == end-hsrOff
+		f.HSR.LSDUExpected = end - hsrOff
+		f.HSR.LSDUOK = int(f.HSR.LSDUSize) == f.HSR.LSDUExpected
 	}
 	if !ok {
 		f.Problems.Add(SVLengthBad)

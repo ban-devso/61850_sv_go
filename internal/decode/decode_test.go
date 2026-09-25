@@ -254,7 +254,7 @@ func l2Cases() []decodeCase {
 				ok(t, f)
 				h := f.HSR
 				if !h.Present || h.Path != 3 || h.SeqNr != 4242 || !h.LSDUOK ||
-					int(h.LSDUSize) != len(data)-18 {
+					int(h.LSDUSize) != len(data)-18 || h.LSDUExpected != len(data)-18 {
 					t.Errorf("HSR %+v", h)
 				}
 				if f.EtherType != EtherTypeSV || f.PayloadLen != len(data)-24 {
@@ -270,7 +270,7 @@ func l2Cases() []decodeCase {
 			}),
 			check: func(t *testing.T, f *Frame, data []byte) {
 				ok(t, f)
-				if !f.HSR.Present || f.HSR.LSDUOK || f.HSR.LSDUSize != 10 {
+				if !f.HSR.Present || f.HSR.LSDUOK || f.HSR.LSDUSize != 10 || f.HSR.LSDUExpected != len(data)-14 {
 					t.Errorf("HSR %+v", f.HSR)
 				}
 			},

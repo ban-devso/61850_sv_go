@@ -73,7 +73,7 @@ type VLAN struct {
 	VID      uint16
 }
 
-// HSR — тег HSR [05, 6.2]. Разбирается сразу; проверка LSDU — P1.
+// HSR — тег HSR [05, 6.2]; LSDU_BAD — HSR_LSDU_BAD в анализе.
 type HSR struct {
 	Present  bool
 	Path     uint8
@@ -81,6 +81,9 @@ type HSR struct {
 	SeqNr    uint16
 	// LSDUOK — LSDUSize равен числу байт от тега до конца кадра без FCS.
 	LSDUOK bool
+	// LSDUExpected — число байт от поля Path до конца кадра без FCS
+	// [02, 3.1 п. 7]. FCS известен, только если RCT PRP найден после неё.
+	LSDUExpected int
 }
 
 // PRP — трейлер PRP-1 [05, 6.1, 12.2 п. 2].
