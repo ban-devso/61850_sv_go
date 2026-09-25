@@ -17,7 +17,8 @@ import (
 //
 //   - step = 1 — норма (в том числе перенос частота−1 → 0);
 //   - step = 0 — DUPLICATE (кроме объединённого потока A+B: там дубли по
-//     дизайну удаляет группа PRP);
+//     дизайну удаляет группа PRP), в файле выхода LRE — PRP_DUP_LEAK
+//     (dupCode, prp_p1.go);
 //   - 2·step ≥ частота — SMPCNT_BACK: шаг назад не меньше половины модуля
 //     [02, 3.4], [05, 12.3]. Перезапуск MU (FlagRestart) — если после шага
 //     назад smpCnt ≤ частота·Config.SmpCntRestartMax, то есть счёт начат
@@ -246,7 +247,7 @@ func (c *counterStream) onASDU(e *Engine, s *stream, fr *frameObs, prev, cur *as
 		if s.src.LAN == LANAB {
 			return
 		}
-		c.emitStep(e, s, fr, between, CodeDuplicate, prev, cur, 0)
+		c.emitStep(e, s, fr, between, dupCode(s), prev, cur, 0)
 	case 2*step >= s.rate:
 		c.m.Backs++
 		c.back = true

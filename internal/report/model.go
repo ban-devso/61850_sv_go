@@ -95,6 +95,9 @@ type File struct {
 	CaptureClusters      uint64
 	CaptureLosses        uint64
 	CaptureStartArtifact bool
+	// Role — роль файла по имени интерфейса: LAN A, LAN B, выход LRE
+	// [PLAN, уточнения п. 17, 19].
+	Role analysis.IfaceRole
 
 	fi *analysis.FileInfo
 }
@@ -144,6 +147,7 @@ func (r *Report) buildFiles() []File {
 			TimeBack:  fi.Timing.TimeBack, MaxBack: time.Duration(fi.Timing.MaxBack),
 			CaptureClusters: fi.Capture.Clusters, CaptureLosses: fi.Capture.Losses,
 			CaptureStartArtifact: fi.Capture.StartArtifact,
+			Role:                 fi.Role,
 			fi:                   fi,
 		}
 		if i < len(r.opts.Inputs) {

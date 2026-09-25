@@ -76,6 +76,9 @@ type FileInfo struct {
 
 	Timing  TimingFileMetrics  // группа «время» (timing.go)
 	Capture CaptureFileMetrics // группа «межпотоковые» (cross.go)
+	// Role — роль файла по имени интерфейса: LAN A, LAN B, выход LRE
+	// (Config.IfaceLANA…, iface.go) [PLAN, уточнения п. 17, 19].
+	Role IfaceRole
 }
 
 // RateSource — чем определена номинальная частота [02, 3.3].
@@ -290,7 +293,7 @@ func NewEngineWith(cfg Config, opts Options, files []FileInfo) *Engine {
 
 // addFile добавляет состояние файла с индексом len(e.files).
 func (e *Engine) addFile(fi FileInfo) {
-	e.files = append(e.files, &fileState{idx: len(e.files), info: fi})
+	e.files = append(e.files, &fileState{idx: len(e.files), info: fi, role: e.cfg.IfaceRoleOf(fi.Name)})
 }
 
 // file возвращает состояние файла i; неизвестные индексы добавляются.

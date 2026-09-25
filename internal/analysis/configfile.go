@@ -91,11 +91,13 @@ var (
 	errWantDuration = errors.New(`ожидается длительность вида "5ms", "1.2s", "300us"`)
 	errWantInt      = errors.New("ожидается целое число")
 	errWantNumber   = errors.New("ожидается число")
+	errWantString   = errors.New("ожидается строка")
 )
 
 var durationType = reflect.TypeFor[time.Duration]()
 
-// setConfigField записывает скаляр n в поле f (Duration, int или float64).
+// setConfigField записывает скаляр n в поле f (Duration, int, float64 или
+// string).
 func setConfigField(f reflect.Value, n *yaml.Node) error {
 	tag := n.ShortTag()
 	switch {
@@ -120,6 +122,11 @@ func setConfigField(f reflect.Value, n *yaml.Node) error {
 			return errWantNumber
 		}
 		f.SetFloat(x)
+	case f.Kind() == reflect.String:
+		if n.Kind != yaml.ScalarNode || tag != "!!str" {
+			return errWantString
+		}
+		f.SetString(n.Value)
 	default:
 		return fmt.Errorf("тип поля %s не поддержан", f.Type())
 	}
@@ -178,6 +185,7 @@ func (c *Config) Validate() error {
 	if c.VLANPriority > maxVLANPriority {
 		add(fmt.Errorf("vlan_priority: %d больше %d", c.VLANPriority, maxVLANPriority))
 	}
+	add(c.validateIface())
 	return errors.Join(errs...)
 }
 
@@ -264,6 +272,13 @@ var configDocs = map[string]string{
 		"потоке A+B, время захвата (эвристика) [02, 3.2, 3.4], [05, 11.1].",
 	"vlan_priority": "VLAN_PRIORITY: ожидаемый priority тега 802.1Q, 0…7; по умолчанию 4\n" +
 		"по 9-2 [02, 3.4], [05, 1.1].",
+	"iface_lan_a": "Роль файла LAN A по имени интерфейса: шаблоны через запятую, слово\n" +
+		"в имени файла без учёта регистра (eth0_dump_….pcap). Кадр LAN B в таком\n" +
+		"файле — PRP_WRONG_LAN; пусто — роль не определяется [PLAN, уточнения п. 19].",
+	"iface_lan_b": "Роль файла LAN B по имени интерфейса, как iface_lan_a: кадр LAN A\n" +
+		"в таком файле — PRP_WRONG_LAN [PLAN, уточнения п. 19].",
+	"iface_lre": "Роль файла «выход LRE» по имени интерфейса, как iface_lan_a: дубль\n" +
+		"в таком файле — PRP_DUP_LEAK вместо DUPLICATE [PLAN, уточнения п. 17].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями
@@ -294,6 +309,8 @@ func formatValue(f reflect.Value) string {
 		return strconv.Quote(strings.ReplaceAll(time.Duration(f.Int()).String(), "µ", "u"))
 	case f.Kind() == reflect.Float64:
 		return strconv.FormatFloat(f.Float(), 'g', -1, 64)
+	case f.Kind() == reflect.String:
+		return strconv.Quote(f.String())
 	default:
 		return strconv.FormatInt(f.Int(), 10)
 	}

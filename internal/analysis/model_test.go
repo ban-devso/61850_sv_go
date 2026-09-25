@@ -107,6 +107,11 @@ func TestStreamKey(t *testing.T) {
 					t.Errorf("поток %d: кадров %d, ASDU %d, источник %+v", i, m.Frames, m.ASDUs, m.Source)
 				}
 			}
+			if tt.name == "LanId не A/B" {
+				// LanId не A/B — PRP_WRONG_LAN на каждый кадр [PLAN, уточнения п. 19].
+				wantCodes(t, res, append(tt.codes, CodePRPWrongLAN)...)
+				return
+			}
 			wantCodes(t, res, tt.codes...)
 		})
 	}
@@ -187,6 +192,11 @@ func TestSources(t *testing.T) {
 				if ks.bothLANs() != tt.both {
 					t.Errorf("bothLANs = %v, ожидается %v", ks.bothLANs(), tt.both)
 				}
+			}
+			if tt.name == "LanId не A/B" {
+				// LanId не A/B — PRP_WRONG_LAN на каждый кадр [PLAN, уточнения п. 19].
+				wantCodes(t, res, CodePRPWrongLAN)
+				return
 			}
 			wantCodes(t, res)
 		})

@@ -342,3 +342,21 @@ func TestFlagsText(t *testing.T) {
 		t.Errorf("флаги %q", got)
 	}
 }
+
+// TestPRPP1Attrs — атрибуты PRP_WRONG_LAN, PRP_LSDU_BAD, PRP_DUP_LEAK.
+func TestPRPP1Attrs(t *testing.T) {
+	tests := []struct {
+		ev   analysis.Event
+		want string
+	}{
+		{analysis.Event{Code: analysis.CodePRPWrongLAN, Before: 0xB, After: 0xA}, "LanId=0xB; LanId сети файла=0xA"},
+		{analysis.Event{Code: analysis.CodePRPWrongLAN, Before: 0xC}, "LanId=0xC; LanId сети файла=—"},
+		{analysis.Event{Code: analysis.CodePRPLSDUBad, Before: 61, After: 60}, "LSDUsize=61; ожидается=60"},
+		{analysis.Event{Code: analysis.CodePRPDupLeak, Before: 3619, Dt: 27_000}, "smpCnt=3619; dt=27 мкс"},
+	}
+	for _, tt := range tests {
+		if got := attrsText(eventAttrs(&tt.ev)); got != tt.want {
+			t.Errorf("%s: %q, ожидается %q", tt.ev.Code, got, tt.want)
+		}
+	}
+}

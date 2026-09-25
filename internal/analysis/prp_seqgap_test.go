@@ -305,7 +305,8 @@ func TestPRPMetrics(t *testing.T) {
 	if want := (PRPMetrics{RCT: true, LANs: LANOther, WrongLAN: 100}); o.PRP != want {
 		t.Errorf("LanId 0xC: %+v, ожидается %+v", o.PRP, want)
 	}
-	wantCodes(t, res)
+	// LanId не A/B — PRP_WRONG_LAN на каждый кадр [PLAN, уточнения п. 19].
+	wantCodes(t, res, CodePRPWrongLAN)
 }
 
 // supervision — кадр PRP supervision (EtherType 0x88FB) с RCT LAN lan

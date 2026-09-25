@@ -98,6 +98,7 @@ func TestParseConfigFull(t *testing.T) {
 	c.PhaseWindowMinShare, c.PRPPairWindow = 0.7, 3*time.Millisecond
 	c.JitterDelayMaxFrames = 12
 	c.VLANPriority = 6
+	c.IfaceLANA, c.IfaceLANB, c.IfaceLRE = "lan1, enp1s0", "lan2", "lre0,prp1"
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {

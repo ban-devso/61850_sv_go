@@ -13,7 +13,8 @@ import (
 // tools/pyref/svcnt.py (разбор svscan.read_pcap, поток — svID, src MAC,
 // LanId): ошибок формата, SMPCNT_RANGE и SMPCNT_BACK нет (спады 2 → 0
 // и 3 → 0 у svcnt.py — через секундные паузы [05, 11.3], это разрывы
-// по времени); DUPLICATE — утечки дубля в prp0 [05, 11.2].
+// по времени); оба дубля — утечки через LRE в prp0 [05, 11.2]: PRP_DUP_LEAK
+// вместо DUPLICATE [PLAN, уточнения п. 17].
 
 // realDup — дубль эталона: файл, svID, номер кадра дубля, smpCnt, dt в мкс.
 type realDup struct {
@@ -50,15 +51,13 @@ func TestRealDumpsCounter(t *testing.T) {
 		}
 		t.Run(g.File, func(t *testing.T) {
 			res := runReal(t, DefaultConfig(), g.File)
-			var want []Code
 			var dup *realDup
 			for i := range realDups {
 				if realDups[i].file == g.File {
 					dup = &realDups[i]
-					want = []Code{CodeDuplicate}
 				}
 			}
-			wantCounterCodes(t, res, want...)
+			wantCounterCodes(t, res)
 			for i := range res.Streams {
 				m := &res.Streams[i]
 				if m.Counter.Tags.String() != "80 82 83 85 87" || m.Counter.ConfRevFirst != 1 {
@@ -68,14 +67,14 @@ func TestRealDumpsCounter(t *testing.T) {
 			if dup == nil {
 				return
 			}
-			evs := eventsByCode(res)[CodeDuplicate]
+			evs := eventsByCode(res)[CodePRPDupLeak]
 			if len(evs) != 1 {
-				t.Fatalf("DUPLICATE: %d событий", len(evs))
+				t.Fatalf("PRP_DUP_LEAK: %d событий", len(evs))
 			}
 			ev := &evs[0]
 			if ev.Stream.SvID != dup.svID || ev.EndFrame != dup.frame || ev.After != dup.cnt ||
 				(ev.Dt+500)/1000 != dup.dtUs || ev.Source.LAN != LANNone {
-				t.Errorf("DUPLICATE %s кадр %d smpCnt %d dt %d нс; эталон %+v",
+				t.Errorf("PRP_DUP_LEAK %s кадр %d smpCnt %d dt %d нс; эталон %+v",
 					ev.Stream.SvID, ev.EndFrame, ev.After, ev.Dt, *dup)
 			}
 			found++

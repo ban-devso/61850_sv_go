@@ -50,6 +50,8 @@ type jsonFile struct {
 	Backwards uint64                      `json:"backwards"`
 	Timing    analysis.TimingFileMetrics  `json:"timing"`
 	Capture   analysis.CaptureFileMetrics `json:"capture"`
+	// Role — роль файла по имени интерфейса: "lan_a", "lan_b", "lre", "none".
+	Role string `json:"role"`
 }
 
 // jsonSource — источник: индекс файла (−1 — объединённый поток A+B) и LAN:
@@ -237,6 +239,7 @@ func (r *Report) filesJSON() []jsonFile {
 			First: f.First.RFC3339(), Last: f.Last.RFC3339(),
 			FirstTS: f.First.UnixNano(), LastTS: f.Last.UnixNano(),
 			Backwards: f.Backwards, Timing: f.fi.Timing, Capture: f.fi.Capture,
+			Role: f.Role.String(),
 		}
 	}
 	return out

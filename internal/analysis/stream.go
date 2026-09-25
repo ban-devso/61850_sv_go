@@ -38,6 +38,10 @@ type fileState struct {
 	counter counterFile //nolint:unused // заготовка группы, format_counter.go
 	timing  timingFile  // timing.go
 	cross   crossFile   // cross.go
+
+	// role — роль файла по имени интерфейса (iface.go); у псевдофайла
+	// объединённых потоков — RoleNone.
+	role IfaceRole
 }
 
 // account учитывает кадр файла и сообщает, идёт ли его метка назад
@@ -161,12 +165,20 @@ type frameObs struct {
 	// first и nValid — положение ASDU кадра в буфере прогрева.
 	first  int32
 	nValid int32
+
+	// LanID — LanId RCT (полубайт), LSDU и LSDUExp — LSDUsize трейлера
+	// и ожидаемое значение [05, 6.1] (PRP_WRONG_LAN, PRP_LSDU_BAD).
+	LanID   uint8
+	LSDU    uint16
+	LSDUExp uint16
 }
 
 // setRCT заполняет поля RCT из разбора кадра.
 func (o *frameObs) setRCT(p *decode.PRP) {
 	if p.Present {
 		o.HasRCT, o.Seq, o.LSDUOK = true, p.SeqNr, p.LSDUOK
+		o.LanID, o.LSDU = p.LanID, p.LSDUSize
+		o.LSDUExp = uint16(min(max(p.LSDUExpected, 0), 0xFFFF)) //nolint:gosec // ограничено
 	}
 }
 

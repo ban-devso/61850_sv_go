@@ -55,6 +55,8 @@ export interface FileInfo {
   backwards: number;
   timing: { time_back: number; max_back_ns: number };
   capture: { clusters: number; losses: number; start_artifact: boolean };
+  /** Роль файла по имени интерфейса. */
+  role?: "lan_a" | "lan_b" | "lre" | "none";
 }
 
 export type SevCounts = Record<Severity, number>;

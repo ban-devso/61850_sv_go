@@ -148,10 +148,12 @@ func TestCounterDuplicate(t *testing.T) {
 			cnt:   1000,
 		},
 		{
+			// В prp0 дубль — PRP_DUP_LEAK вместо DUPLICATE [PLAN, уточнения
+			// п. 17] (prp_p1_test.go).
 			name:  "eth0, eth1, prp0: дубль LAN A проходит LRE",
 			names: []string{"eth0", "eth1", "prp0"},
 			files: [][]svtest.Packet{eth0, eth1, prp0},
-			want:  []Source{{0, LANA}, {2, LANNone}},
+			want:  []Source{{0, LANA}},
 			cnt:   1000,
 		},
 		{

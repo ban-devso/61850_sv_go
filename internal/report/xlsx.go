@@ -159,7 +159,11 @@ func (x *xlsxWriter) metaLines(sheet string, rows int) []string {
 		} else {
 			s += f.First.String() + ", последний " + f.Last.String()
 		}
-		lines = append(lines, s+"; SV-кадров "+u64(f.SVFrames))
+		s += "; SV-кадров " + u64(f.SVFrames)
+		if f.Role != analysis.RoleNone {
+			s += "; интерфейс: " + f.Role.Text()
+		}
+		lines = append(lines, s)
 	}
 	c := r.Counts
 	s := "События (с повторами): ошибок " + u64(c.E) + ", предупреждений " + u64(c.W) +

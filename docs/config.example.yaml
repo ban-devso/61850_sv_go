@@ -89,3 +89,16 @@ prp_pair_window: "5ms"
 # VLAN_PRIORITY: ожидаемый priority тега 802.1Q, 0…7; по умолчанию 4
 # по 9-2 [02, 3.4], [05, 1.1].
 vlan_priority: 4
+
+# Роль файла LAN A по имени интерфейса: шаблоны через запятую, слово
+# в имени файла без учёта регистра (eth0_dump_….pcap). Кадр LAN B в таком
+# файле — PRP_WRONG_LAN; пусто — роль не определяется [PLAN, уточнения п. 19].
+iface_lan_a: "eth0"
+
+# Роль файла LAN B по имени интерфейса, как iface_lan_a: кадр LAN A
+# в таком файле — PRP_WRONG_LAN [PLAN, уточнения п. 19].
+iface_lan_b: "eth1"
+
+# Роль файла «выход LRE» по имени интерфейса, как iface_lan_a: дубль
+# в таком файле — PRP_DUP_LEAK вместо DUPLICATE [PLAN, уточнения п. 17].
+iface_lre: "prp0"

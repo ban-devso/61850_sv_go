@@ -263,6 +263,13 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	                   большинства потоков при smpSynch = 2 (EUI-64,
 //	                   uint64 в int64); кадры — первый и последний кадр
 //	                   потока с этим gmIdentity
+//	PRP_WRONG_LAN      Before — LanId кадра (0xA, 0xB или другой), After —
+//	                   LanId сети файла по имени интерфейса (0 — LanId не
+//	                   A/B в файле без роли одной сети)
+//	PRP_LSDU_BAD       Before — LSDUsize трейлера, After — ожидаемое
+//	                   len − 14 − 4·nVLAN [05, 6.1]
+//	PRP_DUP_LEAK       как DUPLICATE: Before/After — smpCnt, Dt — интервал
+//	                   до дубля
 type Event struct {
 	Stream StreamKey
 	Source Source

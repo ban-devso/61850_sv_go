@@ -543,6 +543,7 @@ func (p *prpStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
 	if tr.Cur.HasRCT && !tr.Cur.LSDUOK {
 		p.lsduBad++
 	}
+	e.prpP1Frame(s, tr)
 	if s.src.LAN == LANOther {
 		s.ks.prp.wrong++
 	}

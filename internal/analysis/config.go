@@ -81,6 +81,14 @@ type Config struct {
 	// значения дают VLAN_PRIORITY (I). По умолчанию 4 — значение 9-2
 	// [02, 3.4], [05, 1.1]; на объектах используются 6 и 7 [05, 11.1].
 	VLANPriority int `yaml:"vlan_priority"`
+
+	// Роль файла по имени интерфейса [PLAN, уточнения п. 17, 19]: шаблоны
+	// через запятую, слово в имени файла (iface.go). IfaceLANA и IfaceLANB —
+	// файл одной сети: кадр другой LAN — PRP_WRONG_LAN; IfaceLRE — выход
+	// LRE: дубль — PRP_DUP_LEAK вместо DUPLICATE [02, 3.4], [05, 11.1].
+	IfaceLANA string `yaml:"iface_lan_a"`
+	IfaceLANB string `yaml:"iface_lan_b"`
+	IfaceLRE  string `yaml:"iface_lre"`
 }
 
 // DefaultConfig возвращает пороги по умолчанию.
@@ -118,5 +126,10 @@ func DefaultConfig() Config {
 		PRPPairWindow:       5 * time.Millisecond,  // эвристика [02, 3.2], [05, 11.1]
 
 		VLANPriority: 4, // [02, 3.4], [05, 1.1]
+
+		IfaceLANA: "eth0", // [PLAN, уточнения п. 19], [05, 11.1]
+		IfaceLANB: "eth1", // [PLAN, уточнения п. 19], [05, 11.1]
+		IfaceLRE:  "prp0", // [PLAN, уточнения п. 17], [05, 11.1]
+
 	}
 }

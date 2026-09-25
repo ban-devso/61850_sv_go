@@ -139,7 +139,10 @@ func TestWriteJSON(t *testing.T) {
 	key := analysis.StreamKey{SvID: "AMU9", Src: [6]byte{0x9C, 0xD3, 0x32, 0, 0, 9}, APPID: 0x4000, VID: 2}
 	a := analysis.Source{File: 0, LAN: analysis.LANA}
 	res := &analysis.Result{
-		Files: []analysis.FileInfo{{Name: "eth0_dump_01_48_22", Frames: 10, SVFrames: 9, FirstTS: ts, LastTS: ts}},
+		Files: []analysis.FileInfo{{
+			Name: "eth0_dump_01_48_22", Frames: 10, SVFrames: 9, FirstTS: ts, LastTS: ts,
+			Role: analysis.RoleLANA,
+		}},
 		Streams: []analysis.StreamMetrics{{
 			Key: key, Source: a, VLANPriority: -1,
 			FirstTS: ts, LastTS: ts, StartDelay: 817_000_000, EndEarly: 35_000_000,
@@ -196,7 +199,8 @@ func TestWriteJSON(t *testing.T) {
 			})
 			data := writeJSON(t, r)
 			d := parseDoc(t, data)
-			if d.Files[0].Path != "/d/eth0_dump_01_48_22" || d.Files[0].Size != 123 || d.Files[0].First != tt.first {
+			if d.Files[0].Path != "/d/eth0_dump_01_48_22" || d.Files[0].Size != 123 || d.Files[0].First != tt.first ||
+				d.Files[0].Role != "lan_a" {
 				t.Errorf("файл %+v", d.Files[0])
 			}
 			var s jsonStreamIn

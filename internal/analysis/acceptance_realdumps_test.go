@@ -28,7 +28,8 @@ import (
 //
 // Правила — с уточнениями п. 6–10 [PLAN, «Уточнения правил»]: φ по
 // участкам между разрывами, одно явление — одно событие, одиночный разрыв
-// в первые 50 мс — CAPTURE_LOSS.
+// в первые 50 мс — CAPTURE_LOSS; P1 группы «PRP» — п. 17, 19: дубль в prp0
+// — PRP_DUP_LEAK вместо DUPLICATE, роль файла по имени интерфейса.
 
 const acceptDir = goldenDir + "/accept"
 
@@ -539,18 +540,44 @@ func TestRealDumpsAcceptance(t *testing.T) {
 			if c := ref.cnt[f]; c != nil {
 				want = c.dups
 			}
-			for _, ev := range eventsByCode(results[f])[CodeDuplicate] {
+			// Дубль в выходе LRE — только PRP_DUP_LEAK [PLAN, уточнения п. 17].
+			code := CodeDuplicate
+			if isPRP0(f) {
+				code = CodePRPDupLeak
+			}
+			for _, ev := range eventsByCode(results[f])[code] {
 				got = append(got, accStep{ev.Stream.SvID, ev.EndFrame, int(ev.After)})
 				if !isPRP0(f) {
 					t.Errorf("%s: DUPLICATE не в prp0", f)
 				}
 			}
 			if !slices.Equal(got, want) {
-				t.Errorf("%s: DUPLICATE %v, по svcnt.py %v", f, got, want)
+				t.Errorf("%s: %s %v, по svcnt.py %v", f, code, got, want)
 			}
 			n += len(got)
 		}
-		t.Logf("DUPLICATE %d", n)
+		// На дампах 2 дубля, оба в prp0 [05, 11.2].
+		if n != 2 {
+			t.Errorf("PRP_DUP_LEAK %d, ожидается 2", n)
+		}
+		t.Logf("PRP_DUP_LEAK %d", n)
+	})
+
+	t.Run("роль файла", func(t *testing.T) {
+		for _, f := range files {
+			want := RoleNone
+			switch b := filepath.Base(f); {
+			case strings.HasPrefix(b, "eth0_"):
+				want = RoleLANA
+			case strings.HasPrefix(b, "eth1_"):
+				want = RoleLANB
+			case strings.HasPrefix(b, "prp0_"):
+				want = RoleLRE
+			}
+			if got := results[f].Files[0].Role; got != want {
+				t.Errorf("%s: роль %s, ожидается %s", f, got, want)
+			}
+		}
 	})
 
 	t.Run("TIME_JITTER", func(t *testing.T) {
@@ -708,7 +735,12 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 	w[CodeSmpCnt0Phase] = uint64(len(ref.phase[f]))
 	w[CodeCaptureTimeBack] = uint64(len(ref.big[f].back))
 	if c := ref.cnt[f]; c != nil {
-		w[CodeDuplicate] = uint64(len(c.dups))
+		// Дубль в выходе LRE — PRP_DUP_LEAK [PLAN, уточнения п. 17].
+		if isPRP0(f) {
+			w[CodePRPDupLeak] = uint64(len(c.dups))
+		} else {
+			w[CodeDuplicate] = uint64(len(c.dups))
+		}
 		w[CodeSmpCntRange] = uint64(c.rng) //nolint:gosec // ≥ 0
 		// Шаг smpCnt назад через секундную паузу (2 → 0) — пауза, а не
 		// SMPCNT_BACK [02, 3.4]; svcnt.py время не учитывает.

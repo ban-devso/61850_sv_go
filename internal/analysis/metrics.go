@@ -113,6 +113,7 @@ func (e *Engine) fileMetrics() []FileInfo {
 		fi.Backwards = fs.backs
 		fs.timing.fill(&fi.Timing)
 		fs.cross.fill(&fi.Capture)
+		fi.Role = fs.role
 		out[i] = fi
 	}
 	return out

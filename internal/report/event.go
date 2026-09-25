@@ -173,7 +173,7 @@ func eventAttrs(ev *analysis.Event) []Attr {
 		return gapAttrs(ev)
 	case analysis.CodeSmpCntBack:
 		return appendPhase(ev, []Attr{num("smpCnt до", ev.Before), num("smpCnt после", ev.After)})
-	case analysis.CodeDuplicate:
+	case analysis.CodeDuplicate, analysis.CodePRPDupLeak:
 		return []Attr{num("smpCnt", ev.Before), dur("dt", ev.Dt)}
 	case analysis.CodeCaptureTimeBack:
 		return []Attr{{"dt", analysis.FormatPhase(ev.Dt)}}
@@ -193,6 +193,14 @@ func eventAttrs(ev *analysis.Event) []Attr {
 		analysis.CodeVLANMissing, analysis.CodeVLANPriority, analysis.CodeAPPIDRange,
 		analysis.CodeDstMACBad, analysis.CodeSvIDConflict, analysis.CodeMUAsync:
 		return identityAttrs(ev)
+	case analysis.CodePRPWrongLAN:
+		want := "—"
+		if ev.After != 0 {
+			want = hex(ev.After)
+		}
+		return []Attr{{"LanId", hex(ev.Before)}, {"LanId сети файла", want}}
+	case analysis.CodePRPLSDUBad:
+		return []Attr{num("LSDUsize", ev.Before), num("ожидается", ev.After)}
 	default:
 		return formatAttrs(ev)
 	}
@@ -266,6 +274,7 @@ func formatAttrs(ev *analysis.Event) []Attr {
 }
 
 func num(name string, v int64) Attr    { return Attr{name, strconv.FormatInt(v, 10)} }
+func hex(v int64) string               { return "0x" + strings.ToUpper(strconv.FormatInt(v, 16)) }
 func dur(name string, ns int64) Attr   { return Attr{name, analysis.FormatDuration(ns)} }
 func phase(name string, ns int64) Attr { return Attr{name, analysis.FormatPhase(ns)} }
 

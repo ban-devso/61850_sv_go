@@ -265,18 +265,18 @@ func mxMatrix() []mxRow {
 			ev(CodeStreamLost, sPrp0).lost(1600, 1600, 0, 0)),
 	)
 
-	// --- Дубль [02, 3.4 DUPLICATE]: в LAN и в файле без RCT (prp0 —
-	// утечка дубля через LRE; PRP_DUP_LEAK — P1); в объединённом потоке
-	// дубли удаляет дедупликация [02, 3.2].
+	// --- Дубль [02, 3.4 DUPLICATE]: в LAN — DUPLICATE, в выходе LRE (prp0)
+	// — утечка дубля через LRE, только PRP_DUP_LEAK (W) [PLAN, уточнения
+	// п. 17]; в объединённом потоке дубли удаляет дедупликация [02, 3.2].
 	dupA := svtest.Defect{Kind: svtest.DefectDuplicate, At: 6000, Lan: svtest.LanA}
 	dupAll := svtest.Defect{Kind: svtest.DefectDuplicate, At: 6000}
 	skew := mxStream()
 	skew.PRP.LanSkew = 10 * time.Microsecond
 	rows = append(rows,
 		prpRow("дубль: eth0", vEth0, c, defs(dupA), ev(CodeDuplicate, sEth0).cnt(1)),
-		prpRow("дубль в LAN A через LRE: prp0", vLRE, c, defs(dupA), ev(CodeDuplicate, sFile).cnt(1)),
+		prpRow("дубль в LAN A через LRE: prp0", vLRE, c, defs(dupA), ev(CodePRPDupLeak, sFile).cnt(1)),
 		prpRow("дубль в LAN A: eth0 + eth1 + prp0", vTriple, c, defs(dupA),
-			ev(CodeDuplicate, sEth0), ev(CodeDuplicate, sPrp0)),
+			ev(CodeDuplicate, sEth0), ev(CodePRPDupLeak, sPrp0)),
 		prpRow("дубль в обеих LAN: eth0 + eth1", vPair, skew, defs(dupAll),
 			ev(CodeDuplicate, sEth0), ev(CodeDuplicate, sEth1)),
 		prpRow("дубль в обеих LAN: обе LAN в одном файле", vOneFile, skew, defs(dupAll),
@@ -530,6 +530,28 @@ func mxMatrix() []mxRow {
 	)
 
 	rows = append(rows, identityRows(c)...)
+
+	// --- PRP P1 [PLAN, уточнения п. 17, 19], [02, 3.4]: «чужая» LAN — только
+	// в файле одной сети по имени интерфейса, LanId не A/B — всегда;
+	// неверный LSDUsize — PRP_LSDU_BAD, не ошибка формата. Объединённый
+	// поток A+B событий не даёт [PLAN, уточнения п. 8].
+	wrong := svtest.StreamLE("AMU1", 1000)
+	wrong.PRP = &svtest.PRPConfig{Lans: []uint8{0xC}}
+	eth0, _, _ := svtest.SplitPRP(svtest.Generate(c))
+	rows = append(rows,
+		mxRow{
+			name: "обе LAN в файле eth0", names: []string{"eth0"},
+			files: [][]svtest.Packet{svtest.Generate(c)},
+			want:  []mxEv{ev(CodePRPWrongLAN, sOneB).cnt(12000)},
+		},
+		oneFile("LanId 0xC", svtest.Generate(wrong), ev(CodePRPWrongLAN, Source{0, LANOther}).cnt(1000)),
+		mxRow{
+			name: "неверный LSDUsize: eth0", names: []string{"eth0"},
+			files: [][]svtest.Packet{badLSDU(eth0, 6000)},
+			want:  []mxEv{ev(CodePRPLSDUBad, sEth0).cnt(1)},
+		},
+	)
+
 	return rows
 }
 
