@@ -1,7 +1,8 @@
 // Приёмка этапа 4 [PLAN, 4.2]: «загрузить пару eth0/eth1 → найти секундную
 // паузу на карте → открыть поток на месте события → скопировать фильтр
 // Wireshark → выгрузить xlsx» на реальном дампе, плюс темы, пояс MSK/UTC
-// и работа офлайн. Запуск — web/e2e/README.md.
+// и работа офлайн; этап 5 — quality и новые коды на xun.pcap. Запуск —
+// web/e2e/README.md.
 
 import { existsSync, readFileSync, readdirSync, rmSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ import {
   shot,
   sleep,
   startServer,
+  waitDone,
 } from "./lib.mjs";
 
 const DUMPS = process.env.SVA_DUMPS || join(ROOT, "testdata/real/vodovod/RAS/dumps");
@@ -25,6 +27,8 @@ const ETH1 = join(DUMPS, "eth1_dump_01_48_22_01-11-2022.pcap");
 const SVID = "AMU9";
 const SRC = "9c:d3:32:00:a0:e9";
 const PAUSE_END_FRAME = 50107;
+// P1: quality reserved во всех 8 каналах AME21 [PLAN, этап 5]
+const XUN = process.env.SVA_XUN || join(ROOT, "testdata/real/xun.pcap");
 
 for (const f of [ETH0, ETH1]) if (!existsSync(f)) throw new Error(`нет дампа ${f}`);
 
@@ -264,6 +268,132 @@ try {
     results,
   );
   shots.push(await shot(page, "05-xlsx"));
+
+  // ── 6. P1 на xun.pcap: quality reserved у AME21 [PLAN, этап 5] ─────
+  if (existsSync(XUN)) {
+    for (const x of await page.$$(".toast button.x")) await x.click();
+    const created = await api(base, "/api/analyses/local", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ paths: [XUN] }),
+    });
+    const xs = await waitDone(base, created.id);
+    check(xs.state === "done", `xun.pcap: анализ ${created.id} ${xs.state}`, results);
+    const xst = await api(base, `/api/analyses/${created.id}/streams`);
+    const ame = xst.streams.find((s) => s.svid === "AME21");
+    check(!!ame, `xun.pcap: поток AME21 (индекс ${ame?.index})`, results);
+
+    // обзор: колонка quality, строка событий файла, фильтр карты по коду
+    await page.evaluate((i) => (location.hash = `#/${i}/overview`), created.id);
+    await waitOverview(id);
+    const qCell = await page.$$eval(".tw table tbody tr", (trs) =>
+      trs
+        .filter((tr) => /AME21/.test(tr.textContent))
+        .map((tr) => tr.querySelector(".pill.err")?.textContent.trim() ?? ""),
+    );
+    check(
+      qCell.some((t) => /invalid 100/.test(t)),
+      `таблица потоков: quality AME21 «${qCell.join(" | ")}»`,
+      results,
+    );
+    const fileRow = await page.$(".tl .labels .file-row");
+    check(!!fileRow, "карта: строка «события файла» (VLAN_PRIORITY)", results);
+    const tlCodes = [];
+    const onTl = (r) => /\/timeline\?.*code=QUALITY/.test(r.url()) && tlCodes.push(r.url());
+    page.on("request", onTl);
+    await page.select('select[aria-label="Код события на карте"]', "QUALITY");
+    await page.waitForFunction(() =>
+      /код QUALITY/.test(document.querySelector(".tl .cw p.sr-only")?.textContent ?? ""),
+    );
+    page.off("request", onTl);
+    const marksText = await page.$eval(".tl .cw p.sr-only", (el) => el.textContent);
+    check(
+      tlCodes.length > 0 && /[1-9]\d* отмет/.test(marksText),
+      `карта: фильтр по коду QUALITY (${marksText.replace(/\s+/g, " ").trim()})`,
+      results,
+    );
+    shots.push(await shot(page, "08-xun-map-quality"));
+    await page.select('select[aria-label="Код события на карте"]', "");
+
+    // карточка AME21: полоса quality закрашена invalid/reserved
+    for (const [theme, name] of [
+      ["Светлая", "light"],
+      ["Тёмная", "dark"],
+    ]) {
+      await page.click(`.top button::-p-text(${theme})`);
+      await page.evaluate((i, s) => (location.hash = `#/${i}/stream/${s}`), created.id, ame.index);
+      await page.waitForSelector('.chart.state[data-quality~="invalid"]', { timeout: 15_000 });
+      await sleep(300);
+      const px = await page.evaluate(() => {
+        const el = document.querySelector(".chart.state");
+        const over = el.querySelector(".u-over").getBoundingClientRect();
+        const cv = el.querySelector("canvas");
+        const cr = cv.getBoundingClientRect();
+        const k = cv.width / cr.width;
+        const x = (over.left + over.width / 2 - cr.left) * k;
+        const y = (over.top + over.height * 0.875 - cr.top) * k; // строка quality: y ∈ [0, 1] из [0, 4]
+        const d = cv.getContext("2d").getImageData(Math.round(x), Math.round(y), 1, 1).data;
+        return [d[0], d[1], d[2]];
+      });
+      check(
+        px[0] - px[1] > 40 && px[0] - px[2] > 40,
+        `карточка AME21 (${name}): полоса quality красная rgb(${px.join(",")})`,
+        results,
+      );
+      const ob2 = await (await page.$(".chart.state .u-over")).boundingBox();
+      await page.mouse.move(ob2.x + ob2.width / 2, ob2.y + ob2.height * 0.875);
+      const tipQ = await page
+        .waitForSelector(".chart.state .tip", { timeout: 3000 })
+        .then((el) => el.evaluate((e) => e.textContent))
+        .catch(() => "");
+      check(
+        /quality: reserved \(как invalid\)/.test(tipQ),
+        `подсказка «Состояние»: ${tipQ.replace(/\s+/g, " ").trim()}`,
+        results,
+      );
+      const params = await page.$eval('[data-panel="quality"]', (el) => el.textContent);
+      check(
+        /invalid 100/.test(params) && /reserved 100/.test(params),
+        "параметры потока: quality invalid 100 %, reserved по каналам",
+        results,
+      );
+      shots.push(await shot(page, `09-xun-ame21-quality-${name}`));
+      const qp = join(OUT, `09-xun-ame21-params-${name}.png`);
+      await (await page.$('[data-panel="quality"]')).screenshot({ path: qp });
+      shots.push(qp);
+    }
+    await page.click(".top button::-p-text(Авто)");
+
+    // события: фильтр по коду QUALITY — 8 событий с каналами 1…8
+    await page.evaluate((i) => (location.hash = `#/${i}/events`), created.id);
+    await page.waitForSelector('select[aria-label="Код события"]');
+    await page.select('select[aria-label="Код события"]', "QUALITY");
+    await page.waitForFunction(
+      () => /Показано 8 из/.test(document.querySelector(".foot")?.textContent ?? ""),
+      { timeout: 10_000 },
+    );
+    const chans = await page.$$eval(".body .row", (rows) =>
+      rows
+        .map((r) => /канал (\d+)/.exec(r.querySelector(".ch")?.textContent ?? "")?.[1])
+        .filter(Boolean)
+        .map(Number)
+        .sort((a, b) => a - b),
+    );
+    check(
+      chans.join(",") === "1,2,3,4,5,6,7,8",
+      `события QUALITY: 8, каналы ${chans.join(", ")}`,
+      results,
+    );
+    shots.push(await shot(page, "10-xun-events-quality"));
+    await page.select('select[aria-label="Код события"]', "TIME_JITTER");
+    await page.waitForFunction(() =>
+      /общая причина/.test(document.querySelector(".body .row .flag")?.textContent ?? ""),
+    );
+    check(true, "события TIME_JITTER: флаг «общая причина» показан", results);
+    shots.push(await shot(page, "11-xun-events-common-cause"));
+  } else {
+    check(false, `нет дампа ${XUN}`, results);
+  }
 
   // ── Темы и пояс ─────────────────────────────────────────────────────
   await page.evaluate((i) => (location.hash = `#/${i}/overview`), id);
