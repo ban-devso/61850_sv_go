@@ -78,14 +78,15 @@
     return `${fmtN(v / 1e6)} с`;
   }
 
-  // Деления оси отклонения smpCnt: крайние значения и 0, без сгущения у нуля
+  // Деления оси отклонения smpCnt: крайние значения и 0, без сгущения у нуля.
+  // Шкала — [min(−10, 1,2·min), max(10, 1,2·max)]: крайнее деление — ±10 или
+  // экстремум данных
   function devSplits(u: uPlot): number[] {
-    // min/max аргументов у шкалы asinh приходят преобразованными — берём из шкалы
     const min = u.scales.y.min ?? -10;
     const max = u.scales.y.max ?? 10;
     const out = [0];
-    const lo = Math.ceil(min / 1.2);
-    const hi = Math.floor(max / 1.2);
+    const lo = min < -12 ? Math.ceil(min / 1.2) : Math.ceil(min);
+    const hi = max > 12 ? Math.floor(max / 1.2) : Math.floor(max);
     if (lo < 0) out.unshift(lo);
     if (hi > 0) out.push(hi);
     return out;
@@ -324,7 +325,10 @@
               ...axisStyle(c),
               size: 64,
               splits: devSplits,
-              values: (_u, v) => v.map((q) => fmtN(Math.round(q))),
+              // фильтр uPlot для asinh оставляет подписи только у 1, 2, 5 × 10ⁿ
+              // (прочие — null, и подписи были бы «0»): показываем все деления
+              filter: (_u, v) => v,
+              values: (_u, v) => v.map((q) => (q == null ? "" : fmtN(Math.round(q)))),
             },
           ],
           series: [{}, { stroke: c("accent"), width: 1.25 }, { stroke: c("accent"), width: 1.25 }],
