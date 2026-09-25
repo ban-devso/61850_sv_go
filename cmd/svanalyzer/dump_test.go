@@ -215,6 +215,37 @@ func TestDumpLine(t *testing.T) {
 	}
 }
 
+// TestDumpPRP0: трейлер PRP-0 выводится только с --prp0 и помечается
+// "prp0": true.
+func TestDumpPRP0(t *testing.T) {
+	c := svtest.StreamLE("MU01", 2)
+	c.PRP.PRP0 = true
+	path := svtest.TempPcap(t, "prp0.pcap", svtest.Generate(c))
+	for _, tt := range []struct {
+		args []string
+		want int // строк с PRP-0
+	}{
+		{[]string{"dump", path}, 0},
+		{[]string{"dump", path, "--prp0"}, 4},
+	} {
+		var out, errOut bytes.Buffer
+		if err := run(t.Context(), tt.args, &out, &errOut); err != nil {
+			t.Fatalf("%v: %v", tt.args, err)
+		}
+		n := 0
+		for _, l := range parseLines(t, out.Bytes()) {
+			if l.PRP != nil && l.PRP.PRP0 && l.PRP.LSDUOK {
+				n++
+			} else if l.PRP != nil {
+				t.Errorf("%v: PRP %+v", tt.args, l.PRP)
+			}
+		}
+		if n != tt.want {
+			t.Errorf("%v: строк с PRP-0 %d, ожидалось %d", tt.args, n, tt.want)
+		}
+	}
+}
+
 // lengthOf и lsduOf — поле Length и верный LSDUsize кадра f с одним тегом
 // VLAN: оба равны длине кадра без MAC, VLAN и EtherType (18 байт), Length —
 // без RCT.

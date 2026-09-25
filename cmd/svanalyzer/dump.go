@@ -35,6 +35,7 @@ type dumpOptions struct {
 	path  string
 	limit int    // 0 — без ограничения
 	svid  string // "" — все кадры
+	prp0  bool   // искать трейлер PRP-0 (decode.Options.PRP0)
 }
 
 // dumpLine — строка вывода dump: один кадр SV.
@@ -71,6 +72,7 @@ type dumpPRP struct {
 	SeqNr  uint16 `json:"seqnr"`
 	LSDU   uint16 `json:"lsdu"`
 	LSDUOK bool   `json:"lsdu_ok"`
+	PRP0   bool   `json:"prp0,omitempty"` // трейлер PRP-0 (без суффикса 0x88FB)
 }
 
 type dumpASDU struct {
@@ -121,8 +123,10 @@ func parseDumpArgs(args []string, errOut io.Writer) (dumpOptions, error) {
 	fs.SetOutput(errOut)
 	fs.IntVar(&opts.limit, "limit", 0, "вывести не более `N` кадров (0 — все)")
 	fs.StringVar(&opts.svid, "svid", "", "только кадры, где есть ASDU с этим `svID`")
+	fs.BoolVar(&opts.prp0, "prp0", false,
+		"искать трейлер PRP-0 (4 байта без суффикса 0x88FB) эвристикой Wireshark")
 	fs.Usage = func() {
-		_, _ = fmt.Fprintln(fs.Output(), "Использование: svanalyzer dump <файл> [--limit N] [--svid ID]")
+		_, _ = fmt.Fprintln(fs.Output(), "Использование: svanalyzer dump <файл> [--limit N] [--svid ID] [--prp0]")
 		fs.PrintDefaults()
 	}
 
@@ -158,10 +162,11 @@ func dumpFrames(ctx context.Context, src capture.Source, w io.Writer, opts *dump
 	enc := json.NewEncoder(w)
 	enc.SetEscapeHTML(false)
 	svid := []byte(opts.svid)
+	dopt := decode.Options{PRP0: opts.prp0}
 
 	err := capture.Each(ctx, src, func(cf *capture.Frame) error {
 		st.frames++
-		switch err := f.Decode(cf.Data); {
+		switch err := f.DecodeWith(cf.Data, dopt); {
 		case errors.Is(err, decode.ErrShort):
 			st.short++
 			return nil
@@ -229,6 +234,7 @@ func (c *lineConv) fill(l *dumpLine, cf *capture.Frame, f *decode.Frame) {
 			SeqNr:  f.PRP.SeqNr,
 			LSDU:   f.PRP.LSDUSize,
 			LSDUOK: f.PRP.LSDUOK,
+			PRP0:   f.PRP.PRP0,
 		}
 		l.PRP = &c.prp
 	}
