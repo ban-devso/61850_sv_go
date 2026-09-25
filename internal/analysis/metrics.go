@@ -29,6 +29,9 @@ func (e *Engine) streamMetrics() []StreamMetrics {
 			VLANPriority: int(s.prio),
 			SmpCnt0:      s.zeros,
 		}
+		first, last := e.fileSpan(s)
+		m.StartDelay = max(s.firstTS-first, 0)
+		m.EndEarly = max(last-s.lastTS, 0)
 		s.counter.fill(&m.Counter)
 		s.gap.fill(&m.Timing)
 		s.timing.fill(&m.Timing)
@@ -39,6 +42,32 @@ func (e *Engine) streamMetrics() []StreamMetrics {
 		out = append(out, m)
 	}
 	return out
+}
+
+// fileSpan возвращает метку первого и наибольшую метку кадров файла потока
+// s [PLAN, уточнения п. 12]; для объединённого потока — наиболее раннее
+// начало и поздний конец файлов его потоков LAN A и B.
+func (e *Engine) fileSpan(s *stream) (first, last int64) {
+	if !s.combined {
+		return s.fs.firstTS, s.fs.maxTS
+	}
+	var n int
+	for _, o := range e.order {
+		if o.ks != s.ks || o.combined || o.frames == 0 || o.src.LAN != LANA && o.src.LAN != LANB {
+			continue
+		}
+		if n == 0 || o.fs.firstTS < first {
+			first = o.fs.firstTS
+		}
+		if n == 0 || o.fs.maxTS > last {
+			last = o.fs.maxTS
+		}
+		n++
+	}
+	if n == 0 {
+		return s.firstTS, s.lastTS
+	}
+	return first, last
 }
 
 // SmpCntZerosMax — лимит списка моментов smpCnt = 0 на поток: сутки

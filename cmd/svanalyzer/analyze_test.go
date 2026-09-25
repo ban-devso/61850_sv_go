@@ -290,6 +290,10 @@ func TestWriteResult(t *testing.T) {
 	key := analysis.StreamKey{SvID: "AMU9", Src: [6]byte{0x9C, 0xD3, 0x32, 0, 0, 9}, APPID: 0x4000, VID: 2}
 	res := &analysis.Result{
 		Files: []analysis.FileInfo{{Name: "eth0_dump_01_48_22", Frames: 10, SVFrames: 9, FirstTS: ts, LastTS: ts}},
+		Streams: []analysis.StreamMetrics{{
+			Key: key, Source: analysis.Source{File: 0, LAN: analysis.LANA},
+			FirstTS: ts, LastTS: ts, StartDelay: 817_000_000, EndEarly: 35_000_000,
+		}},
 		Events: []analysis.Event{
 			{
 				Stream: key, Source: analysis.Source{File: 0, LAN: analysis.LANA},
@@ -321,6 +325,12 @@ func TestWriteResult(t *testing.T) {
 	if r.Files[0].Path != "/d/eth0_dump_01_48_22" || r.Files[0].Size != 123 ||
 		r.Files[0].First != "2022-11-01T22:48:24.000363Z" {
 		t.Errorf("файл %+v", r.Files[0])
+	}
+	if len(r.Streams) != 1 || r.Streams[0].StartDelay != 817_000_000 || r.Streams[0].EndEarly != 35_000_000 {
+		t.Errorf("края потока %+v", r.Streams)
+	}
+	if !strings.Contains(buf.String(), `"start_delay_ns":817000000`) {
+		t.Errorf("нет start_delay_ns:\n%s", buf.String())
 	}
 	if len(r.Counts) != 3 || r.Counts["PUBLISHER_PAUSE"] != 1 || r.Counts["CAPTURE_TIME_BACK"] != 1 {
 		t.Errorf("счётчики %v", r.Counts)

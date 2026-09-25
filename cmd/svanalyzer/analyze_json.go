@@ -73,6 +73,9 @@ type jsonStream struct {
 	Last    string `json:"last"`
 	FirstTS int64  `json:"first_ts"`
 	LastTS  int64  `json:"last_ts"`
+	// StartDelay и EndEarly — края потока в файле, нс [PLAN, уточнения п. 12].
+	StartDelay int64 `json:"start_delay_ns"`
+	EndEarly   int64 `json:"end_early_ns"`
 	// SmpCnt0 — все моменты smpCnt = 0 [02, 3.5].
 	SmpCnt0 analysis.SmpCntZeros `json:"smpcnt0"`
 
@@ -208,6 +211,7 @@ func streamsJSON(res *analysis.Result) []jsonStream {
 			Rate: m.Rate, RateBy: rateSourceName(m.RateBy), RateEstimate: m.RateEstimate,
 			RateMismatch: m.RateMismatch, RateFlags: rateFlagNames(m.RateFlags), MaxSmpCnt: m.MaxSmpCnt,
 			First: jsonTime(m.FirstTS), Last: jsonTime(m.LastTS), FirstTS: m.FirstTS, LastTS: m.LastTS,
+			StartDelay: m.StartDelay, EndEarly: m.EndEarly,
 			SmpCnt0: m.SmpCnt0,
 			Counter: m.Counter, Timing: m.Timing, Sync: m.Sync, PRP: m.PRP, Phase: m.Phase, Capture: m.Capture,
 		}
