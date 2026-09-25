@@ -10,45 +10,32 @@
 
   const r = $derived(app.report!);
 
-  // Счётчики по потокам: без интервала — из отчёта, с интервалом — по
-  // отметкам карты (при неполной карте — приблизительно)
-  const perStream = $derived.by(() => {
-    const m = new Map<number, SevCounts>();
-    const range = app.range;
-    if (!range) {
-      for (const s of app.streams) m.set(s.index, s.events);
-      return m;
-    }
-    for (const s of app.streams) m.set(s.index, { E: 0, W: 0, I: 0 });
-    for (const k of app.marks) {
-      if (k.end_ts < range[0] || k.start_ts > range[1]) continue;
-      const c = m.get(k.stream);
-      if (c) c[k.sev] += k.count;
-    }
-    return m;
-  });
-
-  // Цифры по серьёзности в интервале — с сервера (фильтр issues, total)
-  let inRange = $state<SevCounts | null>(null);
+  // Счётчики в интервале карты — с сервера: timeline с одной корзиной на
+  // интервал даёт точные числа по потокам и серьёзности
+  let inRange = $state<api.RangeCounts | null>(null);
   $effect(() => {
     const range = app.range;
     const id = app.summary?.id;
     inRange = null;
     if (!range || !id) return;
     const ctl = new AbortController();
-    Promise.all(
-      (["E", "W", "I"] as const).map((sev) =>
-        api
-          .getIssues(id, { sev: [sev], from: range[0], to: range[1] }, 0, 1, ctl.signal)
-          .then((x) => x.total),
-      ),
-    )
-      .then(([E, W, I]) => (inRange = { E, W, I }))
+    api
+      .rangeCounts(id, range[0], range[1], ctl.signal)
+      .then((c) => (inRange = c))
       .catch(() => {});
     return () => ctl.abort();
   });
 
-  const sev = $derived(app.range ? inRange : r.counts_by_severity);
+  // Счётчики по потокам: без интервала — из отчёта
+  const perStream = $derived.by(() => {
+    const m = new Map<number, SevCounts>();
+    const zero: SevCounts = { E: 0, W: 0, I: 0 };
+    for (const s of app.streams)
+      m.set(s.index, app.range ? (inRange?.byStream.get(s.index) ?? zero) : s.events);
+    return m;
+  });
+
+  const sev = $derived(app.range ? (inRange?.total ?? null) : r.counts_by_severity);
   const bad = $derived(app.streams.filter((s) => worst(perStream.get(s.index)) === "E").length);
   const span = $derived(app.span);
   const size = $derived(r.files.reduce((a, f) => a + f.size, 0));
@@ -102,12 +89,6 @@
     <RangeChip />
   </div>
   <div class="panel-b">
-    {#if app.marksPartial}
-      <p class="partial">
-        На карте {fmtN(app.marks.length)} из {fmtN(app.marksTotal)} событий, сначала ошибки: сервер не
-        отдаёт сводную карту (<code>/timeline</code>).
-      </p>
-    {/if}
     <Timeline {perStream} />
     <div class="legend-row" style="margin-top:10px">
       <span><i style="background:var(--err)"></i>ошибка</span>
@@ -170,11 +151,6 @@
   }
   .kpi.warn .v {
     color: var(--warn);
-  }
-  .partial {
-    font-size: 12.5px;
-    color: var(--warn);
-    margin: 0 0 8px;
   }
   @media (max-width: 1180px) {
     .kpis {

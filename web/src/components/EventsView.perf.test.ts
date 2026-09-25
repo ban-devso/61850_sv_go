@@ -47,6 +47,9 @@ beforeAll(() => {
   app.summary = {
     id: "big",
     name: "big",
+    files: big.files.map((f) => f.name),
+    created: "2026-09-25T12:00:00+03:00",
+    created_ts: 1790326800000000000,
     state: "done",
     progress: {} as never,
     source: "local",

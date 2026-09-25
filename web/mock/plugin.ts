@@ -9,7 +9,7 @@
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Plugin } from "vite";
-import type { AnalysisSummary, Progress } from "../src/lib/types.ts";
+import type { AnalysisListItem, AnalysisSummary, Progress } from "../src/lib/types.ts";
 import { filterIssues } from "./issues.ts";
 import { generateBig } from "./generate.ts";
 import { summaryOf, withIndex, type FullReport } from "./report.ts";
@@ -50,6 +50,7 @@ interface Analysis {
   state: AnalysisSummary["state"];
   error?: string;
   created: string;
+  createdTs: number;
   source: "upload" | "local";
   detail: boolean;
   fixture: Fixture;
@@ -74,15 +75,21 @@ function report(a: Analysis): FullReport {
   return fixture(a.fixture);
 }
 
-function summary(a: Analysis): AnalysisSummary {
-  const s: AnalysisSummary = {
+function listItem(a: Analysis): AnalysisListItem {
+  return {
     id: a.id,
     name: a.name,
-    state: a.state,
-    progress: a.progress,
+    files: a.files,
     source: a.source,
-    detail: a.detail,
+    state: a.state,
+    created: a.created,
+    created_ts: a.createdTs,
+    progress: a.progress,
   };
+}
+
+function summary(a: Analysis): AnalysisSummary {
+  const s: AnalysisSummary = { ...listItem(a), detail: a.detail };
   if (a.error) s.error = a.error;
   if (a.state === "done") s.report = summaryOf(report(a));
   return s;
@@ -96,8 +103,12 @@ function finish(a: Analysis, state: Analysis["state"], error?: string): void {
   clearInterval(a.timer);
   a.state = state;
   a.error = error;
-  if (state === "done")
-    a.progress = { ...a.progress, bytes: a.totalBytes, frames: a.totalFrames, stage: "done" };
+  a.progress = {
+    ...a.progress,
+    ...(state === "done" ? { bytes: a.totalBytes, frames: a.totalFrames } : {}),
+    stage: "done",
+    elapsed_ns: (Date.now() - a.startedAt) * 1e6,
+  };
   for (const res of a.listeners) {
     if (state === "done") sse(res, "done", summary(a));
     else sse(res, "error", { error: error ?? "прервано" });
@@ -111,11 +122,13 @@ function run(a: Analysis): void {
     if (a.state !== "running") return;
     const el = Date.now() - a.startedAt;
     const p = Math.min(1, el / a.durationMs);
+    // первые 5 % — ожидание слота (stage queued)
+    const r = Math.max(0, (p - 0.05) / 0.85);
     a.progress = {
-      bytes: Math.round(a.totalBytes * Math.min(1, p / 0.9)),
+      bytes: Math.round(a.totalBytes * Math.min(1, r)),
       total_bytes: a.totalBytes,
-      frames: Math.round(a.totalFrames * Math.min(1, p / 0.9)),
-      stage: p < 0.9 ? "reading" : "finishing",
+      frames: Math.round(a.totalFrames * Math.min(1, r)),
+      stage: p < 0.05 ? "queued" : p < 0.9 ? "reading" : "finishing",
       elapsed_ns: el * 1e6,
     };
     for (const res of a.listeners) sse(res, "progress", a.progress);
@@ -142,6 +155,7 @@ function create(
     files: names.map((n) => n.split("/").pop() ?? n),
     state: done ? "done" : "running",
     created: new Date().toISOString(),
+    createdTs: Date.now() * 1e6,
     source,
     detail: source === "local",
     fixture: fx,
@@ -149,7 +163,7 @@ function create(
       bytes: done ? total : 0,
       total_bytes: total,
       frames: done ? frames : 0,
-      stage: done ? "done" : "reading",
+      stage: done ? "done" : "queued",
       elapsed_ns: 0,
     },
     startedAt: Date.now(),
@@ -258,29 +272,29 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
   if (parts.length === 2) {
     if (m === "GET") {
       const list = [...analyses.values()]
-        .sort((a, b) => b.created.localeCompare(a.created) || b.id.localeCompare(a.id))
-        .map((a) => ({
-          id: a.id,
-          name: a.name,
-          files: a.files,
-          state: a.state,
-          created: a.created,
-          progress: a.progress,
-        }));
+        .sort((a, b) => b.createdTs - a.createdTs || b.id.localeCompare(a.id))
+        .map(listItem);
       return send(res, 200, list);
     }
     if (m === "POST") {
       const len = Number(req.headers["content-length"] ?? 0);
       const body = await readBody(req);
+      // count — число файлов [06, «Загрузка»]: по умолчанию 1, не больше 16;
+      // не совпало с частями multipart — анализ failed
+      const cs = url.searchParams.get("count");
+      const count = cs === null ? 1 : Number(cs);
+      if (!Number.isInteger(count) || count < 1 || count > 16)
+        return err(res, 400, `count: ожидается число файлов от 1 до 16, получено "${cs}"`);
       const names = multipartNames(body);
       if (!names.length) return err(res, 400, "нет файлов в поле files");
       const a = create(names, "upload", len || body.length);
+      if (names.length !== count) finish(a, "failed", `файлов ${names.length}, а count=${count}`);
       return send(res, 201, { id: a.id });
     }
-    return err(res, 405, "метод не поддерживается");
+    return err(res, 404, "нет такого метода API");
   }
   if (parts[2] === "local" && parts.length === 3) {
-    if (m !== "POST") return err(res, 405, "метод не поддерживается");
+    if (m !== "POST") return err(res, 404, "нет такого метода API");
     let paths: unknown;
     try {
       paths = JSON.parse((await readBody(req)).toString("utf8")).paths;
@@ -308,7 +322,7 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
       res.writeHead(204).end();
       return;
     }
-    return err(res, 405, "метод не поддерживается");
+    return err(res, 404, "нет такого метода API");
   }
   if (sub === "events") {
     res.writeHead(200, {
@@ -330,10 +344,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return;
   }
   if (sub === "cancel") {
-    if (m !== "POST") return err(res, 405, "метод не поддерживается");
+    if (m !== "POST") return err(res, 404, "нет такого метода API");
     if (a.state === "running") finish(a, "canceled", "прервано");
-    res.writeHead(202).end();
-    return;
+    return send(res, 202, listItem(a));
   }
   if (a.state !== "done") return err(res, 409, "анализ ещё не завершён");
   const r = report(a);
@@ -361,18 +374,33 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         num("from"),
         num("to"),
         num("px") ?? 1000,
-        a.detail,
+        // у объединённого потока A+B детального ряда нет [06, «Ряды»]
+        a.detail &&
+          (r.streams.find((x) => x.index === Number(p.get("stream")))?.source.file ?? -1) >= 0,
       );
       if (!out) return err(res, 404, "поток не найден");
       return send(res, 200, out);
     }
     case "timeline": {
-      const from = Math.min(...r.files.map((f) => f.first_ts));
-      const to = Math.max(...r.files.map((f) => f.last_ts));
+      const p = url.searchParams;
+      const set = (k: string) =>
+        p.get(k)
+          ? new Set(
+              p
+                .get(k)!
+                .split(",")
+                .map((v) => v.trim().toUpperCase()),
+            )
+          : null;
+      const from = Number(p.get("from") || Math.min(...r.files.map((f) => f.first_ts)));
+      const to = Number(p.get("to") || Math.max(...r.files.map((f) => f.last_ts)));
+      if (from > to) return err(res, 400, "начало интервала позже конца");
+      const px = Number(p.get("px") || 1000);
+      if (!(px > 0)) return err(res, 400, `px: ожидается положительное число`);
       return send(
         res,
         200,
-        buildTimeline(r.events, from, to, Number(url.searchParams.get("px") ?? 1000)),
+        buildTimeline(r.events, { from, to, px, sev: set("sev"), code: set("code") }),
       );
     }
     case "export.json":
@@ -388,8 +416,9 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     case "export.xlsx":
       return err(res, 501, "mock-сервер не формирует xlsx: запустите svanalyzer serve");
     case "save":
+      if (m !== "POST") return err(res, 404, "нет такого метода API");
       if (a.source !== "local")
-        return err(res, 400, "сохранение доступно только для анализа с диска");
+        return err(res, 409, "сохранение рядом с дампом — только для анализа файлов с диска");
       return send(res, 200, {
         path: `/data/dumps/61850_9_2_pcap_${a.files[0]?.replace(/\.[^.]+$/, "")}.json`,
       });

@@ -9,18 +9,25 @@
     sentTotal = 0,
   }: { progress: Progress | null; upload?: boolean; sent?: number; sentTotal?: number } = $props();
 
-  const stages = $derived(
-    upload
-      ? ["Загрузка", "Чтение и разбор", "Итоги", "Готово"]
-      : ["Чтение и разбор", "Итоги", "Готово"],
-  );
+  // Стадии [06, progress.stage]: queued → reading → finishing → done;
+  // при загрузке первая — отправка файлов (прогресс клиента)
+  const queued = $derived(progress?.stage === "queued");
+  const stages = $derived([
+    ...(upload ? ["Загрузка"] : []),
+    ...(queued ? ["В очереди"] : []),
+    "Чтение и разбор",
+    "Итоги",
+    "Готово",
+  ]);
   // Текущая стадия: загрузка идёт, пока сервер не прислал прогресс
   const cur = $derived.by(() => {
     const off = upload ? 1 : 0;
     if (!progress) return 0;
-    if (progress.stage === "finishing") return off + 1;
-    if (progress.stage === "done") return off + 2;
-    return off;
+    const q = queued ? 1 : 0;
+    if (progress.stage === "queued") return off;
+    if (progress.stage === "finishing") return off + q + 1;
+    if (progress.stage === "done") return off + q + 2;
+    return off + q;
   });
 
   const total = $derived(progress?.total_bytes || sentTotal || 0);
@@ -32,7 +39,9 @@
   const left = $derived(total > 0 && speed > 0 ? ((total - bytes) / speed) * 1e9 : null);
   const text = $derived.by(() => {
     const p: string[] = [formatBytes(bytes) + (total ? ` из ${formatBytes(total)}` : "")];
-    if (progress) {
+    if (progress?.stage === "queued") {
+      p.push("ждёт завершения других анализов");
+    } else if (progress) {
       p.push(`${fmtN(progress.frames)} кадров`);
       if (sec > 0) {
         p.push(`${fmtD(speed / 1048576, 1)} МБ/с`, `${fmtN(Math.round(fps))} кадр/с`);

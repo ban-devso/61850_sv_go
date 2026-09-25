@@ -14,17 +14,15 @@ function list(v: string | null): string[] | null {
 
 export function filterIssues(events: EventItem[], p: URLSearchParams): IssuesResponse {
   const streams = list(p.get("stream"))?.map(Number) ?? null;
-  const codes = list(p.get("code"));
+  const codes = list(p.get("code"))?.map((c) => c.toUpperCase()) ?? null;
   const sevs = list(p.get("sev"));
   const from = p.get("from") !== null ? Number(p.get("from")) : null;
   const to = p.get("to") !== null ? Number(p.get("to")) : null;
   const q = (p.get("q") ?? "").trim().toLowerCase();
   const offset = Math.max(0, Number(p.get("offset") ?? 0) || 0);
+  // limit=0 — только total [06, «Фильтр issues»]
   const limitRaw = Number(p.get("limit") ?? 200);
-  const limit = Math.min(
-    5000,
-    Math.max(1, Number.isFinite(limitRaw) && limitRaw > 0 ? limitRaw : 200),
-  );
+  const limit = Math.min(5000, Number.isFinite(limitRaw) && limitRaw >= 0 ? limitRaw : 200);
   const sort = p.get("sort") ?? "time";
 
   const sset = streams ? new Set(streams) : null;
@@ -32,7 +30,7 @@ export function filterIssues(events: EventItem[], p: URLSearchParams): IssuesRes
   const vset = sevs ? new Set(sevs) : null;
   let out = events.filter((e) => {
     if (sset && !sset.has(e.stream)) return false;
-    if (cset && !cset.has(e.code)) return false;
+    if (cset && !cset.has(e.code.toUpperCase())) return false;
     if (vset && !vset.has(e.severity)) return false;
     if (from !== null && e.end_ts < from) return false;
     if (to !== null && e.start_ts > to) return false;

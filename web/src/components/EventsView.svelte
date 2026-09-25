@@ -188,14 +188,9 @@
     }
     sevCounts = null;
     const c = new AbortController();
-    Promise.all(
-      SEVERITIES.map((s) =>
-        api
-          .getIssues(id, { sev: [s], from: range[0], to: range[1] }, 0, 1, c.signal)
-          .then((r) => r.total),
-      ),
-    )
-      .then(([E, W, I]) => (sevCounts = { E, W, I }))
+    api
+      .rangeCounts(id, range[0], range[1], c.signal)
+      .then((r) => (sevCounts = r.total))
       .catch(() => {});
     return () => c.abort();
   });

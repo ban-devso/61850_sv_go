@@ -3,12 +3,13 @@
 import type {
   AnalysisListItem,
   AnalysisSummary,
-  EventItem,
   IssueFilter,
   IssuesResponse,
   Metric,
   Progress,
   SeriesResponse,
+  SevCounts,
+  Severity,
   StreamsResponse,
   TimelineMark,
   TimelineResponse,
@@ -85,13 +86,23 @@ export interface Upload {
 }
 
 /**
- * Загрузка файлов multipart (поле files). XMLHttpRequest — ради прогресса
- * отправки: fetch не сообщает, сколько байт тела ушло.
+ * Порядок частей multipart: сервер копирует во временные файлы все части,
+ * кроме последней, поэтому первыми идут меньшие файлы [06, «Загрузка»].
+ */
+export function uploadOrder(files: File[]): File[] {
+  return [...files].sort((a, b) => a.size - b.size);
+}
+
+/**
+ * Загрузка файлов multipart (поле files, `?count=N` — число файлов: серверу
+ * оно нужно до начала тела). XMLHttpRequest — ради прогресса отправки:
+ * fetch не сообщает, сколько байт тела ушло.
  */
 export function uploadFiles(files: File[], onSent: (sent: number, total: number) => void): Upload {
   const xhr = new XMLHttpRequest();
   const fd = new FormData();
-  for (const f of files) fd.append("files", f, f.name);
+  const list = uploadOrder(files);
+  for (const f of list) fd.append("files", f, f.name);
   const id = new Promise<string>((resolve, reject) => {
     xhr.upload.onprogress = (e) => onSent(e.loaded, e.lengthComputable ? e.total : 0);
     // Ответ может прийти до конца отправки (201 сразу после заголовков):
@@ -121,7 +132,7 @@ export function uploadFiles(files: File[], onSent: (sent: number, total: number)
     xhr.onerror = () => reject(new ApiError("соединение с сервером прервано", 0));
     xhr.onabort = () => reject(new ApiError("прервано", 0));
   });
-  xhr.open("POST", "/api/analyses");
+  xhr.open("POST", `/api/analyses?count=${list.length}`);
   xhr.send(fd);
   return { id, abort: () => xhr.abort() };
 }
@@ -214,30 +225,75 @@ export function getSeries(
   return json(`${base(id)}/series?${q}`, { signal });
 }
 
-/** Сколько событий карта загружает через issues, если нет /timeline. */
-export const TIMELINE_FALLBACK_CAP = 20_000;
-
-function markOf(e: EventItem): TimelineMark {
-  return {
-    stream: e.stream,
-    sev: e.severity,
-    code: e.code,
-    start_ts: e.start_ts,
-    end_ts: e.end_ts,
-    count: 1,
-    index: e.index,
-  };
+/** Число событий фильтра без самих событий (`limit=0`). */
+export async function countIssues(
+  id: string,
+  f: IssueFilter,
+  signal?: AbortSignal,
+): Promise<number> {
+  return (await getIssues(id, f, 0, 0, signal)).total;
 }
 
-/** Корзины ответа /timeline → отметки карты (по одной на корзину и серьёзность). */
+function timelineQuery(px: number, from?: number, to?: number): URLSearchParams {
+  const q = new URLSearchParams({ px: String(Math.round(px)) });
+  if (from !== undefined) q.set("from", String(Math.floor(from)));
+  if (to !== undefined) q.set("to", String(Math.ceil(to)));
+  return q;
+}
+
+export function getTimelineRaw(
+  id: string,
+  px: number,
+  from?: number,
+  to?: number,
+  signal?: AbortSignal,
+): Promise<TimelineResponse> {
+  return json(`${base(id)}/timeline?${timelineQuery(px, from, to)}`, { signal });
+}
+
+const SEVS: readonly Severity[] = ["E", "W", "I"];
+
+/**
+ * Отметки карты из ответа timeline: длинные события — как есть, корзины —
+ * по одной отметке на корзину и серьёзность. Длинные события сервер считает
+ * и в корзинах; чтобы они не рисовались ещё и россыпью точек, из корзины
+ * вычитается число покрывающих её длинных отметок того же потока и
+ * серьёзности (у слитой группы — одна: нижняя оценка).
+ */
 export function timelineMarks(t: TimelineResponse): TimelineMark[] {
-  const out: TimelineMark[] = [...t.long];
+  const out: TimelineMark[] = [];
+  const px =
+    t.bucket_ns > 0
+      ? Math.max(0, ...t.rows.map((r) => r.E?.length ?? r.W?.length ?? r.I?.length ?? 0))
+      : 0;
+  const cover = new Map<string, Int32Array>();
+  for (const l of t.long) {
+    out.push({
+      stream: l.stream,
+      sev: l.severity,
+      code: l.code,
+      start_ts: l.start_ts,
+      end_ts: l.end_ts,
+      count: l.count,
+      index: l.index,
+      long: true,
+    });
+    if (!px) continue;
+    const key = l.stream + l.severity;
+    let c = cover.get(key);
+    if (!c) cover.set(key, (c = new Int32Array(px)));
+    const k0 = Math.max(0, Math.floor((Math.max(l.start_ts, t.from) - t.from) / t.bucket_ns));
+    const k1 = Math.min(px - 1, Math.floor((Math.min(l.end_ts, t.to) - t.from) / t.bucket_ns));
+    for (let k = k0; k <= k1; k++) c[k]++;
+  }
   for (const r of t.rows) {
-    for (const sev of ["I", "W", "E"] as const) {
+    for (const sev of SEVS) {
       const a = r[sev];
       if (!a) continue;
+      const c = cover.get(r.stream + sev);
       for (let i = 0; i < a.length; i++) {
-        if (!a[i]) continue;
+        const n = a[i] - (c?.[i] ?? 0);
+        if (n <= 0) continue;
         const s = t.from + i * t.bucket_ns;
         out.push({
           stream: r.stream,
@@ -245,7 +301,7 @@ export function timelineMarks(t: TimelineResponse): TimelineMark[] {
           code: "",
           start_ts: s,
           end_ts: s + t.bucket_ns,
-          count: a[i],
+          count: n,
           index: -1,
         });
       }
@@ -257,31 +313,37 @@ export function timelineMarks(t: TimelineResponse): TimelineMark[] {
 export interface Timeline {
   marks: TimelineMark[];
   total: number;
-  /** Карта неполная: сервер без /timeline, события прочитаны не все. */
-  partial: boolean;
+}
+
+/** Карта событий на px корзин по всему захвату [06, «Карта событий»]. */
+export async function getTimeline(id: string, px: number, signal?: AbortSignal): Promise<Timeline> {
+  const t = await getTimelineRaw(id, px, undefined, undefined, signal);
+  return { marks: timelineMarks(t), total: t.total };
+}
+
+export interface RangeCounts {
+  /** По потокам (−1 — события файла). */
+  byStream: Map<number, SevCounts>;
+  total: SevCounts;
 }
 
 /**
- * Отметки карты событий. Предлагаемое расширение контракта —
- * `GET …/timeline?px=` (см. TimelineResponse): без него карта при 100 000
- * событий потянула бы десятки МБ JSON. Пока сервер его не отдаёт (404),
- * события читаются через issues страницами по 5000, сначала ошибки, не
- * больше TIMELINE_FALLBACK_CAP.
+ * Точные счётчики событий, пересекающих [from, to], по потокам и
+ * серьёзности: timeline с одной корзиной на весь интервал.
  */
-export async function getTimeline(id: string, px: number, signal?: AbortSignal): Promise<Timeline> {
-  const res = await fetch(`${base(id)}/timeline?px=${Math.round(px)}`, { signal });
-  if (res.ok) {
-    const t = (await res.json()) as TimelineResponse;
-    return { marks: timelineMarks(t), total: t.total, partial: false };
+export async function rangeCounts(
+  id: string,
+  from: number,
+  to: number,
+  signal?: AbortSignal,
+): Promise<RangeCounts> {
+  const t = await getTimelineRaw(id, 1, from, to, signal);
+  const byStream = new Map<number, SevCounts>();
+  const total: SevCounts = { E: 0, W: 0, I: 0 };
+  for (const r of t.rows) {
+    const c: SevCounts = { E: r.E?.[0] ?? 0, W: r.W?.[0] ?? 0, I: r.I?.[0] ?? 0 };
+    byStream.set(r.stream, c);
+    for (const k of SEVS) total[k] += c[k];
   }
-  if (res.status !== 404 && res.status !== 405) throw await errorOf(res);
-  const marks: TimelineMark[] = [];
-  let total = 0;
-  for (let off = 0; off < TIMELINE_FALLBACK_CAP; off += 5000) {
-    const page = await getIssues(id, { sort: "sev" }, off, 5000, signal);
-    total = page.total;
-    for (const e of page.items) marks.push(markOf(e));
-    if (off + page.items.length >= page.total || page.items.length === 0) break;
-  }
-  return { marks, total, partial: marks.length < total };
+  return { byStream, total };
 }

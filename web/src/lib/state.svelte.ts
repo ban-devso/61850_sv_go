@@ -51,8 +51,8 @@ class App {
   loading = $state(false);
 
   marks = $state.raw<TimelineMark[]>([]);
-  marksPartial = $state(false);
-  marksTotal = $state(0);
+  /** Событий файла (stream −1): на карте не показываются. */
+  fileEvents = $state(0);
 
   tzMode = $state<TzMode>(load("sva.tz", ["analysis", "utc"] as const, "analysis"));
   theme = $state<Theme>(load("sva.theme", ["auto", "light", "dark"] as const, "auto"));
@@ -166,6 +166,7 @@ class App {
       this.summary = null;
       this.streams = [];
       this.marks = [];
+      this.fileEvents = 0;
       this.range = null;
     }
     try {
@@ -176,7 +177,7 @@ class App {
       if (s.state !== "done") return;
       const st = await api.getStreams(id, ctl.signal);
       if (ctl.signal.aborted) return;
-      this.zoneAnalysis = analysisZone(st.timezone ?? s.report?.run.timezone);
+      this.zoneAnalysis = analysisZone(st.timezone);
       this.streams = st.streams;
       this.loadMarks(id, ctl.signal);
     } catch (e) {
@@ -190,11 +191,13 @@ class App {
     try {
       // 1500 корзин по ширине: карта редко шире, при сужении отметки
       // сливаются при отрисовке
-      const t = await api.getTimeline(id, 1500, signal);
+      const [t, files] = await Promise.all([
+        api.getTimeline(id, 1500, signal),
+        api.countIssues(id, { stream: [-1] }, signal),
+      ]);
       if (signal.aborted) return;
       this.marks = t.marks;
-      this.marksPartial = t.partial;
-      this.marksTotal = t.total;
+      this.fileEvents = files;
     } catch (e) {
       if (!signal.aborted)
         this.toast("Карта событий не загрузилась: " + (e instanceof Error ? e.message : e));

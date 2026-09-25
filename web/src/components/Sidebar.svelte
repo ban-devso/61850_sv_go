@@ -21,10 +21,13 @@
   function meta(a: AnalysisListItem): string {
     const parts: string[] = [];
     parts.push(`${a.files.length} ${plural(a.files.length, "файл", "файла", "файлов")}`);
-    if (a.state === "running" && a.progress?.total_bytes > 0) {
+    if (a.source === "local") parts.push("с диска");
+    if (a.state === "running" && a.progress?.stage === "queued") {
+      parts.push("в очереди");
+    } else if (a.state === "running" && a.progress?.total_bytes > 0) {
       parts.push(`${Math.floor((a.progress.bytes / a.progress.total_bytes) * 100)} %`);
     } else parts.push(STATE_TEXT[a.state] ?? a.state);
-    const d = new Date(a.created);
+    const d = new Date(a.created_ts ? a.created_ts / 1e6 : a.created);
     if (!Number.isNaN(d.getTime())) parts.push(created.format(d));
     return parts.join(" · ");
   }

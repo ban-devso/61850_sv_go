@@ -1,65 +1,81 @@
-// Предлагаемый `GET …/timeline?px=` (формат — TimelineResponse в
-// src/lib/types.ts): счётчики событий по корзинам на поток и серьёзность,
-// длинные события — отдельным списком.
+// `GET …/timeline?from=&to=&px=&sev=&code=` [06, «Карта событий»] — так же,
+// как internal/web/timeline.go: число событий, пересекающих корзину, по
+// потокам (−1 — события файла) и серьёзности; длинные события считаются
+// и в корзинах, и отдельным списком long.
 
-import type { EventItem, TimelineResponse } from "../src/lib/types.ts";
-import { clampPx } from "../src/lib/series.ts";
+import type {
+  EventItem,
+  Severity,
+  TimelineLong,
+  TimelineResponse,
+  TimelineRow,
+} from "../src/lib/types.ts";
+import { MAX_PX, DEFAULT_PX } from "../src/lib/series.ts";
 
-export function buildTimeline(
-  events: EventItem[],
-  from: number,
-  to: number,
-  pxQ: number,
-): TimelineResponse {
-  const px = clampPx(pxQ);
-  const bucket = Math.max(1, Math.ceil((to - from) / px));
-  const rows = new Map<number, { stream: number; E?: number[]; W?: number[]; I?: number[] }>();
-  const long: TimelineResponse["long"] = [];
+const SEV_RANK: Record<Severity, number> = { I: 0, W: 1, E: 2 };
+
+export interface TimelineParams {
+  from: number;
+  to: number;
+  px?: number;
+  sev?: Set<string> | null;
+  code?: Set<string> | null;
+}
+
+export function buildTimeline(events: EventItem[], p: TimelineParams): TimelineResponse {
+  const px = Math.min(MAX_PX, Math.max(1, Math.round(p.px ?? DEFAULT_PX)));
+  const { from, to } = p;
+  const bucket = Math.max(1, Math.ceil((to - from + 1) / px));
+  const rows = new Map<number, TimelineRow>();
+  const long: EventItem[] = [];
+  let total = 0;
   for (const e of events) {
-    if (e.stream < 0) continue;
-    if (e.end_ts - e.start_ts > bucket) {
-      long.push({
-        stream: e.stream,
-        sev: e.severity,
-        code: e.code,
-        start_ts: e.start_ts,
-        end_ts: e.end_ts,
-        count: 1,
-        index: e.index,
-      });
-      continue;
-    }
-    const i = Math.min(px - 1, Math.max(0, Math.floor((e.start_ts - from) / bucket)));
+    if (p.sev && !p.sev.has(e.severity)) continue;
+    if (p.code && !p.code.has(e.code.toUpperCase())) continue;
+    if (e.end_ts < from || e.start_ts > to) continue;
+    total++;
     let r = rows.get(e.stream);
-    if (!r) {
-      r = { stream: e.stream };
-      rows.set(e.stream, r);
-    }
+    if (!r) rows.set(e.stream, (r = { stream: e.stream }));
     const a = (r[e.severity] ??= new Array<number>(px).fill(0));
-    a[i]++;
+    const k0 = Math.floor((Math.max(e.start_ts, from) - from) / bucket);
+    const k1 = Math.min(px - 1, Math.floor((Math.min(e.end_ts, to) - from) / bucket));
+    for (let k = k0; k <= k1; k++) a[k]++;
+    if (e.end_ts - e.start_ts > bucket) long.push(e);
   }
   return {
     from,
     to,
     bucket_ns: bucket,
-    total: events.length,
-    rows: [...rows.values()],
-    long: coalesce(long, bucket),
+    total,
+    rows: [...rows.values()].sort((a, b) => a.stream - b.stream),
+    long: mergeLong(long),
   };
 }
 
-/** Сливает перекрытые (с точностью до корзины) длинные события потока одной серьёзности. */
-function coalesce(list: TimelineResponse["long"], bucket: number): TimelineResponse["long"] {
-  list.sort((a, b) => a.stream - b.stream || a.sev.localeCompare(b.sev) || a.start_ts - b.start_ts);
-  const out: TimelineResponse["long"] = [];
-  for (const m of list) {
-    const p = out[out.length - 1];
-    if (p && p.stream === m.stream && p.sev === m.sev && m.start_ts <= p.end_ts + bucket) {
-      p.end_ts = Math.max(p.end_ts, m.end_ts);
-      p.count += m.count;
-      if (p.code !== m.code) p.code = "";
-      p.index = -1;
-    } else out.push({ ...m });
+/** Сливает перекрытые длинные события одного потока и кода. */
+function mergeLong(list: EventItem[]): TimelineLong[] {
+  list.sort(
+    (a, b) => a.stream - b.stream || a.code.localeCompare(b.code) || a.start_ts - b.start_ts,
+  );
+  const out: TimelineLong[] = [];
+  let cur: TimelineLong | null = null;
+  for (const e of list) {
+    if (cur && cur.stream === e.stream && cur.code === e.code && e.start_ts <= cur.end_ts) {
+      cur.end_ts = Math.max(cur.end_ts, e.end_ts);
+      cur.count++;
+      if (SEV_RANK[e.severity] > SEV_RANK[cur.severity]) cur.severity = e.severity;
+      continue;
+    }
+    cur = {
+      stream: e.stream,
+      index: e.index,
+      code: e.code,
+      severity: e.severity,
+      start_ts: e.start_ts,
+      end_ts: e.end_ts,
+      count: 1,
+    };
+    out.push(cur);
   }
-  return out;
+  return out.sort((a, b) => a.start_ts - b.start_ts);
 }

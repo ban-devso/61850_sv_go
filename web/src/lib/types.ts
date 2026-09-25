@@ -3,7 +3,9 @@
 
 export type Severity = "E" | "W" | "I";
 export type AnalysisState = "running" | "done" | "failed" | "canceled";
-export type Stage = "reading" | "finishing" | "done";
+/** queued — ждёт слота (одновременно не больше GOMAXPROCS анализов). */
+export type Stage = "queued" | "reading" | "finishing" | "done";
+export type AnalysisSource = "upload" | "local";
 
 export interface Progress {
   bytes: number;
@@ -17,8 +19,12 @@ export interface AnalysisListItem {
   id: string;
   name: string;
   files: string[];
+  source: AnalysisSource;
   state: AnalysisState;
+  /** RFC 3339 в поясе анализа. */
   created: string;
+  /** Метка создания, нс Unix. */
+  created_ts: number;
   progress: Progress;
 }
 
@@ -65,13 +71,10 @@ export interface ReportSummary {
   events_total: number;
 }
 
-export interface AnalysisSummary {
-  id: string;
-  name: string;
-  state: AnalysisState;
+/** GET /api/analyses/{id} и событие done SSE: элемент списка и итоги. */
+export interface AnalysisSummary extends AnalysisListItem {
   error?: string;
-  progress: Progress;
-  source: "upload" | "local";
+  /** Детальный ряд (кадры поштучно) доступен — анализ с диска. */
   detail: boolean;
   report?: ReportSummary;
 }
@@ -199,7 +202,7 @@ export interface Stream {
 }
 
 export interface StreamsResponse {
-  timezone: TimeZoneInfo | string;
+  timezone: TimeZoneInfo;
   streams: Stream[];
 }
 
@@ -273,8 +276,9 @@ export interface SeriesResponse {
 
 /**
  * Отметка карты событий: событие или несколько событий потока одной
- * серьёзности в одной корзине карты. code пуст, index −1 — если событий
- * в отметке несколько.
+ * серьёзности в одной корзине карты. code пуст, index −1 — если это
+ * корзина (событий может быть несколько); long — длинное событие из
+ * `long` ответа timeline.
  */
 export interface TimelineMark {
   stream: number;
@@ -284,23 +288,42 @@ export interface TimelineMark {
   end_ts: number;
   count: number;
   index: number;
+  long?: boolean;
+}
+
+/** Длинное событие карты [06, «Карта событий»]. */
+export interface TimelineLong {
+  stream: number;
+  /** Индекс первого события слитой группы. */
+  index: number;
+  code: string;
+  /** Наибольшая серьёзность группы. */
+  severity: Severity;
+  start_ts: number;
+  end_ts: number;
+  /** Слитые перекрытые события одного потока и кода: count > 1. */
+  count: number;
 }
 
 /**
- * Предлагаемое расширение контракта: `GET …/timeline?px=N` — карта событий
- * без выгрузки самих событий. Время [from, to] делится на px корзин шириной
- * bucket_ns; rows — число событий потока в корзине по серьёзности (массив
- * длины px; отсутствует, если событий этой серьёзности нет; поток без
- * событий в rows не входит); long — события длиннее корзины, в rows не
- * считаются; перекрытые (с точностью до корзины) события потока одной
- * серьёзности слиты в один интервал с count > 1, code "" при разных кодах,
- * index −1. События файла (stream −1) в карту не входят, в total — входят.
+ * `GET …/timeline?from=&to=&px=&sev=&code=` [06, «Карта событий»]: время
+ * [from, to] делится на px корзин шириной bucket_ns; rows — по потокам
+ * (по возрастанию, −1 — события файла) число событий, пересекающих корзину,
+ * по серьёзности (ключ опущен, если все нули); длинные события в rows тоже
+ * считаются. long — события длиннее корзины, по времени начала.
  */
 export interface TimelineResponse {
   from: number;
   to: number;
   bucket_ns: number;
   total: number;
-  rows: { stream: number; E?: number[]; W?: number[]; I?: number[] }[];
-  long: TimelineMark[];
+  rows: TimelineRow[];
+  long: TimelineLong[];
+}
+
+export interface TimelineRow {
+  stream: number;
+  E?: number[];
+  W?: number[];
+  I?: number[];
 }

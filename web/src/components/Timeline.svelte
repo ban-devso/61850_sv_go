@@ -44,7 +44,6 @@
     );
     return a;
   });
-  const fileMarks = $derived(app.marks.filter((m) => m.stream < 0).length);
 
   function X(t: number): number {
     if (!span) return 0;
@@ -286,9 +285,10 @@
     {/if}
   </div>
 </div>
-{#if fileMarks > 0}
+{#if app.fileEvents > 0}
   <p class="note faint">
-    События файла без потока ({fmtN(fileMarks)}) на карте не показаны — они есть в таблице событий.
+    События файла без потока ({fmtN(app.fileEvents)}) на карте не показаны — они есть в таблице
+    событий.
   </p>
 {/if}
 

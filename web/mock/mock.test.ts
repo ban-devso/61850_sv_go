@@ -85,13 +85,50 @@ describe("генератор 100 000 событий", () => {
   it("timeline: карта компактнее событий", () => {
     const from = big.files[0].first_ts;
     const to = big.files[0].last_ts;
-    const t = buildTimeline(big.events, from, to, 1500);
+    const t = buildTimeline(big.events, { from, to, px: 1500 });
     const bytes = JSON.stringify(t).length;
     console.log(`timeline 100k: ${(bytes / 1024).toFixed(0)} КБ, длинных ${t.long.length}`);
     expect(bytes).toBeLessThan(2_000_000);
-    let n = t.long.reduce((a, m) => a + m.count, 0);
-    for (const r of t.rows)
-      for (const k of ["E", "W", "I"] as const) n += (r[k] ?? []).reduce((a, b) => a + b, 0);
-    expect(n).toBe(big.events.filter((e) => e.stream >= 0).length);
+    expect(t.long.every((l) => ["E", "W", "I"].includes(l.severity))).toBe(true);
+  });
+  it("timeline px=1: число событий по потокам, как в issues", () => {
+    const from = big.files[0].first_ts;
+    const to = from + (big.files[0].last_ts - from) / 3;
+    const t = buildTimeline(big.events, { from, to, px: 1 });
+    let n = 0;
+    for (const r of t.rows) for (const k of ["E", "W", "I"] as const) n += r[k]?.[0] ?? 0;
+    expect(n).toBe(t.total);
+    expect(t.total).toBe(
+      filterIssues(big.events, new URLSearchParams(`from=${from}&to=${to}&limit=0`)).total,
+    );
+  });
+});
+
+describe("buildTimeline как в internal/web", () => {
+  const ev = (i: number, stream: number, sev: "E" | "W" | "I", a: number, b: number, code = "X") =>
+    ({ index: i, stream, severity: sev, code, start_ts: a, end_ts: b }) as never;
+  it("события считаются во всех пересечённых корзинах, long сливаются по коду", () => {
+    const t = buildTimeline(
+      [
+        ev(0, 2, "E", 1000, 1250),
+        ev(1, 2, "W", 1200, 1350),
+        ev(2, -1, "W", 1050, 1050),
+        ev(3, 2, "I", 1300, 1320, "Y"),
+      ],
+      { from: 1000, to: 1399, px: 4 },
+    );
+    expect(t.bucket_ns).toBe(100);
+    expect(t.total).toBe(4);
+    expect(t.rows).toEqual([
+      { stream: -1, W: [1, 0, 0, 0] },
+      { stream: 2, E: [1, 1, 1, 0], W: [0, 0, 1, 1], I: [0, 0, 0, 1] },
+    ]);
+    expect(t.long.map((l) => [l.index, l.code, l.severity, l.count])).toEqual([[0, "X", "E", 2]]);
+    expect(t.long[0].end_ts).toBe(1350);
+  });
+  it("limit=0 в issues — только total", () => {
+    const r = filterIssues(pair.events, new URLSearchParams("limit=0"));
+    expect(r.items).toEqual([]);
+    expect(r.total).toBe(pair.events.length);
   });
 });
