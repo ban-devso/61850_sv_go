@@ -1,0 +1,36 @@
+{
+  "name": "svanalyzer-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:mock": "SVA_MOCK=1 vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "svelte-check --tsconfig ./tsconfig.json --fail-on-warnings && tsc -p tsconfig.node.json",
+    "test": "vitest run --pool=threads --maxWorkers=4",
+    "bench": "vitest run --pool=threads --maxWorkers=1 src/components/EventsView.perf.test.ts mock/mock.test.ts --silent=false --reporter=verbose",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.1",
+    "@tsconfig/svelte": "5.0.8",
+    "@types/node": "26.6.2",
+    "happy-dom": "20.14.5",
+    "prettier": "3.9.9",
+    "prettier-plugin-svelte": "4.1.1",
+    "svelte": "5.57.1",
+    "svelte-check": "4.7.6",
+    "typescript": "6.0.3",
+    "vite": "8.3.1",
+    "vitest": "5.0.1"
+  },
+  "dependencies": {
+    "uplot": "1.6.32"
+  }
+}
