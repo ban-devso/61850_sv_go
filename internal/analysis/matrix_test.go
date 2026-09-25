@@ -423,9 +423,9 @@ func mxMatrix() []mxRow {
 			ev(CodeCaptureLoss, sFile).times(2).lost(8, 8, 0, 0)),
 		oneFile("потеря у одного потока из 10", mxMulti(10, false, -1, loss3),
 			ev(CodeStreamLost, sFile).id("AMU4").lost(8, 8, 0, 0)),
-		pending(skipStart, oneFile("потеря у одного потока из 10 в первые 50 мс", mxMulti(10, false, -1, early3),
-			ev(CodeCaptureLoss, sFile).id("AMU4").fl(startFl).lost(8, 8, 0, 0))),
-		pending(skipStart, mxRow{
+		oneFile("потеря у одного потока из 10 в первые 50 мс", mxMulti(10, false, -1, early3),
+			ev(CodeCaptureLoss, sFile).id("AMU4").fl(startFl).lost(8, 8, 0, 0)),
+		pending(skipOneEvent, mxRow{
 			name: "потеря в первые 50 мс: eth0, один поток", names: []string{"eth0"},
 			files: [][]svtest.Packet{mxMulti(1, true, -1, map[int][]svtest.Defect{
 				0: {{Kind: svtest.DefectLoss, At: 80, N: 8}},

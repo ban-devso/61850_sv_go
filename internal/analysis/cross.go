@@ -40,7 +40,10 @@ type crossEngine struct {
 // разрывы окна становятся CAPTURE_LOSS; иначе в приёмник уходит только a
 // как был, и следующее окно открывает следующий разрыв (скользящее окно:
 // разрыв переклассифицируется, если он попадает хоть в одно подходящее окно,
-// начатое разрывом).
+// начатое разрывом). Исключение — разрыв a, начавшийся в первые
+// StartArtifact файла: он становится CAPTURE_LOSS с артефактом старта, даже
+// если окно не набрало CaptureLossMinStreams потоков или доли [PLAN,
+// уточнения п. 9]; остальные разрывы окна решаются своими окнами.
 //
 // Активные потоки — потоки файла, начавшиеся до конца разрыва a и имевшие
 // кадр не раньше его начала (замолчавший раньше поток в разрыве участвовать
@@ -171,6 +174,12 @@ func (e *Engine) crossWindow(fs *fileState, w int64) int {
 	}
 	active := max(activeStreams(fs, a), n)
 	if n < e.cfg.CaptureLossMinStreams || float64(n) < e.cfg.CaptureLossShare*float64(active) {
+		if a.StartTS < fs.firstTS+e.cfg.StartArtifact.Nanoseconds() {
+			// Одиночный разрыв в первые StartArtifact файла — артефакт
+			// старта захвата [PLAN, уточнения п. 9].
+			e.captureLoss(fs, cf.pending[:1])
+			return 1
+		}
 		e.emit(a)
 		return 1
 	}

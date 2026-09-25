@@ -52,6 +52,9 @@ func TestSink(t *testing.T) {
 	ev.Count = 5
 	e.emit(&ev) // сливается с первым: тот же поток, код и кадры
 	gap := s.event(CodeStreamLost, nil, &s.prevFrame)
+	// Разрыв после первых 50 мс файла — не артефакт старта [PLAN, уточнения п. 9].
+	gap.StartTS = e.files[0].firstTS + cfg.StartArtifact.Nanoseconds()
+	gap.EndTS = gap.StartTS
 	e.gapEvent(s, &gap) // заготовка cross.go пропускает сразу
 	res := e.Finish()
 

@@ -378,7 +378,6 @@ func TestRealDumpsAcceptance(t *testing.T) {
 	// со StartArtifact, в том числе одиночные [PLAN, уточнения п. 9];
 	// SMPCNT_GAP на дампах нет.
 	t.Run("разрывы в начале захвата", func(t *testing.T) {
-		t.Skip(skipStart)
 		var loss int
 		for _, f := range files {
 			res := results[f]
