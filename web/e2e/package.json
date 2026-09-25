@@ -9,6 +9,7 @@
   },
   "scripts": {
     "accept": "node accept.mjs",
+    "stage6": "node stage6.mjs",
     "perf": "node perf.mjs"
   },
   "devDependencies": {
