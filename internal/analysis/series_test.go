@@ -367,3 +367,77 @@ func BenchmarkSeries(b *testing.B) {
 		})
 	}
 }
+
+func TestSeriesQuality(t *testing.T) {
+	// Поток 4000/1 на 3 с: с кадра 4000 канал 2 (с 0) — test, с кадра 8000
+	// все каналы — validity reserved и derived.
+	c := ethStream("AMU5", macA, 12000)
+	fx := runSeries(t, svtest.Generate(c,
+		svtest.Defect{Kind: svtest.DefectQuality, At: 4000, N: 2, Value: 0x0800},
+		svtest.Defect{Kind: svtest.DefectQuality, At: 8000, N: -1, Value: 0x2001},
+	))
+	s := fx.stream(t, "AMU5", LANA)
+	x := fx.res.Streams[s].FirstTS
+	ts := func(k int) int64 { return x + int64(k)*250_000 }
+	bucket := func(k int) int64 { return floorDiv(ts(k), msNs) * msNs }
+
+	d := fx.query(t, SeriesQuery{Stream: s, Metric: MetricState, From: ts(3990), To: ts(4010)})
+	if d.LevelNs != msNs || len(d.Quality) != len(d.X) {
+		t.Fatalf("уровень %d, quality %d точек из %d", d.LevelNs, len(d.Quality), len(d.X))
+	}
+	if q := d.Quality[at(t, d, bucket(3992))]; q != 0 {
+		t.Fatalf("до дефекта quality %#x", q)
+	}
+	if q := d.Quality[at(t, d, bucket(4004))]; q != int16(SeriesQTest) {
+		t.Fatalf("test: quality %#x", q)
+	}
+
+	// Точки по 1 с: [0; 1 с) чистая, [1 с; 2 с) — test, дальше quality всех
+	// каналов 0x2001 (test канала 2 заменён).
+	d = fx.query(t, SeriesQuery{Stream: s, Metric: MetricState, From: ts(0), To: ts(11999), Px: 4})
+	want := int16(SeriesQReserved | SeriesQDerived)
+	if d.LevelNs != secNs || d.Quality[0] != 0 || d.Quality[1] != int16(SeriesQTest) || d.Quality[2] != want {
+		t.Fatalf("по 1 с: шаг %d, quality %v", d.LevelNs, d.Quality)
+	}
+
+	// Детальный ряд — признаки кадра.
+	d = fx.query(t, SeriesQuery{Stream: s, Metric: MetricState, From: ts(7999), To: ts(8000), Open: fx.open})
+	if d.LevelNs != 0 || len(d.Quality) != 2 || d.Quality[0] != int16(SeriesQTest) || d.Quality[1] != want {
+		t.Fatalf("детальный ряд: шаг %d, quality %v", d.LevelNs, d.Quality)
+	}
+
+	// У потока без признаков массив признаков не создаётся.
+	clean := runSeries(t, svtest.Generate(ethStream("AMU6", macA, 4000)))
+	if l := &clean.res.series[0].levels[0]; l.qa != nil {
+		t.Fatal("у потока без признаков quality создан массив признаков")
+	}
+	d = clean.query(t, SeriesQuery{Stream: 0, Metric: MetricState})
+	for i, q := range d.Quality {
+		if q != 0 && q != -1 {
+			t.Fatalf("чистый поток, точка %d: %#x", i, q)
+		}
+	}
+}
+
+func TestSeriesQualityBits(t *testing.T) {
+	for _, tc := range []struct {
+		attrs []QualityAttr
+		want  uint8
+	}{
+		{nil, 0},
+		{[]QualityAttr{QualityInvalid}, SeriesQInvalid},
+		{[]QualityAttr{QualityReserved, QualityQuestionable}, SeriesQReserved | SeriesQQuestionable},
+		{[]QualityAttr{QualityOperatorBlocked}, SeriesQSubstituted},
+		{[]QualityAttr{QualityOldData, QualityFailure}, SeriesQFailure},
+		{[]QualityAttr{QualityOverflow, QualityInaccurate}, SeriesQDetail},
+		{[]QualityAttr{QualityDerived, QualityTest}, SeriesQDerived | SeriesQTest},
+	} {
+		var m uint16
+		for _, a := range tc.attrs {
+			m |= 1 << a
+		}
+		if got := seriesQuality(m); got != tc.want {
+			t.Errorf("%v: %#x, ожидалось %#x", tc.attrs, got, tc.want)
+		}
+	}
+}

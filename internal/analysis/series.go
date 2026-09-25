@@ -13,6 +13,9 @@ import (
 // насыщением), min/max φ кадра (нс, int32) и байт состояния: smpSynch
 // последнего кадра корзины (0…3, 3 — прочие) и флаги «есть кадры», «есть
 // dt», «есть dev», «есть φ». Всего 21 байт на непустую корзину.
+// Признаки quality корзины (объединение по ASDU, биты SeriesQ*) — ещё
+// байт, но только у потоков, где quality хоть раз не нулевой: у чистого
+// потока массив признаков уровня не создаётся.
 //
 // Хранение разреженное: ячейки лежат кусками по seriesChunkLen подряд
 // идущих корзин; пропуск до seriesHoleMax корзин заполняется пустыми
@@ -84,6 +87,7 @@ type seriesChunk struct {
 	phMin [seriesChunkLen]int32
 	phMax [seriesChunkLen]int32
 	st    [seriesChunkLen]uint8
+	qa    [seriesChunkLen]uint8
 }
 
 // seriesBuilder накапливает ячейки уровня кусками.
@@ -91,6 +95,8 @@ type seriesBuilder struct {
 	chunks []*seriesChunk
 	cur    *seriesChunk
 	last   int64 // индекс последней корзины
+	// quality — была ячейка с ненулевыми признаками quality.
+	quality bool
 }
 
 // cellAt возвращает ячейку корзины b: новые корзины добавляются в конец,
@@ -141,6 +147,8 @@ type seriesLevel struct {
 	phMin []int32
 	phMax []int32
 	st    []uint8
+	// qa — признаки quality по ячейкам (SeriesQ*); nil — у всех ячеек 0.
+	qa []uint8
 }
 
 // cells — число ячеек уровня.
@@ -150,7 +158,7 @@ func (l *seriesLevel) cells() int { return len(l.st) }
 func (l *seriesLevel) bytes() int64 {
 	const cell = 4 + 4 + 2 + 2 + 4 + 4 + 1
 	const run = 16
-	return int64(l.cells())*cell + int64(len(l.runs))*run
+	return int64(l.cells())*cell + int64(len(l.qa)) + int64(len(l.runs))*run
 }
 
 // compact сжимает куски в уровень: смежные куски — один отрезок.
@@ -164,6 +172,9 @@ func (sb *seriesBuilder) compact() seriesLevel {
 		dvMin: make([]int16, 0, total), dvMax: make([]int16, 0, total),
 		phMin: make([]int32, 0, total), phMax: make([]int32, 0, total),
 		st: make([]uint8, 0, total),
+	}
+	if sb.quality {
+		l.qa = make([]uint8, 0, total)
 	}
 	for _, c := range sb.chunks {
 		off := int32(len(l.st)) //nolint:gosec // ячеек уровня меньше 2³¹
@@ -180,6 +191,9 @@ func (sb *seriesBuilder) compact() seriesLevel {
 		l.phMin = append(l.phMin, c.phMin[:c.n]...)
 		l.phMax = append(l.phMax, c.phMax[:c.n]...)
 		l.st = append(l.st, c.st[:c.n]...)
+		if l.qa != nil {
+			l.qa = append(l.qa, c.qa[:c.n]...)
+		}
 	}
 	*sb = seriesBuilder{}
 	return l
@@ -220,9 +234,20 @@ func (c *seriesChunk) setSync(i int, sync uint8) {
 	c.st[i] = c.st[i]&^cellSyncMask | cellFrames | min(sync, syncOther)
 }
 
+// setQuality добавляет признаки quality q (SeriesQ*) в ячейку i.
+func (sb *seriesBuilder) setQuality(c *seriesChunk, i int, q uint8) {
+	if q != 0 {
+		c.qa[i] |= q
+		sb.quality = true
+	}
+}
+
 // merge добавляет ячейку k уровня l (корзины в порядке времени) в ячейку i.
-func (c *seriesChunk) merge(i int, l *seriesLevel, k int) {
+func (sb *seriesBuilder) merge(c *seriesChunk, i int, l *seriesLevel, k int) {
 	st := l.st[k]
+	if l.qa != nil {
+		sb.setQuality(c, i, l.qa[k])
+	}
 	if st&cellDt != 0 {
 		c.setDt(i, l.dtMin[k])
 		c.setDt(i, l.dtMax[k])
@@ -269,6 +294,7 @@ func (sb *seriesBuilder) frame(s *stream, tr *frameTransition) {
 	c, i := sb.cellAt(floorDiv(tr.Cur.TS, seriesBase))
 	last := &tr.ASDUs[len(tr.ASDUs)-1]
 	c.setSync(i, last.SmpSynch)
+	sb.setQuality(c, i, tr.Cur.Quality)
 	if tr.Prev != nil {
 		c.setDt(i, float32(tr.Dt)/1e3)
 	}
@@ -305,7 +331,7 @@ func buildSeries(sb *seriesBuilder) *Series {
 					continue
 				}
 				c, i := up.cellAt(floorDiv(r.start+int64(j), seriesFactor))
-				c.merge(i, child, k)
+				up.merge(c, i, child, k)
 			}
 		}
 		ser.levels[lvl] = up.compact()

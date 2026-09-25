@@ -119,8 +119,9 @@ func TestSeriesRealPause(t *testing.T) {
 }
 
 // TestSeriesRealMemory — память пирамид рядов на реальных дампах: все
-// 71 файл одним вызовом и самый большой файл; цель — не больше ~60 МБ
-// на 1 ГБ дампа [PLAN 4.1].
+// 71 файл одним вызовом, самый большой файл и xun.pcap (quality reserved
+// у AME21 — ряды с признаками quality); цель — не больше ~60 МБ на 1 ГБ
+// дампа [PLAN 4.1].
 func TestSeriesRealMemory(t *testing.T) {
 	all := realFiles(t)
 	biggest, bsize := "", int64(0)
@@ -139,6 +140,7 @@ func TestSeriesRealMemory(t *testing.T) {
 	}{
 		{name: "все 71 файл", paths: all},
 		{name: "самый большой", paths: []string{biggest}},
+		{name: "xun.pcap", paths: []string{"xun.pcap"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			res, _, size := realSeries(t, tc.paths...)

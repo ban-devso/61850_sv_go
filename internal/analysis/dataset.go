@@ -205,15 +205,67 @@ type datasetStream struct {
 // (asdus — ASDU серии в кадре decode, невалидные пропускаются).
 func (e *Engine) datasetOnSeries(s *stream, fr *frameObs, asdus []decode.ASDU) {
 	d := &s.dataset
+	var attrs uint16
 	for k := range asdus {
 		if a := &asdus[k]; a.Valid {
-			d.onASDU(e, s, fr, a)
+			attrs |= d.onASDU(e, s, fr, a)
 		}
 	}
+	fr.Quality = seriesQuality(attrs)
 }
 
-// onASDU проверяет размер датасета и quality каналов одного ASDU.
-func (d *datasetStream) onASDU(e *Engine, s *stream, fr *frameObs, a *decode.ASDU) {
+// Признаки quality точки ряда state [06, «Ряды»]: объединение по ASDU
+// и каналам корзины (или кадра), по байту на корзину.
+const (
+	SeriesQInvalid      uint8 = 1 << iota // validity invalid
+	SeriesQReserved                       // validity reserved (трактуется как invalid)
+	SeriesQQuestionable                   // validity questionable
+	SeriesQTest                           // test
+	SeriesQSubstituted                    // source = substituted или operatorBlocked
+	SeriesQFailure                        // failure или oldData
+	// SeriesQDetail — overflow, outOfRange, badReference, oscillatory,
+	// inconsistent или inaccurate (событий не дают).
+	SeriesQDetail
+	SeriesQDerived // derived (нейтраль, вычисленная MU)
+)
+
+// seriesQualityOf — бит SeriesQ* каждого признака QualityAttr.
+var seriesQualityOf = [numQualityAttrs]uint8{
+	QualityReserved:        SeriesQReserved,
+	QualityInvalid:         SeriesQInvalid,
+	QualityQuestionable:    SeriesQQuestionable,
+	QualityOverflow:        SeriesQDetail,
+	QualityOutOfRange:      SeriesQDetail,
+	QualityBadReference:    SeriesQDetail,
+	QualityOscillatory:     SeriesQDetail,
+	QualityFailure:         SeriesQFailure,
+	QualityOldData:         SeriesQFailure,
+	QualityInconsistent:    SeriesQDetail,
+	QualityInaccurate:      SeriesQDetail,
+	QualitySubstituted:     SeriesQSubstituted,
+	QualityTest:            SeriesQTest,
+	QualityOperatorBlocked: SeriesQSubstituted,
+	QualityDerived:         SeriesQDerived,
+}
+
+// seriesQuality сворачивает маску признаков (бит — QualityAttr) в биты
+// SeriesQ*.
+func seriesQuality(m uint16) uint8 {
+	var q uint8
+	if m == 0 {
+		return 0
+	}
+	for a := range numQualityAttrs {
+		if m&(1<<a) != 0 {
+			q |= seriesQualityOf[a]
+		}
+	}
+	return q
+}
+
+// onASDU проверяет размер датасета и quality каналов одного ASDU
+// и возвращает маску его признаков (бит — QualityAttr).
+func (d *datasetStream) onASDU(e *Engine, s *stream, fr *frameObs, a *decode.ASDU) uint16 {
 	if d.has && len(a.SeqData) != d.seqLen && a.ConfRev == d.confRev {
 		d.m.SizeChanges++
 		ev := s.event(CodeDatasetSizeChange, nil, fr)
@@ -258,6 +310,7 @@ func (d *datasetStream) onASDU(e *Engine, s *stream, fr *frameObs, a *decode.ASD
 	if attrs != 0 {
 		d.countASDU(attrs)
 	}
+	return attrs
 }
 
 // count учитывает признаки m канала i.

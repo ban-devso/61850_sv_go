@@ -168,7 +168,10 @@ type frameObs struct {
 
 	// LanID — LanId RCT (полубайт), LSDU и LSDUExp — LSDUsize трейлера
 	// и ожидаемое значение [05, 6.1] (PRP_WRONG_LAN, PRP_LSDU_BAD).
-	LanID   uint8
+	LanID uint8
+	// Quality — признаки quality ASDU серии (SeriesQ*, объединение по
+	// ASDU и каналам) для ряда state; ставит группа датасета.
+	Quality uint8
 	LSDU    uint16
 	LSDUExp uint16
 }

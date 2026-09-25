@@ -194,7 +194,27 @@ JSON в UTF-8, кроме выгрузок и SSE. Ошибки: HTTP-код 4xx
   0, 1, 2 или 3 — прочие; `null` — нет кадров), `lan_a`, `lan_b` (1 — в корзине
   были кадры этой LAN, 0 — не было). У потока одной LAN (eth0 — LAN A) другая
   LAN всегда 0; у объединённого потока A+B — по потокам LAN A и B того же ключа;
-  у потока без RCT (prp0) — `null`.
+  у потока без RCT (prp0) — `null`; `quality` — признаки quality корзины
+  (объединение по всем ASDU и каналам корзины), битовая маска числом,
+  `null` — нет кадров, `0` — все каналы good без флагов:
+
+  | Бит | Значение | Признаки quality [05, 2.1] |
+  |---|---|---|
+  | 1 | invalid | validity invalid |
+  | 2 | reserved | validity reserved (трактуется как invalid [02, 3.1 п. 9]) |
+  | 4 | questionable | validity questionable |
+  | 8 | test | test |
+  | 16 | substituted | source = substituted или operatorBlocked |
+  | 32 | failure | failure или oldData |
+  | 64 | detail | overflow, outOfRange, badReference, oscillatory, inconsistent, inaccurate |
+  | 128 | derived | derived (нейтраль, вычисленная MU [05, 2]) |
+
+  В пирамиде признаки хранятся байтом на корзину только у потоков, где
+  quality хоть раз не нулевой (у чистого потока память не растёт). У
+  объединённого потока A+B — признаки кадров, попавших в объединённый поток
+  (первая копия пары). Детальный ряд — признаки кадра. Интерфейс красит
+  полосу «quality» по худшему признаку: invalid/reserved > questionable >
+  test > substituted/failure/detail; derived — только в подсказке.
 
 При `level_ns: 0` (детальный ряд) `x` — метки кадров, `min == max` — значение
 кадра, добавляется `frame` — номера кадров в файле источника.

@@ -118,7 +118,8 @@ type frameVals struct {
 	last   *decode.ASDU // последний ASDU потока в кадре
 	dev    int16        // отклонение smpCnt с наибольшим модулем
 	hasDev bool
-	cnt    int // smpCnt последнего ASDU
+	cnt    int   // smpCnt последнего ASDU
+	qa     uint8 // признаки quality ASDU потока (SeriesQ*)
 }
 
 // frame обрабатывает кадр файла.
@@ -151,7 +152,7 @@ func (st *detailScan) frame(cf *capture.Frame) error {
 	d.Frame = append(d.Frame, cf.Num)
 	switch d.Metric {
 	case MetricState:
-		st.state(v.last.SmpSynch)
+		st.state(v.last.SmpSynch, v.qa)
 	case MetricDt:
 		st.value(float64(dt)/1e3, hasDt)
 	case MetricDev:
@@ -184,14 +185,24 @@ func (st *detailScan) values(df *decode.Frame) (v frameVals, ok bool) {
 		}
 		prev, prevOK = cnt, true
 		v.last, v.cnt = a, cnt
+		if st.d.Metric == MetricState {
+			var m uint16
+			for c := range a.Channels() {
+				if q := a.Quality(c).Bits(); q != 0 {
+					m |= qualityAttrs(q)
+				}
+			}
+			v.qa |= seriesQuality(m)
+		}
 	}
 	return v, v.last != nil
 }
 
-// state добавляет состояние кадра: smpSynch и LAN потока.
-func (st *detailScan) state(sync uint8) {
+// state добавляет состояние кадра: smpSynch, признаки quality и LAN потока.
+func (st *detailScan) state(sync, qa uint8) {
 	d := st.d
 	d.Sync = append(d.Sync, int8(min(sync, syncOther))) //nolint:gosec // 0…3
+	d.Quality = append(d.Quality, int16(qa))
 	a, b := int8(-1), int8(-1)
 	switch st.m.Source.LAN {
 	case LANA:

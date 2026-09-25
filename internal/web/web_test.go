@@ -44,6 +44,7 @@ type seriesResp struct {
 	Sync    []*int     `json:"sync"`
 	LanA    []*int     `json:"lan_a"`
 	LanB    []*int     `json:"lan_b"`
+	Quality []*int     `json:"quality"`
 	Frame   []uint64   `json:"frame"`
 }
 
@@ -144,6 +145,9 @@ func TestUploadPair(t *testing.T) {
 	ts.getJSON("/api/analyses/"+id+"/series?stream="+itoa(ab)+"&metric=state", http.StatusOK, &ser)
 	if len(ser.Sync) == 0 || ser.Min != nil || *ser.LanA[0] != 1 || *ser.LanB[0] != 1 || *ser.Sync[0] != 1 {
 		t.Fatalf("state объединённого: %+v", ser)
+	}
+	if len(ser.Quality) != len(ser.X) || ser.Quality[0] == nil || *ser.Quality[0] != 0 {
+		t.Fatalf("quality объединённого: %v", ser.Quality)
 	}
 }
 

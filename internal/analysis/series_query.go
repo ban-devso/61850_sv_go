@@ -90,6 +90,9 @@ type SeriesData struct {
 	// −1 — нет кадров; LanA, LanB — 1 были кадры этой LAN, 0 — не было,
 	// −1 — поток без RCT (null).
 	Sync, LanA, LanB []int8
+	// Quality (MetricState) — признаки quality корзины или кадра (биты
+	// SeriesQ*, объединение по ASDU и каналам), −1 — нет кадров.
+	Quality []int16
 	// Frame — номера кадров в файле (только детальный ряд).
 	Frame []uint64
 }
@@ -178,6 +181,7 @@ func pickLevel(from, to int64, px int) (lvl int, step int64) {
 // seriesAcc — накопитель точки ряда.
 type seriesAcc struct {
 	st     uint8
+	q      uint8 // признаки quality (SeriesQ*)
 	lo, hi float64
 }
 
@@ -221,6 +225,8 @@ func (s *Series) collect(lvl int, from, to, step int64, m Metric, acc []seriesAc
 				a.add(cellDev, float64(l.dvMin[k]), float64(l.dvMax[k]))
 			case m == MetricPhase && st&cellPhase != 0:
 				a.add(cellPhase, float64(l.phMin[k]), float64(l.phMax[k]))
+			case m == MetricState && l.qa != nil:
+				a.q |= l.qa[k]
 			}
 		}
 	}
@@ -272,10 +278,12 @@ func roundNs(v float64) float64 { return math.Round(v*1e3) / 1e3 }
 func (r *Result) stateOf(q *SeriesQuery, lvl int, step int64, acc []seriesAcc, d *SeriesData) {
 	n := len(acc)
 	d.Sync, d.LanA, d.LanB = make([]int8, n), make([]int8, n), make([]int8, n)
+	d.Quality = make([]int16, n)
 	for i := range acc {
-		d.Sync[i] = -1
+		d.Sync[i], d.Quality[i] = -1, -1
 		if acc[i].st&cellFrames != 0 {
 			d.Sync[i] = int8(acc[i].st & cellSyncMask) //nolint:gosec // 0…3
+			d.Quality[i] = int16(acc[i].q)
 		}
 		d.LanA[i], d.LanB[i] = -1, -1
 	}

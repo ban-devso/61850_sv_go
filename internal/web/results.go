@@ -136,6 +136,7 @@ func appendSeries(b []byte, d *analysis.SeriesData) []byte {
 		b = appendInt8s(b, "sync", d.Sync)
 		b = appendInt8s(b, "lan_a", d.LanA)
 		b = appendInt8s(b, "lan_b", d.LanB)
+		b = appendInt8s(b, "quality", d.Quality)
 	} else {
 		b = appendValues(b, "min", d.Min, d.Valid)
 		b = appendValues(b, "max", d.Max, d.Valid)
@@ -170,8 +171,8 @@ func appendValues(b []byte, name string, v []float64, ok []bool) []byte {
 	return append(b, ']')
 }
 
-// appendInt8s пишет значения; −1 — null.
-func appendInt8s(b []byte, name string, v []int8) []byte {
+// appendInt8s пишет значения; отрицательное — null.
+func appendInt8s[T int8 | int16](b []byte, name string, v []T) []byte {
 	b = append(b, `,"`...)
 	b = append(b, name...)
 	b = append(b, `":[`...)
