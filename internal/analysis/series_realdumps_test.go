@@ -118,6 +118,44 @@ func TestSeriesRealPause(t *testing.T) {
 	t.Fatalf("в детальном ряде нет кадра 50107: %v", d.Frame)
 }
 
+// TestSeriesRealQuality — xun.pcap: у AME21 quality reserved во всех
+// каналах с первого ASDU — во всех точках ряда state бит reserved; у
+// прочих потоков признаков нет.
+func TestSeriesRealQuality(t *testing.T) {
+	res, open, _ := realSeries(t, "xun.pcap")
+	ctx := context.Background()
+	found := false
+	for i := range res.Streams {
+		m := &res.Streams[i]
+		d, err := res.Series(ctx, SeriesQuery{Stream: i, Metric: MetricState})
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := int16(0)
+		if m.Key.SvID == "AME21" {
+			want = int16(SeriesQReserved)
+		}
+		for k, q := range d.Quality {
+			if q != -1 && q != want {
+				t.Fatalf("%s, точка %d: quality %#x, ожидалось %#x", m.Key.SvID, k, q, want)
+			}
+		}
+		if m.Key.SvID != "AME21" {
+			continue
+		}
+		found = true
+		dd, err := res.Series(ctx, SeriesQuery{
+			Stream: i, Metric: MetricState, From: m.FirstTS, To: m.FirstTS + 2e6, Open: open,
+		})
+		if err != nil || dd.LevelNs != 0 || len(dd.Quality) == 0 || dd.Quality[0] != want {
+			t.Fatalf("детальный ряд AME21: %v, шаг %d, quality %v", err, dd.LevelNs, dd.Quality)
+		}
+	}
+	if !found {
+		t.Fatal("нет потока AME21")
+	}
+}
+
 // TestSeriesRealMemory — память пирамид рядов на реальных дампах: все
 // 71 файл одним вызовом, самый большой файл и xun.pcap (quality reserved
 // у AME21 — ряды с признаками quality); цель — не больше ~60 МБ на 1 ГБ
