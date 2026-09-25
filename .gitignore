@@ -8,6 +8,9 @@
 # Фронтенд
 /web/node_modules/
 /web/dist/
+# Сборка фронтенда для go:embed (task web-build); в git — только .gitkeep
+/internal/web/dist/*
+!/internal/web/dist/.gitkeep
 
 # Python-кэш эталонных скриптов
 __pycache__/
