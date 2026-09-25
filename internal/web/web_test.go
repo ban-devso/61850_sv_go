@@ -243,8 +243,8 @@ func stalledUpload(t *testing.T, ts *testServer, data []byte) (id string, finish
 		b, _ := io.ReadAll(resp.Body)
 		t.Fatalf("код %d: %s", resp.StatusCode, b)
 	}
-	// Тело ответа закончится вместе с обработчиком (после анализа):
-	// читается только JSON, соединение держится до конца загрузки.
+	// Тело ответа закончится вместе с анализом: читается первая строка
+	// {"id": …}, соединение держится до конца загрузки.
 	var c createdJSON
 	if err := json.NewDecoder(resp.Body).Decode(&c); err != nil {
 		t.Fatal(err)

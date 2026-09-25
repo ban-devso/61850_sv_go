@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/ban-devso/61850_sv_go/internal/analysis"
@@ -36,6 +37,7 @@ func writeRaw(w http.ResponseWriter, code int, b []byte) {
 	h := w.Header()
 	h.Set("Content-Type", "application/json; charset=utf-8")
 	h.Set("Cache-Control", "no-store")
+	h.Set("Content-Length", strconv.Itoa(len(b)))
 	w.WriteHeader(code)
 	if _, err := w.Write(b); err != nil { //nolint:gosec // тело — JSON с Content-Type application/json, не HTML
 		return // клиент закрыл соединение

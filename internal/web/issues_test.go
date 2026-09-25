@@ -97,6 +97,7 @@ func TestIssuesFilter(t *testing.T) {
 		}), first: 0},
 		{name: "страница", query: "offset=500&limit=10", total: 1000, first: 500},
 		{name: "за концом", query: "offset=5000", total: 1000, first: -1},
+		{name: "limit=0 — только total", query: "limit=0&code=TIME_JITTER", total: 250, first: -1},
 		{name: "-time", query: "sort=-time", total: 1000, first: 999},
 		{name: "sev: E первыми", query: "sort=sev", total: 1000, first: 0},
 		{name: "sev: I в конце", query: "sort=sev&offset=999", total: 1000, first: 998},
@@ -129,7 +130,7 @@ func TestIssuesFilter(t *testing.T) {
 
 func TestIssuesBadParams(t *testing.T) {
 	for _, q := range []string{
-		"stream=x", "code=NO_SUCH", "sev=X", "from=abc", "to=1.5", "offset=-1", "limit=0", "sort=size",
+		"stream=x", "code=NO_SUCH", "sev=X", "from=abc", "to=1.5", "offset=-1", "limit=-1", "sort=size",
 	} {
 		v, _ := url.ParseQuery(q)
 		if _, err := parseIssueFilter(v); err == nil {

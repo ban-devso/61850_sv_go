@@ -64,7 +64,16 @@ func (s *Server) handleUpload(w http.ResponseWriter, r *http.Request) {
 	if err := rc.EnableFullDuplex(); err != nil {
 		s.log.Debug("полный дуплекс недоступен", "id", e.id, "err", err)
 	}
-	writeJSON(w, http.StatusCreated, createdJSON{ID: e.id})
+	// Ответ без Content-Length: законченный ответ клиенты (Go, браузеры)
+	// считают сигналом прекратить отправку тела. Первая строка тела —
+	// {"id": …}; тело закрывается по окончании анализа загрузки.
+	h := w.Header()
+	h.Set("Content-Type", "application/json; charset=utf-8")
+	h.Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusCreated)
+	if _, err := w.Write([]byte(`{"id":"` + e.id + "\"}\n")); err != nil {
+		s.log.Debug("ответ 201", "id", e.id, "err", err)
+	}
 	if err := rc.Flush(); err != nil {
 		s.log.Debug("отправка ответа 201", "id", e.id, "err", err)
 	}

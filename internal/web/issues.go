@@ -229,8 +229,8 @@ func (f *issueFilter) parseRange(v url.Values) error {
 		}
 	}
 	if s := v.Get("limit"); s != "" {
-		if f.limit, err = strconv.Atoi(s); err != nil || f.limit < 1 {
-			return fmt.Errorf("limit: ожидается число ≥ 1, получено %q", s)
+		if f.limit, err = strconv.Atoi(s); err != nil || f.limit < 0 {
+			return fmt.Errorf("limit: ожидается число ≥ 0, получено %q", s)
 		}
 		f.limit = min(f.limit, issuesLimitMax)
 	}

@@ -109,6 +109,7 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/analyses/{id}/streams", s.handleStreams)
 	m.HandleFunc("GET /api/analyses/{id}/issues", s.handleIssues)
 	m.HandleFunc("GET /api/analyses/{id}/series", s.handleSeries)
+	m.HandleFunc("GET /api/analyses/{id}/timeline", s.handleTimeline)
 	m.HandleFunc("GET /api/analyses/{id}/export.xlsx", s.handleExport)
 	m.HandleFunc("GET /api/analyses/{id}/export.json", s.handleExport)
 	m.HandleFunc("GET /api/analyses/{id}/export.csv", s.handleExport)
