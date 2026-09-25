@@ -20,7 +20,8 @@ func TestRun(t *testing.T) {
 		{name: "без аргументов печатает справку", args: nil, wantOut: "Использование"},
 		{name: "version", args: []string{"version"}, wantOut: "dev"},
 		{name: "analyze без файлов", args: []string{"analyze"}, wantErr: errAnalyzeArgs},
-		{name: "нереализованная команда serve", args: []string{"serve"}, wantErr: errNotImplemented},
+		{name: "serve не на localhost", args: []string{"serve", "--addr", "0.0.0.0:0", "--no-browser"}, anyErr: true},
+		{name: "serve с лишним аргументом", args: []string{"serve", "x"}, anyErr: true},
 		{name: "неизвестная команда", args: []string{"foo"}, anyErr: true},
 	}
 

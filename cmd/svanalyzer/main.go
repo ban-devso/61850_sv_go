@@ -10,7 +10,6 @@ package main
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -24,8 +23,6 @@ import (
 // version задаётся при сборке: -ldflags "-X main.version=...".
 var version = "dev"
 
-var errNotImplemented = errors.New("команда ещё не реализована")
-
 const usageText = `svanalyzer — анализатор дампов SV-потоков IEC 61850-9-2
 
 Использование:
@@ -38,7 +35,9 @@ const usageText = `svanalyzer — анализатор дампов SV-пото�
            analyze <файл>... [--json out.json] [--csv events.csv]
            [--tz Europe/Moscow|Local|UTC] [--config cfg.yaml]
            [--print-config]
-  serve    локальный web-интерфейс
+  serve    локальный web-интерфейс на 127.0.0.1, открывает браузер:
+           serve [--addr 127.0.0.1:0] [--no-browser] [--tz Europe/Moscow]
+           [--config cfg.yaml]
   version  версия сборки
 `
 
@@ -70,7 +69,8 @@ func run(ctx context.Context, args []string, out, errOut io.Writer) error {
 		log := slog.New(slog.NewTextHandler(errOut, nil))
 		return runAnalyze(ctx, args[1:], out, errOut, log)
 	case "serve":
-		return fmt.Errorf("%s: %w", args[0], errNotImplemented)
+		log := slog.New(slog.NewTextHandler(errOut, nil))
+		return runServe(ctx, args[1:], errOut, log)
 	case "help", "-h", "--help":
 		return usage(out)
 	default:
