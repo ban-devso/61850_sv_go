@@ -29,8 +29,9 @@ func RunWith(ctx context.Context, cfg Config, opts Options, files []FileInfo, sr
 // run подаёт в движок все кадры src.
 func (e *Engine) run(ctx context.Context, src capture.Source) error {
 	var df decode.Frame
+	opt := e.cfg.DecodeOptions()
 	err := capture.Each(ctx, src, func(cf *capture.Frame) error {
-		if df.Decode(cf.Data) != nil {
+		if df.DecodeWith(cf.Data, opt) != nil {
 			e.Feed(cf, nil)
 			return nil
 		}

@@ -92,17 +92,21 @@ var (
 	errWantInt      = errors.New("ожидается целое число")
 	errWantNumber   = errors.New("ожидается число")
 	errWantString   = errors.New("ожидается строка")
+	errWantBool     = errors.New("ожидается true или false")
 )
 
 var durationType = reflect.TypeFor[time.Duration]()
 
-// setConfigField записывает скаляр n в поле f (Duration, int, float64 или
-// string).
+// setConfigField записывает скаляр n в поле f (Duration, int, float64,
+// string или bool).
 func setConfigField(f reflect.Value, n *yaml.Node) error {
 	tag := n.ShortTag()
+	if n.Kind != yaml.ScalarNode {
+		tag = "" // не скаляр: не подходит ни одному типу
+	}
 	switch {
 	case f.Type() == durationType:
-		if n.Kind != yaml.ScalarNode || tag != "!!str" {
+		if tag != "!!str" {
 			return errWantDuration
 		}
 		d, err := time.ParseDuration(n.Value)
@@ -112,21 +116,27 @@ func setConfigField(f reflect.Value, n *yaml.Node) error {
 		f.SetInt(int64(d))
 	case f.Kind() == reflect.Int:
 		var x int
-		if n.Kind != yaml.ScalarNode || tag != "!!int" || n.Decode(&x) != nil {
+		if tag != "!!int" || n.Decode(&x) != nil {
 			return errWantInt
 		}
 		f.SetInt(int64(x))
 	case f.Kind() == reflect.Float64:
 		var x float64
-		if n.Kind != yaml.ScalarNode || tag != "!!int" && tag != "!!float" || n.Decode(&x) != nil {
+		if tag != "!!int" && tag != "!!float" || n.Decode(&x) != nil {
 			return errWantNumber
 		}
 		f.SetFloat(x)
 	case f.Kind() == reflect.String:
-		if n.Kind != yaml.ScalarNode || tag != "!!str" {
+		if tag != "!!str" {
 			return errWantString
 		}
 		f.SetString(n.Value)
+	case f.Kind() == reflect.Bool:
+		var x bool
+		if tag != "!!bool" || n.Decode(&x) != nil {
+			return errWantBool
+		}
+		f.SetBool(x)
 	default:
 		return fmt.Errorf("тип поля %s не поддержан", f.Type())
 	}
@@ -288,6 +298,9 @@ var configDocs = map[string]string{
 		"в окне, (0, 1] (эвристика) [PLAN, этап 5].",
 	"jitter_common_min_streams": "TIME_JITTER, общая причина: не меньше этого числа потоков\n" +
 		"(эвристика) [PLAN, этап 5].",
+	"prp0": "Искать трейлер PRP-0 (4 байта без суффикса 0x88FB) эвристикой Wireshark,\n" +
+		"если PRP-1 не найден; кадр PRP-0 анализируется как кадр с RCT. По умолчанию\n" +
+		"выключено: случайный хвост кадра может дать ложный трейлер [02, 3.1 п. 10], [05, 6.1].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями
@@ -320,6 +333,8 @@ func formatValue(f reflect.Value) string {
 		return strconv.FormatFloat(f.Float(), 'g', -1, 64)
 	case f.Kind() == reflect.String:
 		return strconv.Quote(f.String())
+	case f.Kind() == reflect.Bool:
+		return strconv.FormatBool(f.Bool())
 	default:
 		return strconv.FormatInt(f.Int(), 10)
 	}

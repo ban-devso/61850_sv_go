@@ -1,6 +1,10 @@
 package analysis
 
-import "time"
+import (
+	"time"
+
+	"github.com/ban-devso/61850_sv_go/internal/decode"
+)
 
 // Config — пороги анализа. Все эвристики [02, 3.4] задаются здесь; значения
 // по умолчанию — DefaultConfig. Теги yaml — для файла --config.
@@ -100,6 +104,22 @@ type Config struct {
 	JitterCommonWindow     time.Duration `yaml:"jitter_common_window"`
 	JitterCommonShare      float64       `yaml:"jitter_common_share"`
 	JitterCommonMinStreams int           `yaml:"jitter_common_min_streams"`
+
+	// PRP0 — искать трейлер PRP-0 (4 байта без суффикса 0x88FB) эвристикой
+	// Wireshark, если PRP-1 не найден (decode.Options.PRP0) [02, 3.1 п. 10],
+	// [05, 6.1]. Кадр с PRP-0 анализируется как кадр с RCT: LAN, SeqNr
+	// (PRP_SEQ_GAP, объединённый поток A+B). По умолчанию выключено: в Wireshark
+	// эвристика включена [05, 6.1 п. 4], но PRP-0 (IEC 62439-3:2010) в дампах
+	// проекта не встречается, а поиск без суффикса может принять за трейлер
+	// случайный хвост кадра — появятся ложные потоки LAN A/B и события PRP.
+	PRP0 bool `yaml:"prp0"`
+}
+
+// DecodeOptions — настройки разбора кадров для анализа: кадры, которые
+// подаются в Engine.Feed и перечитываются для детальных рядов, должны
+// разбираться с ними.
+func (c *Config) DecodeOptions() decode.Options {
+	return decode.Options{PRP0: c.PRP0}
 }
 
 // DefaultConfig возвращает пороги по умолчанию.

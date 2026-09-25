@@ -180,6 +180,9 @@ type Result struct {
 	// контрольные точки по индексу Files (Options.SeekIndex); см. series.go.
 	series []*Series
 	index  [][]Checkpoint
+	// decode — настройки разбора кадров анализа (Config.DecodeOptions) для
+	// перечитывания файла.
+	decode decode.Options
 }
 
 // Options — необязательные возможности движка для web-интерфейса; это не
@@ -458,6 +461,7 @@ func (e *Engine) Finish() *Result {
 	res := &Result{
 		Files:   e.fileMetrics(),
 		Streams: e.streamMetrics(),
+		decode:  e.cfg.DecodeOptions(),
 	}
 	e.sink.fill(res)
 	e.seriesFinish(res)

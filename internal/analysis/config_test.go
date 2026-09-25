@@ -41,6 +41,9 @@ func TestParseConfig(t *testing.T) {
 		{name: "дробное для целого", yaml: "max_events: 2.5\n", wantErr: "max_events: ожидается целое число"},
 		{name: "строка для доли", yaml: "rate_mismatch: пять\n", wantErr: "rate_mismatch: ожидается число"},
 		{name: "список вместо значения", yaml: "max_events: [1]\n", wantErr: "max_events: ожидается целое число"},
+		{name: "prp0 включён", yaml: "prp0: true\n", want: func(c *Config) { c.PRP0 = true }},
+		{name: "prp0 строкой", yaml: "prp0: \"true\"\n", wantErr: "prp0: ожидается true или false"},
+		{name: "prp0 числом", yaml: "prp0: 1\n", wantErr: "prp0: ожидается true или false"},
 		{name: "не словарь", yaml: "- 1\n", wantErr: "ожидается словарь"},
 		{name: "синтаксис", yaml: "a: [\n", wantErr: "разбор YAML"},
 		{name: "два документа", yaml: "max_events: 1\n---\nmax_events: 2\n", wantErr: "один документ"},
@@ -100,6 +103,7 @@ func TestParseConfigFull(t *testing.T) {
 	c.VLANPriority = 6
 	c.IfaceLANA, c.IfaceLANB, c.IfaceLRE = "lan1, enp1s0", "lan2", "lre0,prp1"
 	c.JitterCommonWindow, c.JitterCommonShare, c.JitterCommonMinStreams = 20*time.Millisecond, 0.7, 4
+	c.PRP0 = true
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {

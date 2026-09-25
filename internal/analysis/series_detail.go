@@ -34,7 +34,8 @@ type detailScan struct {
 	from, to int64
 	stopAt   int64 // чтение заканчивается на кадре с меткой > stopAt
 
-	df decode.Frame
+	df  decode.Frame
+	opt decode.Options // Result.decode
 	// Предыдущий кадр потока: метка и smpCnt последнего ASDU.
 	hasPrev bool
 	prevTS  int64
@@ -50,7 +51,7 @@ func (r *Result) detail(ctx context.Context, q *SeriesQuery) (*SeriesData, error
 	file := m.Source.File
 	pts := r.index[file]
 	st := &detailScan{
-		m: m, from: q.From, to: q.To,
+		m: m, from: q.From, to: q.To, opt: r.decode,
 		d: &SeriesData{Stream: q.Stream, Metric: q.Metric, From: q.From, To: q.To},
 	}
 	fromBucket := floorDiv(q.From, seriesBase) * seriesBase
@@ -131,7 +132,7 @@ func (st *detailScan) frame(cf *capture.Frame) error {
 		return nil
 	}
 	df := &st.df
-	if df.Decode(cf.Data) != nil || !st.match(df) {
+	if df.DecodeWith(cf.Data, st.opt) != nil || !st.match(df) {
 		return nil
 	}
 	v, ok := st.values(df)

@@ -27,6 +27,12 @@ type seriesFixture struct {
 // и Options.SeekIndex.
 func runSeries(t testing.TB, files ...[]svtest.Packet) *seriesFixture {
 	t.Helper()
+	return runSeriesCfg(t, DefaultConfig(), files...)
+}
+
+// runSeriesCfg — runSeries с порогами cfg.
+func runSeriesCfg(t testing.TB, cfg Config, files ...[]svtest.Packet) *seriesFixture {
+	t.Helper()
 	fx := &seriesFixture{}
 	srcs := make([]capture.Source, len(files))
 	infos := make([]FileInfo, len(files))
@@ -45,7 +51,7 @@ func runSeries(t testing.TB, files ...[]svtest.Packet) *seriesFixture {
 	if len(srcs) > 1 {
 		src = capture.NewMerger(srcs...)
 	}
-	res, err := RunWith(context.Background(), DefaultConfig(), Options{Series: true, SeekIndex: true}, infos, src)
+	res, err := RunWith(context.Background(), cfg, Options{Series: true, SeekIndex: true}, infos, src)
 	if err != nil {
 		t.Fatal(err)
 	}
