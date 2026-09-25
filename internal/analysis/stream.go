@@ -274,7 +274,7 @@ type stream struct {
 	timing  timingStream  // timing.go
 	sync    syncStream    // sync.go
 	prp     prpStream     // prp.go
-	phase   phaseStream   // cross.go
+	phase   phaseStream   // phase.go
 	capture captureStream // cross.go
 }
 

@@ -110,6 +110,10 @@ type jsonEvent struct {
 	Seconds    int32               `json:"seconds"`
 	SeqGap     int32               `json:"seq_gap"`
 	Flags      analysis.EventFlags `json:"flags"`
+	// PhaseBefore и PhaseAfter — φ участков потока до и после разрыва, нс;
+	// null — не определены.
+	PhaseBefore *int64 `json:"phase_before_ns"`
+	PhaseAfter  *int64 `json:"phase_after_ns"`
 }
 
 // inputFile — входной файл analyze: путь и размер.
@@ -245,6 +249,9 @@ func eventJSON(ev *analysis.Event) jsonEvent {
 	}
 	if ev.Stream != (analysis.StreamKey{}) {
 		je.Src = macString(ev.Stream.Src)
+	}
+	if ev.HasPhase {
+		je.PhaseBefore, je.PhaseAfter = &ev.PhaseBefore, &ev.PhaseAfter
 	}
 	return je
 }

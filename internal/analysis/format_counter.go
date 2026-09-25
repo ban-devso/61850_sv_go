@@ -42,9 +42,11 @@ type counterFile struct{} //nolint:unused // заготовка группы
 // counterStream — состояние группы на уровне потока.
 type counterStream struct {
 	// timeGap — переход текущего кадра — разрыв по времени; rangeDone —
-	// SMPCNT_RANGE текущего кадра уже выдан (одно событие на кадр).
+	// SMPCNT_RANGE текущего кадра уже выдан (одно событие на кадр); back —
+	// на текущем кадре был SMPCNT_BACK (граница участка φ, phase.go).
 	timeGap   bool
 	rangeDone bool
+	back      bool
 
 	m   CounterMetrics
 	has bool // был хотя бы один ASDU
@@ -190,6 +192,7 @@ func (f *FormatCounts) add(p decode.Problem) {
 func (c *counterStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
 	c.rangeDone = false
 	c.timeGap = false
+	c.back = false
 	n := int(tr.Cur.NoASDU)
 	if !c.has {
 		c.m.NoASDUMin, c.m.NoASDUMax = n, n
@@ -246,6 +249,7 @@ func (c *counterStream) onASDU(e *Engine, s *stream, fr *frameObs, prev, cur *as
 		c.emitStep(e, s, fr, between, CodeDuplicate, prev, cur, 0)
 	case 2*step >= s.rate:
 		c.m.Backs++
+		c.back = true
 		var fl EventFlags
 		if int64(cnt) <= int64(s.rate)*e.cfg.SmpCntRestartMax.Nanoseconds()/int64(time.Second) {
 			c.m.Restarts++

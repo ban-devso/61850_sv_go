@@ -60,6 +60,9 @@ type jsonEventIn struct {
 	Seconds    int32      `json:"seconds"`
 	SeqGap     int32      `json:"seq_gap"`
 	Flags      []string   `json:"flags"`
+	// φ до и после разрыва; nil — null.
+	PhaseBefore *int64 `json:"phase_before_ns"`
+	PhaseAfter  *int64 `json:"phase_after_ns"`
 }
 
 func parseResult(t *testing.T, data []byte) jsonResult {
@@ -293,6 +296,7 @@ func TestWriteResult(t *testing.T) {
 				Code: analysis.CodePublisherPause, Severity: analysis.Error,
 				StartFrame: 50106, EndFrame: 50107, StartTS: ts - 1000448000, EndTS: ts, Count: 1,
 				Before: 3996, After: 0, Dt: 1000448000, LostByTime: 4000, SeqGap: 1,
+				PhaseBefore: 881_500, PhaseAfter: 381_500, HasPhase: true,
 			},
 			{
 				Source: analysis.Source{File: 0}, Code: analysis.CodeCaptureTimeBack, Severity: analysis.Warning,
@@ -327,8 +331,9 @@ func TestWriteResult(t *testing.T) {
 	e := r.Events[0]
 	want := jsonEventIn{
 		Code: "PUBLISHER_PAUSE", Severity: "E",
-		Message: "пауза публикации 1000,4 мс: smpCnt 3996 → 0, разрыв PRP SeqNr 1, потеряно ≈ 4000 отсчётов",
-		SvID:    "AMU9", Src: "9c:d3:32:00:00:09", Source: jsonSource{File: 0, LAN: "A"},
+		Message: "пауза публикации 1000,4 мс: smpCnt 3996 → 0, разрыв PRP SeqNr 1, потеряно ≈ 4000 отсчётов, " +
+			"φ 881,5 мкс → 381,5 мкс",
+		SvID: "AMU9", Src: "9c:d3:32:00:00:09", Source: jsonSource{File: 0, LAN: "A"},
 		Start: "2022-11-01T22:48:22.999915Z", End: "2022-11-01T22:48:24.000363Z",
 		StartTS: ts - 1000448000, EndTS: ts, StartFrame: 50106, EndFrame: 50107, Count: 1,
 		Before: 3996, DtNs: 1000448000, LostByTime: 4000, SeqGap: 1, Flags: []string{},
@@ -336,6 +341,12 @@ func TestWriteResult(t *testing.T) {
 	if e.Message != want.Message || e.Code != want.Code || e.Src != want.Src || e.Start != want.Start ||
 		e.Source != want.Source || e.DtNs != want.DtNs || e.Flags == nil || len(e.Flags) != 0 {
 		t.Errorf("событие\n%+v\nожидается\n%+v", e, want)
+	}
+	if e.PhaseBefore == nil || e.PhaseAfter == nil || *e.PhaseBefore != 881_500 || *e.PhaseAfter != 381_500 {
+		t.Errorf("φ до и после паузы: %v, %v", e.PhaseBefore, e.PhaseAfter)
+	}
+	if f := r.Events[1]; f.PhaseBefore != nil || f.PhaseAfter != nil {
+		t.Errorf("φ у события без φ: %v, %v", f.PhaseBefore, f.PhaseAfter)
 	}
 	if f := r.Events[1]; f.SvID != "" || f.Src != "" || f.Source != (jsonSource{File: 0, LAN: "none"}) ||
 		f.Message != "метка времени кадра назад на 1,5 мс" || f.Frame != f.Source {

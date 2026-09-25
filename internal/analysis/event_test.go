@@ -10,7 +10,6 @@ import (
 var evTS = time.Date(2022, 11, 1, 12, 0, 1, 123456789, time.UTC).UnixNano()
 
 func TestEventMessage(t *testing.T) {
-	const ms = int64(time.Millisecond)
 	ev := func(code Code, f func(*Event)) Event {
 		e := Event{Code: code, Severity: code.DefaultSeverity(), StartTS: evTS, EndTS: evTS, Count: 1}
 		if f != nil {
@@ -94,6 +93,10 @@ func TestEventMessage(t *testing.T) {
 			"TIME_JITTER", ev(CodeTimeJitter, func(e *Event) { e.Dt = 2520 * int64(time.Microsecond) }),
 			"нерегулярный интервал кадров: dt 2,5 мс",
 		},
+		{"PUBLISHER_PAUSE 2 → 0 с φ", ev(CodePublisherPause, func(e *Event) {
+			e.Before, e.After, e.LostByCnt, e.LostByTime, e.Dt = 2, 0, -3, 4001, 1000500*int64(time.Microsecond)
+			e.PhaseBefore, e.PhaseAfter, e.HasPhase = -120_000, 760_000, true
+		}), "пауза публикации 1000,5 мс: smpCnt 2 → 0, потеряно ≈ 4001 отсчёт, φ −120 мкс → 760 мкс"},
 		{"SYNC_CHANGE потеря", ev(CodeSyncChange, func(e *Event) {
 			e.Before, e.After, e.Flags = 1, 0, FlagSyncLost
 		}), "потеря синхронизации 1 → 0"},
@@ -105,14 +108,22 @@ func TestEventMessage(t *testing.T) {
 			"потеря синхронизации 2 → 0",
 		},
 		{"SMPCNT0_PHASE размах E", ev(CodeSmpCnt0Phase, func(e *Event) {
-			e.Severity, e.Before, e.After, e.Dt = Error, 836*ms, 871*ms, 35*ms
-		}), "фаза smpCnt = 0 836,0 мс, у группы 871,0 мс: расхождение 35,0 мс"},
+			e.Stream.SvID = "AME7"
+			e.Severity, e.Before, e.After, e.Dt = Error, -163_895_855, -128_839_096, -35_056_759
+		}), "фаза smpCnt = 0: φ −163,9 мс, у группы −128,8 мс, расхождение −35,1 мс"},
+		// dumps eth0_23_36_29 AMU9: φ 376,5 мкс, группа 881,5 мкс, d = −505 мкс.
 		{"SMPCNT0_PHASE кратно периоду", ev(CodeSmpCnt0Phase, func(e *Event) {
-			e.Before, e.After, e.Dt, e.Flags = 376_000, 876_000, 500_000, FlagSamplePeriodMultiple
-		}), "фаза smpCnt = 0 376 мкс, у группы 876 мкс: расхождение 500 мкс, кратно периоду отсчёта (вероятен сдвиг smpCnt)"},
+			e.Stream.SvID = "AMU9"
+			e.Before, e.After, e.Dt, e.Flags = 376_500, 881_500, -505_000, FlagSamplePeriodMultiple
+		}), "фаза smpCnt = 0: φ 376,5 мкс, у группы 881,5 мкс, расхождение −505 мкс, " +
+			"кратно периоду отсчёта (вероятен сдвиг smpCnt)"},
+		{"SMPCNT0_PHASE раскол группы", ev(CodeSmpCnt0Phase, func(e *Event) {
+			e.Severity, e.Before, e.After, e.Dt = Error, -128_839_096, -163_895_855, 35_056_759
+		}), "две группы MU: φ −128,8 мс и −163,9 мс, расхождение 35,1 мс"},
 		{"SMPCNT0_PHASE скачок", ev(CodeSmpCnt0Phase, func(e *Event) {
+			e.Stream.SvID = "MU1"
 			e.Before, e.After, e.Dt, e.Flags = 872_000, 1_900_000, 1_028_000, FlagPhaseJump
-		}), "скачок фазы smpCnt = 0 872 мкс → 1,9 мс"},
+		}), "скачок фазы smpCnt = 0: φ 872 мкс → 1,9 мс, сдвиг +1,0 мс"},
 		{"PRP_LAN_MISSING", ev(CodePRPLanMissing, func(e *Event) {
 			e.Before, e.After, e.FrameLAN = 100, 100, LANA
 		}), "отсчёт smpCnt 100 только в LAN A, нет в LAN B"},

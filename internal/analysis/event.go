@@ -178,14 +178,24 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	SMPCNT_RANGE       Before — частота (0 — неизвестна), After — smpCnt
 //	SMPCNT_GAP, STREAM_LOST, WHOLE_SECOND_SKIP, PUBLISHER_PAUSE, CAPTURE_LOSS
 //	                   Before/After — smpCnt до и после разрыва; Dt,
-//	                   LostByCnt, LostByTime, Seconds (N), SeqGap
-//	SMPCNT_BACK        Before/After — smpCnt; FlagRestart — перезапуск MU
+//	                   LostByCnt, LostByTime, Seconds (N), SeqGap;
+//	                   PhaseBefore/PhaseAfter — φ участков до и после
+//	                   (HasPhase). LostByCnt со знаком: отрицательный —
+//	                   счётчик через разрыв ушёл назад (2 → 0 через
+//	                   секундную паузу — −3)
+//	SMPCNT_BACK        Before/After — smpCnt; FlagRestart — перезапуск MU;
+//	                   PhaseBefore/PhaseAfter — φ участков до и после
 //	DUPLICATE          Before/After — smpCnt, Dt — интервал до дубля
 //	CAPTURE_TIME_BACK  Dt — шаг метки назад (< 0)
 //	TIME_JITTER        Dt — интервал с наибольшим отклонением, Count — кадров
 //	SYNC_CHANGE        Before/After — smpSynch; FlagSyncLost / FlagSyncRestored
-//	SMPCNT0_PHASE      Before — φ потока, After — φ группы, Dt — расхождение,
-//	                   нс; с FlagPhaseJump — φ до и после скачка
+//	SMPCNT0_PHASE      Before — φ потока, After — медиана φ группы, Dt —
+//	                   расхождение Before − After; без потока (Stream
+//	                   пуст) — раскол группы на две подгруппы MU: φ
+//	                   отмеченной подгруппы и медиана группы (IsPhaseSplit);
+//	                   с FlagPhaseJump — φ до и после скачка, Dt — скачок.
+//	                   φ в нс, приведены к (−0,5 с; 0,5 с]; Count —
+//	                   интервалов сравнения (окон у скачка — 1)
 //	PRP_LAN_MISSING    Before/After — smpCnt первого и последнего отсчёта
 //	                   серии; FrameLAN — LAN, где отсчёты есть (в другой
 //	                   их нет), FrameFile — её файл
@@ -217,4 +227,15 @@ type Event struct {
 	Seconds int32
 	SeqGap  int32
 	Flags   EventFlags
+	// PhaseBefore и PhaseAfter — φ участков потока до и после разрыва, нс,
+	// в (−0,5 с; 0,5 с] [PLAN, уточнения п. 6]; HasPhase — заполнены (у
+	// потока φ по обе стороны разрыва).
+	PhaseBefore, PhaseAfter int64
+	HasPhase                bool
+}
+
+// IsPhaseSplit сообщает, что событие SMPCNT0_PHASE — раскол группы MU на
+// две подгруппы (событие файла без потока) [PLAN, уточнения п. 6].
+func (e *Event) IsPhaseSplit() bool {
+	return e.Code == CodeSmpCnt0Phase && e.Stream == (StreamKey{})
 }

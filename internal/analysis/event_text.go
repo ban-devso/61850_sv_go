@@ -128,18 +128,27 @@ func (e *Event) describePause(b *strings.Builder) {
 		fmt.Fprintf(b, ", разрыв PRP SeqNr %d", e.SeqGap)
 	}
 	fmt.Fprintf(b, ", потеряно ≈ %d %s", e.LostByTime, samples(e.LostByTime))
+	if e.HasPhase {
+		fmt.Fprintf(b, ", φ %s → %s", FormatPhase(e.PhaseBefore), FormatPhase(e.PhaseAfter))
+	}
 	if e.Flags.Has(FlagStartArtifact) {
 		b.WriteString(" (артефакт старта захвата)")
 	}
 }
 
-// describePhase — тексты SMPCNT0_PHASE.
+// describePhase — тексты SMPCNT0_PHASE: Before — φ потока (подгруппы или
+// до скачка), After — φ группы (после скачка), Dt — расхождение (скачок).
 func (e *Event) describePhase(b *strings.Builder) {
-	if e.Flags.Has(FlagPhaseJump) {
-		fmt.Fprintf(b, "скачок фазы smpCnt = 0 %s → %s", FormatDuration(e.Before), FormatDuration(e.After))
-	} else {
-		fmt.Fprintf(b, "фаза smpCnt = 0 %s, у группы %s: расхождение %s",
-			FormatDuration(e.Before), FormatDuration(e.After), FormatDuration(e.Dt))
+	switch {
+	case e.Flags.Has(FlagPhaseJump):
+		fmt.Fprintf(b, "скачок фазы smpCnt = 0: φ %s → %s, сдвиг %s",
+			FormatPhase(e.Before), FormatPhase(e.After), formatSigned(e.Dt))
+	case e.IsPhaseSplit():
+		fmt.Fprintf(b, "две группы MU: φ %s и %s, расхождение %s",
+			FormatPhase(e.Before), FormatPhase(e.After), FormatPhase(absInt64(e.Dt)))
+	default:
+		fmt.Fprintf(b, "фаза smpCnt = 0: φ %s, у группы %s, расхождение %s",
+			FormatPhase(e.Before), FormatPhase(e.After), formatSigned(e.Dt))
 	}
 	if e.Flags.Has(FlagSamplePeriodMultiple) {
 		b.WriteString(", кратно периоду отсчёта (вероятен сдвиг smpCnt)")
@@ -240,6 +249,35 @@ func FormatDuration(ns int64) string {
 	default:
 		return decimal(roundDiv(ns, int64(time.Millisecond)), 3) + " с"
 	}
+}
+
+// FormatPhase форматирует φ или разность фаз (нс, со знаком «−» у
+// отрицательных): до 1 мс — мкс с одним знаком после запятой без «,0»
+// («376,5 мкс», «−505 мкс»), дальше — как FormatDuration («35,1 мс»).
+func FormatPhase(ns int64) string {
+	sign := ""
+	if ns < 0 {
+		sign = "−"
+	}
+	a := absInt64(ns)
+	if a >= int64(time.Millisecond) {
+		return sign + FormatDuration(a)
+	}
+	v := roundDiv(a, 100)
+	s := decimal(v, 1)
+	if v%10 == 0 {
+		s = strconv.FormatInt(v/10, 10)
+	}
+	return sign + s + " мкс"
+}
+
+// formatSigned — FormatPhase с явным «+» у положительных (сдвиг,
+// расхождение).
+func formatSigned(ns int64) string {
+	if ns > 0 {
+		return "+" + FormatPhase(ns)
+	}
+	return FormatPhase(ns)
 }
 
 // roundDiv — n / d с округлением половины вверх (n ≥ 0, d > 0).

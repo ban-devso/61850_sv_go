@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"maps"
 	"math"
+	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,18 +18,17 @@ import (
 )
 
 // Приёмка этапа 2 на реальных дампах [PLAN, «Приёмка этапа 2», п. 2].
-// Эталон — вывод tools/pyref (svbig.py, svgap2.py, svphase.py, svcnt.py,
-// svprp.py) в testdata/golden/real/accept, пересчитывается командой
+// Эталон — вывод tools/pyref (svbig.py, svgap2.py, svgaps.py, svphase2.py,
+// svcnt.py, svprp.py) в testdata/golden/real/accept, пересчитывается командой
 //
 //	sh tools/pyref/svaccept.sh
 //
 // Числа берутся из эталона; явно в тесте перечислено только то, чего
 // скрипты не считают (accJitter).
 //
-// Подтесты, зависящие от уточнений правил п. 6, 8, 9 [PLAN, «Уточнения
-// правил»] (φ по участкам, одно явление — одно событие, одиночный разрыв
-// в первые 50 мс — CAPTURE_LOSS), написаны по новым правилам и пропускаются
-// до их реализации.
+// Правила — с уточнениями п. 6–10 [PLAN, «Уточнения правил»]: φ по
+// участкам между разрывами, одно явление — одно событие, одиночный разрыв
+// в первые 50 мс — CAPTURE_LOSS.
 
 const acceptDir = goldenDir + "/accept"
 
@@ -48,11 +48,23 @@ type accBig struct {
 	back   []uint64
 }
 
-// accPhase — φ потока по svphase.py: частота (max smpCnt + 1) и медиана, нс.
-type accPhase struct {
-	svID   string
-	rate   int
-	median float64
+// accSeg — участок φ потока по svphase2.py: ключ потока «svID src LAN»,
+// кадры первого и последнего отсчёта, число отсчётов, φ в мкс.
+type accSeg struct {
+	stream     string
+	start, end uint64
+	n          uint64
+	phi        float64
+}
+
+// accPhaseEv — событие SMPCNT0_PHASE по svphase2.py: серьёзность, кратность
+// периоду, интервалов сравнения, φ потока (подгруппы), медиана группы
+// и расхождение, мкс.
+type accPhaseEv struct {
+	sev             Severity
+	mult            bool
+	count           uint32
+	phi, group, dUs float64
 }
 
 // accCnt — вывод svcnt.py по файлу: дубли и шаги назад (номер кадра,
@@ -101,10 +113,13 @@ type accRef struct {
 	early map[string]int // svgap2.py: разрывов smpCnt в первые 50 мс
 	// breaks — svgaps.py: кадры разрывов smpCnt (кадр после разрыва).
 	breaks map[string]map[uint64]bool
-	phase  map[string][]accPhase
-	cnt    map[string]*accCnt
-	seq    map[string]accSeq
-	pairs  []accPair
+	// segs и phase — svphase2.py: участки φ и события по файлу; ключ
+	// события — svID, "" — раскол группы.
+	segs  map[string][]accSeg
+	phase map[string]map[string]accPhaseEv
+	cnt   map[string]*accCnt
+	seq   map[string]accSeq
+	pairs []accPair
 }
 
 // accLines читает строки файла эталона.
@@ -146,18 +161,21 @@ var (
 	reBigBack  = regexp.MustCompile(`^\s+TIME BACKWARDS at frame (\d+)$`)
 	reGaps     = regexp.MustCompile(`^(.*\.pcap) t=\S+ frame=(\d+) `)
 	reGap2     = regexp.MustCompile(`^(.*\.pcap) events=\d+ early\(<50ms\)=(\d+) `)
-	rePhase    = regexp.MustCompile(`^\s+(\S+)\s+rate=(\d+) .*median=([\d.]+)us`)
-	reCnt      = regexp.MustCompile(`^(.*\.pcap) (\S+) src=\S+ lan=\S+ dup=\[(.*?)\] back=\[(.*?)\] range=(\d+)$`)
-	reCntFmt   = regexp.MustCompile(`^(.*\.pcap) формат: lenbad=(\d+) nomis=(\d+) fsize=(\d+)$`)
-	reTriple   = regexp.MustCompile(`\((\d+), (\d+), (\d+)\)`)
+	reSeg      = regexp.MustCompile(`^  seg (\S+) (\S+) (\S+) start=(\d+) end=(\d+) n=(\d+) phi=(\S+)$`)
+	rePhaseEv  = regexp.MustCompile(
+		`^  ev (\S+) sev=([EW]) mult=([01]) split=([01]) count=(\d+) phi=(\S+) group=(\S+) d=(\S+)$`,
+	)
+	reCnt    = regexp.MustCompile(`^(.*\.pcap) (\S+) src=\S+ lan=\S+ dup=\[(.*?)\] back=\[(.*?)\] range=(\d+)$`)
+	reCntFmt = regexp.MustCompile(`^(.*\.pcap) формат: lenbad=(\d+) nomis=(\d+) fsize=(\d+)$`)
+	reTriple = regexp.MustCompile(`\((\d+), (\d+), (\d+)\)`)
 )
 
 func loadAccRef(t *testing.T) *accRef {
 	t.Helper()
 	r := &accRef{
 		big: map[string]*accBig{}, early: map[string]int{}, breaks: map[string]map[uint64]bool{},
-		phase: map[string][]accPhase{},
-		cnt:   map[string]*accCnt{}, seq: map[string]accSeq{},
+		segs: map[string][]accSeg{}, phase: map[string]map[string]accPhaseEv{},
+		cnt: map[string]*accCnt{}, seq: map[string]accSeq{},
 	}
 	var cur string
 	for _, l := range accLines(t, "svbig.txt") {
@@ -188,13 +206,31 @@ func loadAccRef(t *testing.T) *accRef {
 			r.breaks[m[1]][uint64(atoi(t, m[2]))] = true //nolint:gosec // номер кадра > 0
 		}
 	}
-	for _, l := range accLines(t, "svphase.txt") {
+	for _, l := range accLines(t, "svphase2.txt") {
 		if name, ok := strings.CutPrefix(l, "== "); ok {
 			cur = name
+			r.phase[cur] = map[string]accPhaseEv{}
 			continue
 		}
-		if m := rePhase.FindStringSubmatch(l); m != nil {
-			r.phase[cur] = append(r.phase[cur], accPhase{m[1], atoi(t, m[2]), atof(t, m[3]) * 1e3})
+		if m := reSeg.FindStringSubmatch(l); m != nil {
+			r.segs[cur] = append(r.segs[cur], accSeg{
+				stream: m[1] + " " + m[2] + " " + m[3],
+				start:  uint64(atoi(t, m[4])), end: uint64(atoi(t, m[5])), n: uint64(atoi(t, m[6])), //nolint:gosec // > 0
+				phi: atof(t, m[7]),
+			})
+		} else if m := rePhaseEv.FindStringSubmatch(l); m != nil {
+			id := m[1]
+			if m[4] == "1" {
+				id = ""
+			}
+			sev := Warning
+			if m[2] == "E" {
+				sev = Error
+			}
+			r.phase[cur][id] = accPhaseEv{
+				sev: sev, mult: m[3] == "1", count: uint32(atoi(t, m[5])), //nolint:gosec // мало
+				phi: atof(t, m[6]), group: atof(t, m[7]), dUs: atof(t, m[8]),
+			}
 		}
 	}
 	cntOf := func(f string) *accCnt {
@@ -237,7 +273,7 @@ func loadAccRef(t *testing.T) *accRef {
 		r.pairs = append(r.pairs, p)
 	}
 	if len(r.big) != 71 || len(r.phase) != 71 || len(r.pairs) != 23 {
-		t.Fatalf("эталон неполон: svbig %d файлов, svphase %d, пар %d", len(r.big), len(r.phase), len(r.pairs))
+		t.Fatalf("эталон неполон: svbig %d файлов, svphase2 %d, пар %d", len(r.big), len(r.phase), len(r.pairs))
 	}
 	return r
 }
@@ -266,55 +302,13 @@ var accJitter = map[string]int{
 	"xun.pcap":      8,
 }
 
-// accPhaseWant — ожидаемое событие φ по группе.
-type accPhaseWant struct {
-	sev  Severity
-	mult bool
-}
+// accPhaseTol — допуск сверки φ с svphase2.py, мкс: медиана Go — по
+// гистограмме с корзиной 1 мкс (середина корзины), pyref — точная.
+const accPhaseTol = 3.0
 
-// accPhaseVerdicts применяет правило SMPCNT0_PHASE [02, 3.4], [PLAN,
-// уточнения п. 6] к медианам φ svphase.py: опорное значение — нижняя
-// медиана φ файла, размах — max − min; E — размах > PhaseError
-// и |d| > PhaseError/2; W — размах > PhaseWarn и |d| > PhaseWarn/2 или
-// |d| не меньше периода отсчёта (с допуском PhasePeriodTol — допуск п. 6 не
-// задаёт, это толкование); «кратно периоду» (k ≥ 1, допуск PhasePeriodTol)
-// — только флаг. split — симметричный раскол группы
-// (E у половины потоков): одно событие на файл.
-//
-// svphase.py считает медиану по файлу целиком, а п. 6 — по участкам между
-// разрывами; сдвиг φ на секундной паузе на дампах доходит до 1,1 мс, и у
-// потоков с паузой медиана по файлу смещена. Поэтому вердикт сверяется
-// только для файлов без секундных пауз (accPhaseExact).
-func accPhaseVerdicts(cfg *Config, ph []accPhase) (out map[string]accPhaseWant, split bool) {
-	out = map[string]accPhaseWant{}
-	if len(ph) < 2 {
-		return out, false
-	}
-	wrap := func(d float64) float64 { return d - 1e9*math.Round(d/1e9) }
-	vals := make([]float64, len(ph))
-	for i, p := range ph {
-		vals[i] = ph[0].median + wrap(p.median-ph[0].median)
-	}
-	s := slices.Sorted(slices.Values(vals))
-	m, spread := s[(len(s)-1)/2], s[len(s)-1]-s[0]
-	perr, pwarn := float64(cfg.PhaseError.Nanoseconds()), float64(cfg.PhaseWarn.Nanoseconds())
-	var e int
-	for i, p := range ph {
-		ad := math.Abs(vals[i] - m)
-		period := 1e9 / float64(p.rate)
-		k := math.Round(ad / period)
-		tol := float64(cfg.PhasePeriodTol.Nanoseconds())
-		mult := k >= 1 && math.Abs(ad-k*period) <= tol
-		switch {
-		case spread > perr && ad > perr/2:
-			out[p.svID] = accPhaseWant{Error, mult}
-			e++
-		case spread > pwarn && ad > pwarn/2, ad >= period-tol:
-			out[p.svID] = accPhaseWant{Warning, mult}
-		default:
-		}
-	}
-	return out, 2*e == len(ph)
+// accStreamName — ключ потока как в svphase2.py: «svID src LAN».
+func accStreamName(m *StreamMetrics) string {
+	return m.Key.SvID + " " + net.HardwareAddr(m.Key.Src[:]).String() + " " + m.Source.LAN.String()
 }
 
 func TestRealDumpsAcceptance(t *testing.T) {
@@ -353,6 +347,10 @@ func TestRealDumpsAcceptance(t *testing.T) {
 					got = append(got, key{ev.Code, ev.Stream.SvID, ev.EndFrame})
 					if ev.Seconds != 1 || ev.Count != 1 {
 						t.Errorf("%s %s кадр %d: N %d, Count %d", f, ev.Stream.SvID, ev.EndFrame, ev.Seconds, ev.Count)
+					}
+					// φ до и после паузы — атрибуты паузы [PLAN, уточнения п. 6].
+					if !ev.HasPhase {
+						t.Errorf("%s %s кадр %d: нет φ до и после паузы", f, ev.Stream.SvID, ev.EndFrame)
 					}
 					if ev.Code == CodePublisherPause {
 						pp++
@@ -412,41 +410,79 @@ func TestRealDumpsAcceptance(t *testing.T) {
 		}
 	})
 
+	// φ по участкам между разрывами и сравнение групп [PLAN, уточнения
+	// п. 6] — по svphase2.py: участки каждого потока (кадры, число отсчётов,
+	// φ), события по файлу и потоку (серьёзность, кратность, число
+	// интервалов, φ потока, группы и расхождение).
 	t.Run("фаза φ", func(t *testing.T) {
-		t.Skip(skipPhase)
-		var group, mult int
-		var approx int
-		for _, f := range files {
-			if !accPhaseExact(&cfg, ref, f) {
-				approx++
-				continue
+		var nw, ne, nmult, nsplit, nsegs int
+		near := func(a int64, b float64) bool { return math.Abs(float64(a)/1e3-b) <= accPhaseTol }
+		cmpSeg := func(a, b accSeg) int {
+			if c := strings.Compare(a.stream, b.stream); c != 0 {
+				return c
 			}
-			want, split := accPhaseVerdicts(&cfg, ref.phase[f])
-			evs := eventsByCode(results[f])[CodeSmpCnt0Phase]
-			got := map[string]accPhaseWant{}
-			for _, ev := range evs {
-				// Скачки φ на дампах — только на секундных паузах: атрибут
-				// паузы, не событие [PLAN, уточнения п. 6].
+			return int(a.start) - int(b.start) //nolint:gosec // номера кадров малы
+		}
+		for _, f := range files {
+			res := results[f]
+			var segs []accSeg
+			for i := range res.Streams {
+				m := &res.Streams[i]
+				for _, sg := range m.Phase.Segments {
+					segs = append(segs, accSeg{
+						accStreamName(m), sg.StartFrame, sg.EndFrame, sg.Samples,
+						float64(sg.Median) / 1e3,
+					})
+				}
+			}
+			want := slices.SortedFunc(slices.Values(ref.segs[f]), cmpSeg)
+			slices.SortFunc(segs, cmpSeg)
+			if len(segs) != len(want) {
+				t.Errorf("%s: участков φ %d, по svphase2.py %d", f, len(segs), len(want))
+			}
+			for i := range min(len(segs), len(want)) {
+				g, w := segs[i], want[i]
+				if g.stream != w.stream || g.start != w.start || g.end != w.end || g.n != w.n ||
+					math.Abs(g.phi-w.phi) > accPhaseTol {
+					t.Errorf("%s: участок %+v, по svphase2.py %+v", f, g, w)
+				}
+			}
+			nsegs += len(segs)
+
+			got := map[string]Event{}
+			for _, ev := range eventsByCode(res)[CodeSmpCnt0Phase] {
+				// Скачки φ на дампах — только на паузах: атрибут паузы, не
+				// событие [PLAN, уточнения п. 6].
 				if ev.Flags.Has(FlagPhaseJump) {
 					t.Errorf("%s %s: скачок φ", f, ev.Stream.SvID)
 					continue
 				}
-				got[ev.Stream.SvID] = accPhaseWant{ev.Severity, ev.Flags.Has(FlagSamplePeriodMultiple)}
-			}
-			if split {
-				if len(evs) != 1 || evs[0].Severity != Error {
-					t.Errorf("%s: две группы MU — ожидается одно событие E, есть %v", f, got)
+				if _, dup := got[ev.Stream.SvID]; dup {
+					t.Errorf("%s %s: второе событие φ", f, ev.Stream.SvID)
 				}
-				group++
-				continue
+				got[ev.Stream.SvID] = ev
 			}
-			if !maps.Equal(got, want) {
-				t.Errorf("%s: SMPCNT0_PHASE %v, по svphase.py %v", f, got, want)
+			if len(got) != len(ref.phase[f]) {
+				t.Errorf("%s: SMPCNT0_PHASE у %v, по svphase2.py у %d потоков", f,
+					slices.Sorted(maps.Keys(got)), len(ref.phase[f]))
 			}
-			for _, w := range want {
-				group++
+			for id, w := range ref.phase[f] {
+				ev, ok := got[id]
+				if !ok || ev.Severity != w.sev || ev.Flags.Has(FlagSamplePeriodMultiple) != w.mult ||
+					ev.Count != w.count || !near(ev.Before, w.phi) || !near(ev.After, w.group) || !near(ev.Dt, w.dUs) {
+					t.Errorf("%s %q: %s %v count %d φ %d группа %d d %d; по svphase2.py %+v", f, id,
+						ev.Severity, ev.Flags.Names(), ev.Count, ev.Before, ev.After, ev.Dt, w)
+				}
+				switch {
+				case id == "":
+					nsplit++
+				case w.sev == Error:
+					ne++
+				default:
+					nw++
+				}
 				if w.mult {
-					mult++
+					nmult++
 				}
 			}
 		}
@@ -467,8 +503,8 @@ func TestRealDumpsAcceptance(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("SMPCNT0_PHASE по группе %d (из них кратно периоду %d); файлов с паузами без эталона φ по участкам %d",
-			group, mult, approx)
+		t.Logf("SMPCNT0_PHASE: W %d, E %d, раскол группы %d (кратно периоду %d); участков φ %d",
+			nw, ne, nsplit, nmult, nsegs)
 	})
 
 	t.Run("метки времени назад", func(t *testing.T) {
@@ -520,43 +556,21 @@ func TestRealDumpsAcceptance(t *testing.T) {
 		}
 	})
 
-	// Полная сводка кодов по файлам. Коды, число которых меняют уточнения
-	// п. 6, 8, 9, сверяются отдельным подтестом.
-	pending := []Code{CodeSmpCnt0Phase, CodePRPSeqGap, CodeCaptureLoss, CodeSmpCntGap}
-	summary := func(t *testing.T, codes func(Code) bool) {
-		t.Helper()
-		total := map[Code]uint64{}
-		for _, f := range files {
-			res := results[f]
-			want := accExpectedCounts(&cfg, ref, f)
-			for c := Code(1); c < numCodes; c++ {
-				if !codes(c) {
-					continue
-				}
-				got := res.Counts[c]
-				if c == CodeTimeJitter {
-					got = uint64(len(eventsByCode(res)[c]))
-				}
-				if got != want[c] && want[c] != accUnknown {
-					t.Errorf("%s: %s %d, ожидается %d", f, c, got, want[c])
-				}
-				total[c] += got
-			}
-		}
-		var parts []string
-		for c := Code(1); c < numCodes; c++ {
-			if total[c] > 0 {
-				parts = append(parts, c.String()+" "+strconv.FormatUint(total[c], 10))
-			}
-		}
-		t.Logf("сводка по 71 файлу: %s", strings.Join(parts, ", "))
-	}
+	// Полная сводка событий по кодам по каждому файлу — таблица ожиданий
+	// accExpectedCounts, выведенная из эталонов pyref.
 	t.Run("сводка кодов", func(t *testing.T) {
-		summary(t, func(c Code) bool { return !slices.Contains(pending, c) })
-	})
-	t.Run("сводка кодов по уточнениям п. 6, 8, 9", func(t *testing.T) {
-		t.Skip(skipPhase + "; " + skipOneEvent + "; " + skipStart)
-		summary(t, func(c Code) bool { return slices.Contains(pending, c) })
+		var total [NumCodes]uint64
+		for _, f := range files {
+			got := accCounts(results[f])
+			if want := accExpectedCounts(&cfg, ref, f); got != want {
+				t.Errorf("%s: %s, ожидается %s", f, accCountsString(&got), accCountsString(&want))
+			}
+			for c := range got {
+				total[c] += got[c]
+			}
+			t.Logf("%s: %s", f, accCountsString(&got))
+		}
+		t.Logf("сводка по 71 файлу: %s", accCountsString(&total))
 	})
 
 	// Объединённый поток пар eth0/eth1: отсчёты в обеих LAN и только в одной
@@ -610,22 +624,50 @@ func TestRealDumpsAcceptance(t *testing.T) {
 			}
 		}
 	})
-}
 
-// accUnknown — число событий кода по эталону не определено.
-const accUnknown = ^uint64(0)
-
-// accPhaseExact сообщает, точен ли эталон φ svphase.py (медиана по файлу)
-// для правила п. 6 (φ по участкам между разрывами): в файле нет секундных
-// пауз, участок один. Для файлов с паузами эталон по участкам pyref пока не
-// считает (svphase.py по участкам между паузами svbig.py — открытый вопрос).
-func accPhaseExact(cfg *Config, ref *accRef, f string) bool {
-	for _, p := range ref.big[f].pauses {
-		if p.wholeSecond(cfg) {
-			return false
+	// Сводка кодов пар eth0/eth1 и троек eth0/eth1/prp0 одного захвата:
+	// объединённый поток событий не даёт (на дампах нет PRP_LAN_MISSING вне
+	// первых 50 мс), остальные группы ведутся по файлам — сводка равна сумме
+	// ожиданий по файлам.
+	t.Run("пары и тройки: сводка кодов", func(t *testing.T) {
+		check := func(res *Result, paths ...string) [NumCodes]uint64 {
+			var want [NumCodes]uint64
+			for _, f := range paths {
+				w := accExpectedCounts(&cfg, ref, f)
+				for c := range w {
+					want[c] += w[c]
+				}
+			}
+			got := accCounts(res)
+			if got != want {
+				t.Errorf("%v: %s, ожидается %s", paths, accCountsString(&got), accCountsString(&want))
+			}
+			return got
 		}
-	}
-	return true
+		var pairTotal, tripleTotal [NumCodes]uint64
+		var triples int
+		for i, p := range ref.pairs {
+			got := check(pairs[i], p.Eth0, p.Eth1)
+			for c := range got {
+				pairTotal[c] += got[c]
+			}
+			prp0 := strings.Replace(p.Eth0, "eth0_", "prp0_", 1)
+			if _, ok := ref.big[prp0]; !ok {
+				continue
+			}
+			triples++
+			got = check(runReal(t, cfg, p.Eth0, p.Eth1, prp0), p.Eth0, p.Eth1, prp0)
+			for c := range got {
+				tripleTotal[c] += got[c]
+			}
+		}
+		// Пар eth0/eth1 с prp0 того же захвата на дампах 22.
+		if triples != 22 {
+			t.Errorf("троек %d, ожидается 22", triples)
+		}
+		t.Logf("сводка по %d парам: %s", len(ref.pairs), accCountsString(&pairTotal))
+		t.Logf("сводка по %d тройкам: %s", triples, accCountsString(&tripleTotal))
+	})
 }
 
 // accSeqGaps — PRP_SEQ_GAP файла по уточнению п. 8: разрывы SeqNr svprp.py
@@ -657,14 +699,7 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 		}
 	}
 	w[CodeCaptureLoss] = uint64(ref.early[f]) //nolint:gosec // ≥ 0
-	verdicts, split := accPhaseVerdicts(cfg, ref.phase[f])
-	w[CodeSmpCnt0Phase] = uint64(len(verdicts))
-	if split {
-		w[CodeSmpCnt0Phase] = 1
-	}
-	if !accPhaseExact(cfg, ref, f) {
-		w[CodeSmpCnt0Phase] = accUnknown
-	}
+	w[CodeSmpCnt0Phase] = uint64(len(ref.phase[f]))
 	w[CodeCaptureTimeBack] = uint64(len(ref.big[f].back))
 	if c := ref.cnt[f]; c != nil {
 		w[CodeDuplicate] = uint64(len(c.dups))
@@ -683,4 +718,26 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 	w[CodePRPSeqGap] = accSeqGaps(ref, f)
 	w[CodeTimeJitter] = uint64(accJitter[f]) //nolint:gosec // ≥ 0
 	return w
+}
+
+// accCounts — Counts результата, TIME_JITTER — числом событий (окон
+// агрегации), как в accExpectedCounts.
+func accCounts(res *Result) [NumCodes]uint64 {
+	c := res.Counts
+	c[CodeTimeJitter] = uint64(len(eventsByCode(res)[CodeTimeJitter]))
+	return c
+}
+
+// accCountsString — ненулевые счётчики кодов: «CODE n, …».
+func accCountsString(c *[NumCodes]uint64) string {
+	var parts []string
+	for k := Code(1); k < numCodes; k++ {
+		if c[k] > 0 {
+			parts = append(parts, k.String()+" "+strconv.FormatUint(c[k], 10))
+		}
+	}
+	if len(parts) == 0 {
+		return "нет событий"
+	}
+	return strings.Join(parts, ", ")
 }

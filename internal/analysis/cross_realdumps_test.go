@@ -36,10 +36,10 @@ func TestRealDumpsPhase(t *testing.T) {
 		sev   Severity
 		flags EventFlags
 	}
+	// dump (1).pcap — раскол 4/4: одно событие файла без потока [PLAN,
+	// уточнения п. 6]; полная сверка по участкам — приёмка (svphase2.py).
 	accept := map[string]map[string]want{
-		"dump (1).pcap": {
-			"AME1": {Error, 0}, "AME2": {Error, 0}, "AME3": {Error, 0}, "AME4": {Error, 0},
-		},
+		"dump (1).pcap": {"": {Error, 0}},
 		"dumps/eth0_dump_23_36_29_29-10-2022.pcap": {
 			"AMU6": {Warning, FlagSamplePeriodMultiple}, "AMU9": {Warning, FlagSamplePeriodMultiple},
 		},

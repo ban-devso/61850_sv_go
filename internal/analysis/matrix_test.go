@@ -15,21 +15,6 @@ import (
 // событие совпадает ровно с одной ожидаемой записью (код, источник, поток),
 // у записи — ровно n событий с заданной серьёзностью, флагами и атрибутами.
 
-// Отложенные уточнения правил [PLAN, «Уточнения правил»]: строки матрицы
-// и подтесты приёмки, зависящие от них, написаны по новым правилам
-// и пропускаются до реализации.
-const (
-	skipPhase    = "ждёт реализации уточнений п. 6 (φ по участкам, W от 1 периода)"
-	skipOneEvent = "ждёт реализации уточнений п. 8 (одно явление — одно событие)"
-	skipStart    = "ждёт реализации уточнений п. 9 (одиночный разрыв в начале — CAPTURE_LOSS)"
-)
-
-// pending помечает строку как ждущую реализации уточнения why.
-func pending(why string, r mxRow) mxRow {
-	r.skip = why
-	return r
-}
-
 // mxEv — ожидаемые события одного вида.
 type mxEv struct {
 	code Code
@@ -389,8 +374,8 @@ func mxMatrix() []mxRow {
 		prpRow("сдвиг φ +200 мкс: prp0", vLRE, c, defs(mxShift(200*time.Microsecond))),
 		prpRow("сдвиг φ +1,3 мс: prp0", vLRE, c, defs(mxShift(1300*time.Microsecond)),
 			ev(CodeTimeJitter, sFile).cnt(1), ev(CodeSmpCnt0Phase, sFile).fl(FlagPhaseJump)),
-		pending(skipPhase, prpRow("сдвиг φ +1,3 мс: eth0", vEth0, c, defs(mxShift(1300*time.Microsecond)),
-			ev(CodePublisherPause, sEth0).lost(0, 5, 0, 0))),
+		prpRow("сдвиг φ +1,3 мс: eth0", vEth0, c, defs(mxShift(1300*time.Microsecond)),
+			ev(CodePublisherPause, sEth0).lost(0, 5, 0, 0)),
 		prpRow("сдвиг φ +1,5 мс (6 периодов): prp0", vLRE, c, defs(mxShift(1500*time.Microsecond)),
 			ev(CodeTimeJitter, sFile).cnt(1),
 			ev(CodeSmpCnt0Phase, sFile).fl(FlagPhaseJump|FlagSamplePeriodMultiple)),
@@ -452,13 +437,13 @@ func mxMatrix() []mxRow {
 			us(884), us(872), us(886), us(884), us(881), us(381), us(877), us(886), us(376), us(884)),
 			ev(CodeSmpCnt0Phase, sFile).id("MU6").fl(FlagSamplePeriodMultiple),
 			ev(CodeSmpCnt0Phase, sFile).id("MU9").fl(FlagSamplePeriodMultiple)),
-		pending(skipPhase, oneFile("φ: две группы MU 4/4 на 35 мс (4800/2)", phaseFile(4800, 2,
+		oneFile("φ: две группы MU 4/4 на 35 мс (4800/2)", phaseFile(4800, 2,
 			us(871_166.9), us(871_159.1), us(871_160.3), us(871_179.3),
 			us(836_097.7), us(836_104.4), us(836_038.6), us(836_045.5)),
-			ev(CodeSmpCnt0Phase, sFile).err())),
-		pending(skipPhase, oneFile("φ: 1 период + 40 мкс — W без кратности", phaseFile(4000, 1,
+			ev(CodeSmpCnt0Phase, sFile).err()),
+		oneFile("φ: 1 период + 40 мкс — W без кратности", phaseFile(4000, 1,
 			us(500), us(500), us(790)),
-			ev(CodeSmpCnt0Phase, sFile).id("MU3").fl(0))),
+			ev(CodeSmpCnt0Phase, sFile).id("MU3").fl(0)),
 	)
 
 	// --- Задержка кадра без потерь по счётчику [PLAN, уточнения п. 7]:
@@ -472,9 +457,9 @@ func mxMatrix() []mxRow {
 				Kind: svtest.DefectPhaseShift, At: 4000, Dur: 1300*time.Microsecond - frameDt4800,
 			}),
 			ev(CodeTimeJitter, sFile).cnt(1)),
-		pending(skipPhase, oneFile("задержка кадра 0,5 с (4000/1)",
+		oneFile("задержка кадра 0,5 с (4000/1)",
 			svtest.Generate(rateStream(4000, 1, 0, 12000), mxShift(500*time.Millisecond-250*time.Microsecond)),
-			ev(CodeStreamLost, sFile).lost(0, 1999, 0, 0))),
+			ev(CodeStreamLost, sFile).lost(0, 1999, 0, 0)),
 	)
 
 	// --- Формат [02, 3.1, 3.4]. Кадр с SV_LENGTH_BAD не разбирается,

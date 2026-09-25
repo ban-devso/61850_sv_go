@@ -8,7 +8,7 @@ import (
 	"github.com/ban-devso/61850_sv_go/internal/svtest"
 )
 
-// SMPCNT0_PHASE [02, 3.4], [05, 11.5], [PLAN 2.4, уточнения п. 3–4].
+// SMPCNT0_PHASE [02, 3.4], [05, 11.5], [PLAN 2.4, уточнения п. 3, 6].
 
 // phaseStreamCfg — поток i без RCT с частотой rate, noASDU n и задержкой
 // delay (φ = delay mod 1 с), 3 с, джиттер ±30 мкс.
@@ -68,12 +68,12 @@ func TestPhase(t *testing.T) {
 			pkts: phaseFile(4000, 1, us(999_900), us(100), us(999_950)),
 		},
 		{
+			// Симметричный раскол 4/4 — одно событие на файл без потока
+			// [PLAN, уточнения п. 6].
 			name: "две группы MU 871 и 836 мс (4800/2) — E",
 			pkts: phaseFile(4800, 2, us(871_166.9), us(871_159.1), us(871_160.3), us(871_179.3),
 				us(836_097.7), us(836_104.4), us(836_038.6), us(836_045.5)),
-			want: map[string]phaseWant{
-				"MU1": {Error, 0}, "MU2": {Error, 0}, "MU3": {Error, 0}, "MU4": {Error, 0},
-			},
+			want:  map[string]phaseWant{"": {Error, 0}},
 			codes: []Code{CodeSmpCnt0Phase},
 		},
 		{
@@ -93,8 +93,16 @@ func TestPhase(t *testing.T) {
 			codes: []Code{CodeSmpCnt0Phase},
 		},
 		{
-			name: "1 период + 40 мкс — вне допуска",
-			pkts: phaseFile(4000, 1, us(500), us(500), us(790)),
+			// W от 1 периода отсчёта, кратность вне допуска — без флага
+			// [PLAN, уточнения п. 6].
+			name:  "1 период + 40 мкс — W без кратности",
+			pkts:  phaseFile(4000, 1, us(500), us(500), us(790)),
+			want:  map[string]phaseWant{"MU3": {Warning, 0}},
+			codes: []Code{CodeSmpCnt0Phase},
+		},
+		{
+			name: "меньше периода без допуска: 200 мкс",
+			pkts: phaseFile(4000, 1, us(500), us(500), us(700)),
 		},
 		{
 			name:  "размах 1,63 мс не кратно — W",
@@ -179,7 +187,7 @@ func TestPhaseSync(t *testing.T) {
 	if n := res.Counts[CodeSmpCnt0Phase]; n != 1 {
 		t.Errorf("SMPCNT0_PHASE: %d, ожидается 1 (MU4)", n)
 	}
-	if m := mustStream(t, res, "MU3", Source{}); m.Phase != (PhaseMetrics{}) {
+	if m := mustStream(t, res, "MU3", Source{}); m.Phase.Samples != 0 || m.Phase.Segments != nil {
 		t.Errorf("MU3 без синхронизации: φ %+v", m.Phase)
 	}
 	if m := mustStream(t, res, "MU4", Source{}); m.Phase.Samples != 6000 {
@@ -208,9 +216,18 @@ func TestPhaseJump(t *testing.T) {
 		},
 		{"секундная пауза", []svtest.Defect{{Kind: svtest.DefectPause, At: 5300, Dur: time.Second}}, 0, 0},
 		{
+			// φ 999 мс + 2,1 мс → 1,1 мс; задержка кадра 2,35 мс ≤ 10·Δt —
+			// джиттер, не разрыв: скачок внутри участка.
 			"сдвиг через границу секунды",
-			[]svtest.Defect{{Kind: svtest.DefectPhaseShift, At: 9000, Dur: us(3100)}},
+			[]svtest.Defect{{Kind: svtest.DefectPhaseShift, At: 9000, Dur: us(2100)}},
 			1, 0,
+		},
+		{
+			// Задержка 3,35 мс > 10·Δt — STREAM_LOST: скачок φ на разрыве —
+			// атрибут события разрыва, не SMPCNT0_PHASE [PLAN, уточнения п. 6].
+			"сдвиг 3,1 мс на разрыве потока",
+			[]svtest.Defect{{Kind: svtest.DefectPhaseShift, At: 9000, Dur: us(3100)}},
+			0, 0,
 		},
 	}
 	for _, tt := range tests {
@@ -241,4 +258,68 @@ func TestPhaseJump(t *testing.T) {
 			}
 		})
 	}
+}
+
+// TestPhaseSegments: φ по участкам между разрывами [PLAN, уточнения п. 6]:
+// сдвиг φ на секундной паузе — атрибут паузы (PhaseBefore/PhaseAfter), не
+// SMPCNT0_PHASE; группы сравниваются на общих участках, событие потока
+// на файл одно с числом интервалов в Count.
+func TestPhaseSegments(t *testing.T) {
+	const at = 6000
+	pause := svtest.Defect{Kind: svtest.DefectPause, At: at, Dur: time.Second}
+	shift := svtest.Defect{Kind: svtest.DefectPhaseShift, At: at, Dur: -us(500)}
+	gen := func(delays []time.Duration, defects map[int][]svtest.Defect) []svtest.Packet {
+		streams := make([][]svtest.Packet, len(delays))
+		for i, d := range delays {
+			c := phaseStreamCfg(i, 4000, 1, d)
+			c.Frames = 12000
+			streams[i] = svtest.Generate(c, defects[i]...)
+		}
+		return svtest.Mix(streams...)
+	}
+	near := func(got int64, want time.Duration) bool { return abs64(got-want.Nanoseconds()) <= 3000 }
+
+	t.Run("сдвиг на паузе — атрибут паузы", func(t *testing.T) {
+		res := run(t, DefaultConfig(), gen([]time.Duration{us(880)}, map[int][]svtest.Defect{0: {pause, shift}}))
+		wantCodes(t, res, CodeWholeSecondSkip)
+		ev := eventsByCode(res)[CodeWholeSecondSkip][0]
+		if !ev.HasPhase || !near(ev.PhaseBefore, us(880)) || !near(ev.PhaseAfter, us(380)) {
+			t.Errorf("φ паузы: %v %d → %d, ожидается 880 → 380 мкс", ev.HasPhase, ev.PhaseBefore, ev.PhaseAfter)
+		}
+		m := mustStream(t, res, "MU1", Source{})
+		if len(m.Phase.Segments) != 2 || !near(m.Phase.Segments[0].Median, us(880)) ||
+			!near(m.Phase.Segments[1].Median, us(380)) || m.Phase.Segments[1].StartFrame != at+1 {
+			t.Errorf("участки φ %+v", m.Phase.Segments)
+		}
+		if n := m.Phase.Segments[0].Samples + m.Phase.Segments[1].Samples; n != m.Phase.Samples {
+			t.Errorf("отсчётов участков %d, потока %d", n, m.Phase.Samples)
+		}
+	})
+	t.Run("поток сдвинулся после паузы — W на втором участке", func(t *testing.T) {
+		res := run(t, DefaultConfig(), gen(repeat(3, us(880)), map[int][]svtest.Defect{
+			0: {pause}, 1: {pause}, 2: {pause, shift},
+		}))
+		evs := eventsByCode(res)[CodeSmpCnt0Phase]
+		if len(evs) != 1 {
+			t.Fatalf("SMPCNT0_PHASE: %+v, ожидается одно у MU3", evs)
+		}
+		ev := evs[0]
+		if ev.Stream.SvID != "MU3" || ev.Severity != Warning || ev.Flags != FlagSamplePeriodMultiple ||
+			ev.Count != 1 || !near(ev.Before, us(380)) || !near(ev.After, us(880)) || !near(ev.Dt, -us(500)) {
+			t.Errorf("событие %+v", ev)
+		}
+		m := mustStream(t, res, "MU3", Source{})
+		if len(m.Phase.Segments) != 2 || ev.StartTS < m.Phase.Segments[1].StartTS {
+			t.Errorf("событие начинается до паузы: %d, участки %+v", ev.StartTS, m.Phase.Segments)
+		}
+	})
+	t.Run("отклонение на двух участках — одно событие", func(t *testing.T) {
+		res := run(t, DefaultConfig(), gen([]time.Duration{us(880), us(880), us(380)}, map[int][]svtest.Defect{
+			0: {pause}, 1: {pause}, 2: {pause},
+		}))
+		evs := eventsByCode(res)[CodeSmpCnt0Phase]
+		if len(evs) != 1 || evs[0].Stream.SvID != "MU3" || evs[0].Count != 2 {
+			t.Errorf("SMPCNT0_PHASE: %+v, ожидается одно у MU3 с Count 2", evs)
+		}
+	})
 }

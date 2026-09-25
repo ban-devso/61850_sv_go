@@ -147,7 +147,7 @@ type StreamMetrics struct {
 	Timing  TimingMetrics  // gap.go, timing.go
 	Sync    SyncMetrics    // sync.go
 	PRP     PRPMetrics     // prp.go
-	Phase   PhaseMetrics   // cross.go
+	Phase   PhaseMetrics   // phase.go
 	Capture CaptureMetrics // cross.go
 }
 
@@ -194,9 +194,8 @@ type Result struct {
 //  7. Межпотоковые: e.crossOnFileFrame (cross.go) с водяным знаком файла.
 //
 // Finish: prpFinish → завершение прогрева всех потоков → prpHoldFinish →
-// counterFinish →
-// timingFinish → syncFinish → phaseFinish → crossFinish → sinkFinish →
-// сборка метрик.
+// counterFinish → timingFinish → syncFinish → phaseFinish → crossFinish →
+// phaseAttrs → sinkFinish → сборка метрик.
 type Engine struct {
 	cfg   Config
 	files []*fileState
@@ -396,6 +395,7 @@ func (e *Engine) Finish() *Result {
 	e.syncFinish()
 	e.phaseFinish()
 	e.crossFinish()
+	e.phaseAttrs()
 	e.sinkFinish()
 
 	res := &Result{
