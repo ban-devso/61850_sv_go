@@ -330,8 +330,9 @@
                 </div>
                 <div role="gridcell">
                   <span class="code">{e.code}</span><span class="sub" title={codeTitle(e.code)}
-                    >{#if e.channel}<span class="ch">канал {e.channel}</span> ·
-                    {/if}{codeTitle(e.code)}</span
+                    >{#if e.channel}<span class="ch">канал {e.channel}</span>{" · "}{/if}{codeTitle(
+                      e.code,
+                    )}</span
                   >
                 </div>
                 <div role="gridcell">
