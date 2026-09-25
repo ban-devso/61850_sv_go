@@ -183,4 +183,9 @@ func TestDefaultConfigValid(t *testing.T) {
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)
 	}
+	// Лимит событий [PLAN, уточнения п. 15]: 1 млн событий ≈ 317 МБ —
+	// больше предела RSS.
+	if c.MaxEvents != 200_000 {
+		t.Errorf("MaxEvents %d, ожидается 200 000", c.MaxEvents)
+	}
 }

@@ -52,7 +52,9 @@ type Config struct {
 	PhaseWindow time.Duration `yaml:"phase_window"`
 
 	// MaxEvents — лимит событий в памяти; сверх него ведутся только
-	// счётчики и выставляется флаг переполнения [PLAN 2.5].
+	// счётчики и выставляется флаг переполнения [PLAN 2.5]. 200 000 —
+	// [PLAN, уточнения п. 15]: 1 млн событий занимает ~317 МБ, больше
+	// предела RSS.
 	MaxEvents int `yaml:"max_events"`
 
 	// SMPCNT_BACK: перезапуск MU — smpCnt после шага назад не больше
@@ -102,7 +104,7 @@ func DefaultConfig() Config {
 		PhaseError:  10 * time.Millisecond, // [02, 3.4]
 		PhaseWindow: time.Second,           // [PLAN 2.4]
 
-		MaxEvents: 1_000_000, // [PLAN 2.5]
+		MaxEvents: 200_000, // [PLAN, уточнения п. 15]
 
 		SmpCntRestartMax: 10 * time.Millisecond, // [02, 3.4], эвристика
 
