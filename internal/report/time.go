@@ -80,9 +80,10 @@ func newZone(loc *time.Location, ts int64) Zone {
 	}
 }
 
-// String — «Europe/Moscow (MSK, UTC+03:00)», для шапки отчёта.
+// String — «Europe/Moscow (MSK, UTC+03:00)», «UTC (UTC+00:00)», для шапки
+// отчёта.
 func (z Zone) String() string {
-	if z.Abbrev == z.Offset {
+	if z.Abbrev == z.Offset || z.Abbrev == z.Name {
 		return z.Name + " (UTC" + z.Offset + ")"
 	}
 	return z.Name + " (" + z.Abbrev + ", UTC" + z.Offset + ")"

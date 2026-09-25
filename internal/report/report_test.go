@@ -190,6 +190,18 @@ func TestTime(t *testing.T) {
 	if z := newTime(0, time.UTC); !z.IsZero() || z.String() != "" || z.RFC3339() != "" || z.Text() != "" {
 		t.Errorf("нулевое время %q", z.String())
 	}
+	for _, tt := range []struct {
+		z    Zone
+		want string
+	}{
+		{newZone(time.UTC, ts), "UTC (UTC+00:00)"},
+		{newZone(msk(t), ts), "Europe/Moscow (MSK, UTC+03:00)"},
+		{Zone{Name: "Asia/Dubai", Abbrev: "+04:00", Offset: "+04:00"}, "Asia/Dubai (UTC+04:00)"},
+	} {
+		if got := tt.z.String(); got != tt.want {
+			t.Errorf("пояс %q, ожидается %q", got, tt.want)
+		}
+	}
 }
 
 // TestCounts: итог по серьёзности учитывает серьёзность событий, а не только
