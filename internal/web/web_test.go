@@ -611,6 +611,8 @@ func TestSPA(t *testing.T) {
 	}
 
 	t.Run("заглушка без сборки", func(t *testing.T) {
+		// встроенный dist зависит от task web-build: подменяем пустой сборкой
+		ts.s.spa = fstest.MapFS{".gitkeep": {}}
 		for _, p := range []string{"/", "/streams/3", "/.gitkeep"} {
 			code, hdr, body := get(p)
 			if code != http.StatusOK || !strings.Contains(body, "task web-build") ||
