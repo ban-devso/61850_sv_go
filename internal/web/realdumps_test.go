@@ -3,6 +3,7 @@
 package web
 
 import (
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -82,7 +83,12 @@ func TestRealLocal(t *testing.T) {
 	t.Logf("local: потоков %d, событий %d, %v", sum.Report.StreamsTotal, sum.Report.EventsTotal, sum.Progress)
 	s9, end := pauseTS(t, ts, id)
 	checkPyramid(t, ts, id, s9, end)
+	checkDetail(t, ts, id, s9, end)
+}
 
+// checkDetail — детальный ряд на паузе: кадр 50107 с dt ≈ 1 000 448 мкс.
+func checkDetail(t *testing.T, ts *testServer, id string, s9 int, end int64) {
+	t.Helper()
 	var ser seriesResp
 	ts.getJSON("/api/analyses/"+id+"/series?stream="+itoa(s9)+"&metric=dt&from="+i64(end-5e5)+
 		"&to="+i64(end+5e5), http.StatusOK, &ser)
@@ -115,6 +121,54 @@ func TestRealUpload(t *testing.T) {
 	id := ts.upload("?count=2", files...)
 	sum := ts.wait(id)
 	t.Logf("upload: потоков %d, событий %d, %v", sum.Report.StreamsTotal, sum.Report.EventsTotal, sum.Progress)
+	if !sum.Detail {
+		t.Fatal("загрузка без временной копии")
+	}
 	s9, end := pauseTS(t, ts, id)
 	checkPyramid(t, ts, id, s9, end)
+	// Временная копия: детальный ряд и осциллограмма — как у файла с диска.
+	checkDetail(t, ts, id, s9, end)
+	checkRealWave(t, ts, id, s9, end)
+}
+
+// checkRealWave — осциллограмма AMU9 через секундную паузу (разрыв —
+// точка null) и сравнение копий LAN A и B потока AMU9.
+func checkRealWave(t *testing.T, ts *testServer, id string, s9 int, end int64) {
+	t.Helper()
+	base := "/api/analyses/" + id
+	var w waveResp
+	ts.getJSON(base+"/waveform?stream="+itoa(s9)+"&from="+i64(end-1_010_000_000)+"&to="+i64(end+5e6), http.StatusOK, &w)
+	gap := -1
+	for i := range w.X {
+		if w.SmpCnt[i] == nil {
+			gap = i
+		}
+	}
+	if !w.Scaled || w.BucketNs != 0 || gap < 0 || w.Min[4][gap] != nil {
+		t.Fatalf("осциллограмма через паузу: масштаб %v, корзина %d, разрыв %d", w.Scaled, w.BucketNs, gap)
+	}
+	t.Logf("осциллограмма AMU9: %d отсчётов, разрыв после smpCnt %d, Ua до паузы %.2f В",
+		w.Samples, *w.SmpCnt[gap-1], *w.Min[4][gap-1])
+	var sr streamsResp
+	ts.getJSON(base+"/streams", http.StatusOK, &sr)
+	b9 := streamIndex(t, &sr, "AMU9", "B")
+	var cmp struct {
+		Pairs    int     `json:"pairs"`
+		OnlyA    int     `json:"only_a"`
+		OnlyB    int     `json:"only_b"`
+		Unpaired float64 `json:"unpaired"`
+		DelayUs  struct {
+			Mean, Std, Min, Max float64
+		} `json:"delay_us"`
+		Diff []struct {
+			MaxAbs float64 `json:"max_abs"`
+		} `json:"diff"`
+	}
+	ts.getJSON(base+"/compare?a="+itoa(s9)+"&b="+itoa(b9)+"&from="+i64(end+1e8)+"&to="+i64(end+11e8),
+		http.StatusOK, &cmp)
+	t.Logf("AMU9 A/B: пар %d, без пары %d/%d, задержка B %.1f ± %.1f мкс [%.1f; %.1f]",
+		cmp.Pairs, cmp.OnlyA, cmp.OnlyB, cmp.DelayUs.Mean, cmp.DelayUs.Std, cmp.DelayUs.Min, cmp.DelayUs.Max)
+	if cmp.Pairs < 3000 || cmp.Diff[4].MaxAbs != 0 || math.Abs(cmp.DelayUs.Mean) > 200 {
+		t.Fatalf("сравнение LAN A и B: %+v", cmp)
+	}
 }
