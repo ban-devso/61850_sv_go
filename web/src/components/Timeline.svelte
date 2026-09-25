@@ -20,16 +20,21 @@
   let tip = $state<{ x: number; y: number } | null>(null);
 
   const rows = $derived(rowOrder(app.streams));
-  const RH = $derived(rows.length > 16 ? 22 : 30);
+  // События файла (VLAN_PRIORITY, SVID_CONFLICT…) — отдельная строка снизу
+  const fileRow = $derived(app.marks.some((m) => m.stream < 0));
+  const nRows = $derived(rows.length + (fileRow ? 1 : 0));
+  const RH = $derived(nRows > 16 ? 22 : 30);
   const AXIS = 22;
-  const height = $derived(rows.length * RH + AXIS);
-  const rowOf = $derived(new Map(rows.map((s, i) => [s.index, i])));
+  const height = $derived(nRows * RH + AXIS);
+  const rowOf = $derived(
+    new Map([...rows.map((s, i) => [s.index, i] as const), [-1, rows.length] as const]),
+  );
   const span = $derived(app.span);
 
   // Отметки по строкам (для поиска под курсором) и в порядке отрисовки:
   // длинные снизу, затем I → W → E, чтобы ошибки были сверху
   const byRow = $derived.by(() => {
-    const out: TimelineMark[][] = rows.map(() => []);
+    const out: TimelineMark[][] = Array.from({ length: nRows }, () => []);
     for (const m of app.marks) {
       const r = rowOf.get(m.stream);
       if (r !== undefined) out[r].push(m);
@@ -37,7 +42,7 @@
     return out;
   });
   const drawOrder = $derived.by(() => {
-    const a = app.marks.filter((m) => rowOf.has(m.stream));
+    const a = app.marks.filter((m) => rowOf.has(m.stream) && (m.stream >= 0 || fileRow));
     a.sort(
       (x, y) =>
         SEV_RANK[y.sev] - SEV_RANK[x.sev] || y.end_ts - y.start_ts - (x.end_ts - x.start_ts),
@@ -75,7 +80,7 @@
     const c = tokens();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
-    const n = rows.length;
+    const n = nRows;
     for (let i = 1; i < n; i += 2) {
       ctx.fillStyle = c("panel-2");
       ctx.fillRect(0, i * RH, W, RH);
@@ -246,11 +251,23 @@
         <span class="src">{sourceLabel(s.source, app.files).replace("LAN ", "")}</span>
       </button>
     {/each}
+    {#if fileRow}
+      <button
+        type="button"
+        class="file-row"
+        title="События файла без потока: VLAN_PRIORITY, SVID_CONFLICT, CAPTURE_TIME_BACK…"
+        onclick={() => app.setTab("events")}
+      >
+        <span class="dot"></span>
+        <span class="sv">события файла</span>
+      </button>
+    {/if}
   </div>
   <div class="cw" bind:this={wrap}>
     <p class="sr-only">
-      Карта событий: {rows.length} потоков, {fmtN(app.marks.length)} отметок. Те же события с фильтрами
-      — на вкладке «События».
+      Карта событий: {rows.length} потоков, {fmtN(app.marks.length)} отметок{app.mapCode
+        ? `, код ${app.mapCode}`
+        : ""}. Те же события с фильтрами — на вкладке «События».
     </p>
     <canvas
       bind:this={canvas}
@@ -272,24 +289,25 @@
           >
         </div>
         <div class="mono">
-          {hoverStream?.svid ?? "—"}{#if hoverStream}
-            · {sourceLabel(hoverStream.source, app.files)}{/if}
+          {#if hover.stream < 0}событие файла{:else}{hoverStream?.svid ?? "—"}{#if hoverStream}
+              · {sourceLabel(hoverStream.source, app.files)}{/if}{/if}
         </div>
         <div class="mono">
           {formatTs(hover.start_ts, app.zone)}{#if hover.end_ts > hover.start_ts}
             · {formatDuration(hover.end_ts - hover.start_ts)}{/if}
         </div>
         {#if hover.code && hover.count > 1}<div>{fmtN(hover.count)} событий в отметке</div>{/if}
-        <div class="faint">Клик — открыть поток на этом месте</div>
+        <div class="faint">
+          {hover.stream < 0
+            ? "Событие файла: подробности — на вкладке «События»"
+            : "Клик — открыть поток на этом месте"}
+        </div>
       </div>
     {/if}
   </div>
 </div>
-{#if app.fileEvents > 0}
-  <p class="note faint">
-    События файла без потока ({fmtN(app.fileEvents)}) на карте не показаны — они есть в таблице
-    событий.
-  </p>
+{#if app.mapCode && app.marks.length === 0}
+  <p class="note faint">Событий с кодом {app.mapCode} нет.</p>
 {/if}
 
 <style>
@@ -317,6 +335,11 @@
   }
   .labels button:hover {
     background: var(--panel-2);
+  }
+  .file-row .sv {
+    font-family: var(--font);
+    color: var(--muted);
+    font-style: italic;
   }
   .sv {
     font-family: var(--mono);

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { app } from "../lib/state.svelte";
+  import { codeTitle } from "../lib/codes";
   import * as api from "../lib/api";
   import { fmtN, formatBytes, formatClock, formatDuration } from "../lib/time";
   import { worst } from "../lib/streams";
@@ -41,6 +42,7 @@
   const size = $derived(r.files.reduce((a, f) => a + f.size, 0));
   const tzName = $derived(app.zone.kind === "iana" ? app.zone.name : app.zone.label);
   const note = $derived(app.range ? "в выбранном интервале" : "событий в отчёте");
+  const codes = $derived(Object.keys(r.counts ?? {}).sort());
 </script>
 
 <div class="kpis">
@@ -86,7 +88,19 @@
 <div class="panel">
   <div class="panel-h">
     <h2>Карта событий по времени захвата</h2>
-    <RangeChip />
+    <span class="map-f">
+      <select
+        aria-label="Код события на карте"
+        value={app.mapCode}
+        onchange={(e) => app.setMapCode((e.target as HTMLSelectElement).value)}
+      >
+        <option value="">Все коды</option>
+        {#each codes as c (c)}
+          <option value={c}>{c} — {codeTitle(c)} ({fmtN(r.counts[c])})</option>
+        {/each}
+      </select>
+      <RangeChip />
+    </span>
   </div>
   <div class="panel-b">
     <Timeline {perStream} />
@@ -113,6 +127,20 @@
 </div>
 
 <style>
+  .map-f {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  .map-f select {
+    border: 1px solid var(--line);
+    background: var(--panel);
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 12.5px;
+    max-width: 320px;
+  }
   .kpis {
     display: grid;
     grid-template-columns: repeat(6, minmax(0, 1fr));

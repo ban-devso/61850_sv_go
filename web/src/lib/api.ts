@@ -234,10 +234,16 @@ export async function countIssues(
   return (await getIssues(id, f, 0, 0, signal)).total;
 }
 
-function timelineQuery(px: number, from?: number, to?: number): URLSearchParams {
+export function timelineQuery(
+  px: number,
+  from?: number,
+  to?: number,
+  codes?: string[],
+): URLSearchParams {
   const q = new URLSearchParams({ px: String(Math.round(px)) });
   if (from !== undefined) q.set("from", String(Math.floor(from)));
   if (to !== undefined) q.set("to", String(Math.ceil(to)));
+  if (codes?.length) q.set("code", codes.join(","));
   return q;
 }
 
@@ -247,8 +253,9 @@ export function getTimelineRaw(
   from?: number,
   to?: number,
   signal?: AbortSignal,
+  codes?: string[],
 ): Promise<TimelineResponse> {
-  return json(`${base(id)}/timeline?${timelineQuery(px, from, to)}`, { signal });
+  return json(`${base(id)}/timeline?${timelineQuery(px, from, to, codes)}`, { signal });
 }
 
 const SEVS: readonly Severity[] = ["E", "W", "I"];
@@ -315,9 +322,17 @@ export interface Timeline {
   total: number;
 }
 
-/** Карта событий на px корзин по всему захвату [06, «Карта событий»]. */
-export async function getTimeline(id: string, px: number, signal?: AbortSignal): Promise<Timeline> {
-  const t = await getTimelineRaw(id, px, undefined, undefined, signal);
+/**
+ * Карта событий на px корзин по всему захвату [06, «Карта событий»];
+ * codes — только эти коды (пусто — все).
+ */
+export async function getTimeline(
+  id: string,
+  px: number,
+  signal?: AbortSignal,
+  codes?: string[],
+): Promise<Timeline> {
+  const t = await getTimelineRaw(id, px, undefined, undefined, signal, codes);
   return { marks: timelineMarks(t), total: t.total };
 }
 

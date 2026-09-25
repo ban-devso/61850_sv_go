@@ -51,8 +51,12 @@ class App {
   loading = $state(false);
 
   marks = $state.raw<TimelineMark[]>([]);
-  /** Событий файла (stream −1): на карте не показываются. */
+  /** Событий файла (stream −1) без фильтра кода карты. */
   fileEvents = $state(0);
+  /** Фильтр карты по коду события: пусто — все коды. */
+  mapCode = $state("");
+  /** Всего событий на карте (с учётом mapCode). */
+  mapTotal = $state(0);
 
   tzMode = $state<TzMode>(load("sva.tz", ["analysis", "utc"] as const, "analysis"));
   theme = $state<Theme>(load("sva.theme", ["auto", "light", "dark"] as const, "auto"));
@@ -167,6 +171,7 @@ class App {
       this.streams = [];
       this.marks = [];
       this.fileEvents = 0;
+      this.mapCode = "";
       this.range = null;
     }
     try {
@@ -187,16 +192,31 @@ class App {
     }
   }
 
+  /** Фильтр карты по коду: перезагружает отметки. */
+  setMapCode(code: string): void {
+    this.mapCode = code;
+    const id = this.summary?.id;
+    if (!id || this.summary?.state !== "done") return;
+    this.marksCtl?.abort();
+    const ctl = new AbortController();
+    this.marksCtl = ctl;
+    this.loadMarks(id, ctl.signal);
+  }
+
+  private marksCtl: AbortController | null = null;
+
   private async loadMarks(id: string, signal: AbortSignal): Promise<void> {
+    const codes = this.mapCode ? [this.mapCode] : undefined;
     try {
       // 1500 корзин по ширине: карта редко шире, при сужении отметки
       // сливаются при отрисовке
       const [t, files] = await Promise.all([
-        api.getTimeline(id, 1500, signal),
+        api.getTimeline(id, 1500, signal, codes),
         api.countIssues(id, { stream: [-1] }, signal),
       ]);
       if (signal.aborted) return;
       this.marks = t.marks;
+      this.mapTotal = t.total;
       this.fileEvents = files;
     } catch (e) {
       if (!signal.aborted)
