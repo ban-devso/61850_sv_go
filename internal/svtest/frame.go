@@ -153,6 +153,12 @@ func SeqData(n int) []byte {
 	return b
 }
 
+// SetQuality записывает quality q канала c (с 0) в датасет seq [05, 2.1]:
+// 4 байта big-endian после INT32 значения.
+func SetQuality(seq []byte, c int, q uint32) {
+	binary.BigEndian.PutUint32(seq[channelSize*c+4:], q)
+}
+
 // Encode кодирует кадр в байты Ethernet.
 func (f *Frame) Encode() []byte {
 	return f.AppendEncode(nil)

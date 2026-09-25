@@ -88,6 +88,12 @@ const (
 	DefectTimeBack
 	// DefectPhaseShift — начиная с кадра At Delay увеличивается на Dur.
 	DefectPhaseShift
+	// DefectQuality — начиная с кадра At quality канала N (с 0; N < 0 — всех
+	// каналов) равно Value [05, 2.1].
+	DefectQuality
+	// DefectChannels — начиная с кадра At в seqData Value каналов (quality
+	// новых каналов — 0, заданные DefectQuality сохраняются).
+	DefectChannels
 )
 
 // Defect — дефект, внедряемый в поток.
@@ -151,8 +157,9 @@ func StreamLE(svID string, frames int) StreamConfig {
 // Нулевые Length и NoASDU шаблона означают верные значения (как −1). HSR SeqNr
 // шаблона увеличивается на Packet.Index.
 //
-// Дефекты источника (Pause, SmpCntBack, SmpSynch, ConfRev, PhaseShift)
-// действуют на все LAN; сетевые (Loss, Duplicate, Reorder, TimeBack) — на LAN
+// Дефекты источника (Pause, SmpCntBack, SmpSynch, ConfRev, PhaseShift,
+// Quality, Channels) действуют на все LAN; датасет после Quality и Channels
+// — SeqData(n) с заданными quality; сетевые (Loss, Duplicate, Reorder, TimeBack) — на LAN
 // Defect.Lan, а при Lan = 0 — на все. Пауза пропускает round(Dur / период
 // кадра) кадров. Loss с N ≤ 0 теряет один кадр.
 func Generate(cfg StreamConfig, defects ...Defect) []Packet {
@@ -223,6 +230,8 @@ type srcFrame struct {
 	smpCnt   int   // smpCnt первого ASDU до взятия по модулю Rate
 	smpSynch uint8
 	confRev  uint32
+	// seqData — датасет кадра, nil — датасет шаблона.
+	seqData []byte
 }
 
 // sourceState — состояние MU, меняемое дефектами источника.
@@ -232,6 +241,27 @@ type sourceState struct {
 	delay    int64 // задержка MU + сети, нс
 	smpSynch uint8
 	confRev  uint32
+	// channels — каналов датасета (0 — как в шаблоне), quality — quality
+	// каналов по номеру; seqData — датасет, общий для кадров до следующего
+	// дефекта датасета (nil — шаблона).
+	channels int
+	quality  map[int]uint32
+	qualAll  *uint32
+	seqData  []byte
+}
+
+// dataset пересобирает датасет по числу каналов n и quality дефектов.
+func (st *sourceState) dataset(n int) {
+	st.seqData = SeqData(n)
+	for c := range n {
+		q, ok := st.quality[c]
+		if !ok && st.qualAll != nil {
+			q, ok = *st.qualAll, true
+		}
+		if ok {
+			SetQuality(st.seqData, c, q)
+		}
+	}
 }
 
 func (st *sourceState) apply(cfg *StreamConfig, d *Defect, i int) {
@@ -256,8 +286,36 @@ func (st *sourceState) apply(cfg *StreamConfig, d *Defect, i int) {
 		st.confRev = uint32(d.Value & 0xFFFF_FFFF)
 	case DefectPhaseShift:
 		st.delay += d.Dur.Nanoseconds()
+	case DefectQuality:
+		q := uint32(d.Value & 0xFFFF_FFFF) //nolint:gosec // 32 бита quality
+		if d.N < 0 {
+			st.qualAll, st.quality = &q, nil
+		} else {
+			if st.quality == nil {
+				st.quality = make(map[int]uint32)
+			}
+			st.quality[d.N] = q
+		}
+		st.dataset(st.datasetChannels(cfg))
+	case DefectChannels:
+		st.channels = d.Value
+		st.dataset(d.Value)
 	default:
 		// Сетевые дефекты применяются в applyNetwork.
+	}
+}
+
+// datasetChannels — текущее число каналов датасета.
+func (st *sourceState) datasetChannels(cfg *StreamConfig) int {
+	switch {
+	case st.channels > 0:
+		return st.channels
+	case cfg.Channels > 0:
+		return cfg.Channels
+	case cfg.Template != nil && len(cfg.Template.ASDUs) > 0 && cfg.Template.ASDUs[0].SeqData != nil:
+		return len(cfg.Template.ASDUs[0].SeqData) / channelSize
+	default:
+		return defaultChannels
 	}
 }
 
@@ -290,6 +348,7 @@ func sourceFrames(cfg *StreamConfig, defects []Defect) []srcFrame {
 			smpCnt:   cfg.StartSmpCnt + k0 + st.cntOff,
 			smpSynch: st.smpSynch,
 			confRev:  st.confRev,
+			seqData:  st.seqData,
 		}
 	}
 	return out
@@ -345,6 +404,9 @@ func (e *encoder) encode(i int, sf *srcFrame, lan uint8, seq uint16) []byte {
 		a.SmpCnt = uint16(mod(sf.smpCnt+j, e.rate) & 0xFFFF)
 		a.SmpSynch = sf.smpSynch
 		a.ConfRev = sf.confRev
+		if sf.seqData != nil {
+			a.SeqData = sf.seqData
+		}
 		e.asdus[j] = a
 	}
 	if e.frame.HSR != nil {
