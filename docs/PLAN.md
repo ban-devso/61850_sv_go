@@ -272,7 +272,7 @@
 - [x] `VLAN_MISSING`, `VLAN_PRIORITY` (ожидаемое значение в конфиге), `APPID_RANGE`,
       `DST_MAC_BAD`, `SVID_CONFLICT`.
 - [x] `PRP_WRONG_LAN`, `PRP_LSDU_BAD` в анализе, `PRP_DUP_LEAK`.
-- [x] `MU_ASYNC` по gmIdentity и группам φ.
+- [x] `MU_ASYNC` по gmIdentity (разные группы φ — `SMPCNT0_PHASE`, «Уточнения правил» п. 16).
 - [x] `TIME_JITTER`: флаг «общая причина» — задержки одновременно у многих
       потоков (на `xun.pcap` — у 7 из 8 потоков с периодом 256 мс: хост захвата или
       коммутатор, а не MU; в `dump (1).pcap` период тот же, но одновременно
