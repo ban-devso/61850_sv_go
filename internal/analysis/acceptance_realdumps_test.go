@@ -23,7 +23,12 @@ import (
 //	sh tools/pyref/svaccept.sh
 //
 // Числа берутся из эталона; явно в тесте перечислено только то, чего
-// скрипты не считают (см. accStartGaps, accPhaseJumps, accJitter).
+// скрипты не считают (accJitter).
+//
+// Подтесты, зависящие от уточнений правил п. 6, 8, 9 [PLAN, «Уточнения
+// правил»] (φ по участкам, одно явление — одно событие, одиночный разрыв
+// в первые 50 мс — CAPTURE_LOSS), написаны по новым правилам и пропускаются
+// до их реализации.
 
 const acceptDir = goldenDir + "/accept"
 
@@ -70,6 +75,10 @@ type accSeq struct {
 	Gaps    int    `json:"gaps"`
 	Lost    int    `json:"lost"`
 	Start50 int    `json:"start50"`
+	// Real — разрывы, не закрытые кадрами не SV: кадр до и после разрыва.
+	Real []struct {
+		Frames [2]uint64 `json:"frames"`
+	} `json:"real"`
 }
 
 // accPair — svprp.py pairs: пара eth0/eth1, отсчёты в обеих LAN и только
@@ -90,10 +99,12 @@ type accPair struct {
 type accRef struct {
 	big   map[string]*accBig
 	early map[string]int // svgap2.py: разрывов smpCnt в первые 50 мс
-	phase map[string][]accPhase
-	cnt   map[string]*accCnt
-	seq   map[string]accSeq
-	pairs []accPair
+	// breaks — svgaps.py: кадры разрывов smpCnt (кадр после разрыва).
+	breaks map[string]map[uint64]bool
+	phase  map[string][]accPhase
+	cnt    map[string]*accCnt
+	seq    map[string]accSeq
+	pairs  []accPair
 }
 
 // accLines читает строки файла эталона.
@@ -133,6 +144,7 @@ func atof(t *testing.T, s string) float64 {
 var (
 	reBigPause = regexp.MustCompile(`^\s+(\S+) frame=(\d+) dt=([\d.]+)ms smpCnt (\d+) -> (\d+)$`)
 	reBigBack  = regexp.MustCompile(`^\s+TIME BACKWARDS at frame (\d+)$`)
+	reGaps     = regexp.MustCompile(`^(.*\.pcap) t=\S+ frame=(\d+) `)
 	reGap2     = regexp.MustCompile(`^(.*\.pcap) events=\d+ early\(<50ms\)=(\d+) `)
 	rePhase    = regexp.MustCompile(`^\s+(\S+)\s+rate=(\d+) .*median=([\d.]+)us`)
 	reCnt      = regexp.MustCompile(`^(.*\.pcap) (\S+) src=\S+ lan=\S+ dup=\[(.*?)\] back=\[(.*?)\] range=(\d+)$`)
@@ -143,8 +155,9 @@ var (
 func loadAccRef(t *testing.T) *accRef {
 	t.Helper()
 	r := &accRef{
-		big: map[string]*accBig{}, early: map[string]int{}, phase: map[string][]accPhase{},
-		cnt: map[string]*accCnt{}, seq: map[string]accSeq{},
+		big: map[string]*accBig{}, early: map[string]int{}, breaks: map[string]map[uint64]bool{},
+		phase: map[string][]accPhase{},
+		cnt:   map[string]*accCnt{}, seq: map[string]accSeq{},
 	}
 	var cur string
 	for _, l := range accLines(t, "svbig.txt") {
@@ -165,6 +178,14 @@ func loadAccRef(t *testing.T) *accRef {
 	for _, l := range accLines(t, "svgap2.txt") {
 		if m := reGap2.FindStringSubmatch(l); m != nil {
 			r.early[m[1]] = atoi(t, m[2])
+		}
+	}
+	for _, l := range accLines(t, "svgaps.txt") {
+		if m := reGaps.FindStringSubmatch(l); m != nil {
+			if r.breaks[m[1]] == nil {
+				r.breaks[m[1]] = map[uint64]bool{}
+			}
+			r.breaks[m[1]][uint64(atoi(t, m[2]))] = true //nolint:gosec // номер кадра > 0
 		}
 	}
 	for _, l := range accLines(t, "svphase.txt") {
@@ -237,36 +258,13 @@ func isEth(f string) bool {
 	return strings.HasPrefix(b, "eth0") || strings.HasPrefix(b, "eth1")
 }
 
-// Явные ожидания (того, чего pyref не считает).
-var (
-	// accStartGaps — разрывы smpCnt в первые 50 мс (svgap2.py early) у одного
-	// или двух потоков из 9–10: доля потоков < 50 %, это не CAPTURE_LOSS,
-	// а SMPCNT_GAP [02, 3.4]. Остальные разрывы early — CAPTURE_LOSS.
-	accStartGaps = map[string][]string{
-		"dumps/eth0_dump_23_36_27_29-10-2022.pcap": {"AMU8"},
-		"dumps/eth1_dump_23_37_49_29-10-2022.pcap": {"AMU10"},
-		"dumps/eth1_dump_23_38_21_29-10-2022.pcap": {"AMU10", "AMU2"},
-		"dumps/eth1_dump_23_54_34_29-10-2022.pcap": {"AMU10"},
-		"xun.pcap": {"AME20"},
-	}
-	// accPhaseJumps — скачки φ (SMPCNT0_PHASE W, FlagPhaseJump): AMU3
-	// захвата 23_54_13 после секундной паузы со smpCnt 3 → 0 (svbig.py:
-	// dt 1000,357 мс, счётчик отстал на 4 отсчёта — φ сдвинулась на 1,107 мс).
-	// Такая же пауза AMU6 — меньше чем за 1 с до конца файла: учтённого окна
-	// после скачка нет, события нет.
-	accPhaseJumps = map[string][]string{
-		"dumps/eth0_dump_23_54_13_29-10-2022.pcap": {"AMU3"},
-		"dumps/eth1_dump_23_54_13_29-10-2022.pcap": {"AMU3"},
-		"dumps/prp0_dump_23_54_13_29-10-2022.pcap": {"AMU3"},
-	}
-	// accJitter — событий TIME_JITTER (окна агрегации 5 с) по файлам.
-	// dump (1).pcap — задержки кадров 1,03–1,37 мс при 4800/2 [PLAN,
-	// уточнения п. 7]; xun.pcap — задержки 0,93–1,01 мс при 4800/2.
-	accJitter = map[string]int{
-		"dump (1).pcap": 8,
-		"xun.pcap":      8,
-	}
-)
+// accJitter — событий TIME_JITTER (окна агрегации 5 с) по файлам; pyref их
+// не считает. dump (1).pcap — задержки кадров 1,03–1,37 мс при 4800/2
+// [PLAN, уточнения п. 7]; xun.pcap — задержки 0,93–1,01 мс при 4800/2.
+var accJitter = map[string]int{
+	"dump (1).pcap": 8,
+	"xun.pcap":      8,
+}
 
 // accPhaseWant — ожидаемое событие φ по группе.
 type accPhaseWant struct {
@@ -275,14 +273,22 @@ type accPhaseWant struct {
 }
 
 // accPhaseVerdicts применяет правило SMPCNT0_PHASE [02, 3.4], [PLAN,
-// уточнения п. 4] к медианам φ svphase.py: опорное значение — нижняя
+// уточнения п. 6] к медианам φ svphase.py: опорное значение — нижняя
 // медиана φ файла, размах — max − min; E — размах > PhaseError
 // и |d| > PhaseError/2; W — размах > PhaseWarn и |d| > PhaseWarn/2 или
-// |d| кратно периоду отсчёта (k ≥ 1, допуск PhasePeriodTol).
-func accPhaseVerdicts(cfg *Config, ph []accPhase) map[string]accPhaseWant {
-	out := map[string]accPhaseWant{}
+// |d| не меньше периода отсчёта (с допуском PhasePeriodTol — допуск п. 6 не
+// задаёт, это толкование); «кратно периоду» (k ≥ 1, допуск PhasePeriodTol)
+// — только флаг. split — симметричный раскол группы
+// (E у половины потоков): одно событие на файл.
+//
+// svphase.py считает медиану по файлу целиком, а п. 6 — по участкам между
+// разрывами; сдвиг φ на секундной паузе на дампах доходит до 1,1 мс, и у
+// потоков с паузой медиана по файлу смещена. Поэтому вердикт сверяется
+// только для файлов без секундных пауз (accPhaseExact).
+func accPhaseVerdicts(cfg *Config, ph []accPhase) (out map[string]accPhaseWant, split bool) {
+	out = map[string]accPhaseWant{}
 	if len(ph) < 2 {
-		return out
+		return out, false
 	}
 	wrap := func(d float64) float64 { return d - 1e9*math.Round(d/1e9) }
 	vals := make([]float64, len(ph))
@@ -292,20 +298,23 @@ func accPhaseVerdicts(cfg *Config, ph []accPhase) map[string]accPhaseWant {
 	s := slices.Sorted(slices.Values(vals))
 	m, spread := s[(len(s)-1)/2], s[len(s)-1]-s[0]
 	perr, pwarn := float64(cfg.PhaseError.Nanoseconds()), float64(cfg.PhaseWarn.Nanoseconds())
+	var e int
 	for i, p := range ph {
 		ad := math.Abs(vals[i] - m)
 		period := 1e9 / float64(p.rate)
 		k := math.Round(ad / period)
-		mult := k >= 1 && math.Abs(ad-k*period) <= float64(cfg.PhasePeriodTol.Nanoseconds())
+		tol := float64(cfg.PhasePeriodTol.Nanoseconds())
+		mult := k >= 1 && math.Abs(ad-k*period) <= tol
 		switch {
 		case spread > perr && ad > perr/2:
 			out[p.svID] = accPhaseWant{Error, mult}
-		case spread > pwarn && ad > pwarn/2, mult:
+			e++
+		case spread > pwarn && ad > pwarn/2, ad >= period-tol:
 			out[p.svID] = accPhaseWant{Warning, mult}
 		default:
 		}
 	}
-	return out
+	return out, 2*e == len(ph)
 }
 
 func TestRealDumpsAcceptance(t *testing.T) {
@@ -365,66 +374,76 @@ func TestRealDumpsAcceptance(t *testing.T) {
 		t.Logf("секундных пауз по svbig.py %d: PUBLISHER_PAUSE %d, WHOLE_SECOND_SKIP %d", total, pp, wss)
 	})
 
+	// Разрывы smpCnt в первые 50 мс (svgap2.py early) — все CAPTURE_LOSS (I)
+	// со StartArtifact, в том числе одиночные [PLAN, уточнения п. 9];
+	// SMPCNT_GAP на дампах нет.
 	t.Run("разрывы в начале захвата", func(t *testing.T) {
-		var loss, gaps int
+		t.Skip(skipStart)
+		var loss int
 		for _, f := range files {
 			res := results[f]
 			start := res.Files[0].FirstTS + cfg.StartArtifact.Nanoseconds()
 			var cl int
-			var single []string
-			for _, ev := range res.Events {
-				switch ev.Code {
-				case CodeCaptureLoss:
-					cl++
-					if ev.StartTS >= start || ev.Flags&FlagStartArtifact == 0 || ev.Severity != Info {
-						t.Errorf("%s: CAPTURE_LOSS %s кадры %d–%d не артефакт старта", f, ev.Stream.SvID,
-							ev.StartFrame, ev.EndFrame)
-					}
-				case CodeSmpCntGap:
-					single = append(single, ev.Stream.SvID)
-					if ev.StartTS >= start {
-						t.Errorf("%s: SMPCNT_GAP %s не в начале файла", f, ev.Stream.SvID)
-					}
-				default:
+			for _, ev := range eventsByCode(res)[CodeCaptureLoss] {
+				cl++
+				if ev.StartTS >= start || !ev.Flags.Has(FlagStartArtifact) || ev.Severity != Info {
+					t.Errorf("%s: CAPTURE_LOSS %s кадры %d–%d не артефакт старта", f, ev.Stream.SvID,
+						ev.StartFrame, ev.EndFrame)
 				}
 			}
-			slices.Sort(single)
-			if !slices.Equal(single, accStartGaps[f]) {
-				t.Errorf("%s: SMPCNT_GAP у %v, ожидается %v", f, single, accStartGaps[f])
+			if cl != ref.early[f] {
+				t.Errorf("%s: CAPTURE_LOSS %d, по svgap2.py %d", f, cl, ref.early[f])
 			}
-			if want := ref.early[f] - len(accStartGaps[f]); cl != want {
-				t.Errorf("%s: CAPTURE_LOSS %d, по svgap2.py %d (early %d − одиночные %d)",
-					f, cl, want, ref.early[f], len(accStartGaps[f]))
+			if n := res.Counts[CodeSmpCntGap]; n != 0 {
+				t.Errorf("%s: SMPCNT_GAP %d", f, n)
 			}
 			loss += cl
-			gaps += len(single)
 		}
-		t.Logf("CAPTURE_LOSS со StartArtifact %d, одиночных SMPCNT_GAP %d", loss, gaps)
+		t.Logf("CAPTURE_LOSS со StartArtifact %d", loss)
+	})
+
+	// PRP_SEQ_GAP не выдаётся на кадре, который уже дал событие разрыва
+	// [PLAN, уточнения п. 8]: остаются разрывы SeqNr svprp.py seqall, кадр
+	// после которых — не разрыв smpCnt по svgaps.py.
+	t.Run("PRP_SEQ_GAP без разрыва потока", func(t *testing.T) {
+		t.Skip(skipOneEvent)
+		for _, f := range files {
+			if n, want := results[f].Counts[CodePRPSeqGap], accSeqGaps(ref, f); n != want {
+				t.Errorf("%s: PRP_SEQ_GAP %d, ожидается %d", f, n, want)
+			}
+		}
 	})
 
 	t.Run("фаза φ", func(t *testing.T) {
-		var group, mult, jumps int
+		t.Skip(skipPhase)
+		var group, mult int
+		var approx int
 		for _, f := range files {
-			want := accPhaseVerdicts(&cfg, ref.phase[f])
+			if !accPhaseExact(&cfg, ref, f) {
+				approx++
+				continue
+			}
+			want, split := accPhaseVerdicts(&cfg, ref.phase[f])
+			evs := eventsByCode(results[f])[CodeSmpCnt0Phase]
 			got := map[string]accPhaseWant{}
-			var jumped []string
-			for _, ev := range eventsByCode(results[f])[CodeSmpCnt0Phase] {
+			for _, ev := range evs {
+				// Скачки φ на дампах — только на секундных паузах: атрибут
+				// паузы, не событие [PLAN, уточнения п. 6].
 				if ev.Flags.Has(FlagPhaseJump) {
-					jumped = append(jumped, ev.Stream.SvID)
-					checkJump(t, &cfg, f, &ev, ref.big[f])
+					t.Errorf("%s %s: скачок φ", f, ev.Stream.SvID)
 					continue
-				}
-				if _, dup := got[ev.Stream.SvID]; dup {
-					t.Errorf("%s %s: второе событие φ", f, ev.Stream.SvID)
 				}
 				got[ev.Stream.SvID] = accPhaseWant{ev.Severity, ev.Flags.Has(FlagSamplePeriodMultiple)}
 			}
+			if split {
+				if len(evs) != 1 || evs[0].Severity != Error {
+					t.Errorf("%s: две группы MU — ожидается одно событие E, есть %v", f, got)
+				}
+				group++
+				continue
+			}
 			if !maps.Equal(got, want) {
 				t.Errorf("%s: SMPCNT0_PHASE %v, по svphase.py %v", f, got, want)
-			}
-			slices.Sort(jumped)
-			if !slices.Equal(jumped, accPhaseJumps[f]) {
-				t.Errorf("%s: скачки φ у %v, ожидаются %v", f, jumped, accPhaseJumps[f])
 			}
 			for _, w := range want {
 				group++
@@ -432,16 +451,13 @@ func TestRealDumpsAcceptance(t *testing.T) {
 					mult++
 				}
 			}
-			jumps += len(jumped)
 		}
-		// Контрольные точки приёмки: две группы MU на 35 мс и сдвиг на 2
-		// периода у AMU6 и AMU9 [PLAN, приёмка этапа 2].
-		e := phaseEvents(results["dump (1).pcap"])
-		for _, id := range []string{"AME1", "AME2", "AME3", "AME4"} {
-			d := math.Abs(float64(e[id].After-e[id].Before)) / 1e6
-			if e[id].Severity != Error || d < 34 || d > 36 {
-				t.Errorf("dump (1).pcap %s: %s, расхождение %.2f мс; ожидается E, ~35 мс", id, e[id].Severity, d)
-			}
+		// Контрольные точки приёмки: две группы MU на 35 мс (одно событие E
+		// на файл) и сдвиг на 2 периода у AMU6 и AMU9 [PLAN, приёмка этапа 2].
+		evs := eventsByCode(results["dump (1).pcap"])[CodeSmpCnt0Phase]
+		if len(evs) != 1 || evs[0].Severity != Error ||
+			math.Abs(math.Abs(float64(evs[0].After-evs[0].Before))/1e6-35) > 1 {
+			t.Errorf("dump (1).pcap: %+v; ожидается одно E, ~35 мс", evs)
 		}
 		for _, pfx := range []string{"eth0", "eth1", "prp0"} {
 			e := phaseEvents(results["dumps/"+pfx+"_dump_23_36_29_29-10-2022.pcap"])
@@ -453,7 +469,8 @@ func TestRealDumpsAcceptance(t *testing.T) {
 				}
 			}
 		}
-		t.Logf("SMPCNT0_PHASE по группе %d (из них кратно периоду %d), скачков %d", group, mult, jumps)
+		t.Logf("SMPCNT0_PHASE по группе %d (из них кратно периоду %d); файлов с паузами без эталона φ по участкам %d",
+			group, mult, approx)
 	})
 
 	t.Run("метки времени назад", func(t *testing.T) {
@@ -505,30 +522,27 @@ func TestRealDumpsAcceptance(t *testing.T) {
 		}
 	})
 
-	t.Run("сводка кодов", func(t *testing.T) {
+	// Полная сводка кодов по файлам. Коды, число которых меняют уточнения
+	// п. 6, 8, 9, сверяются отдельным подтестом.
+	pending := []Code{CodeSmpCnt0Phase, CodePRPSeqGap, CodeCaptureLoss, CodeSmpCntGap}
+	summary := func(t *testing.T, codes func(Code) bool) {
+		t.Helper()
 		total := map[Code]uint64{}
 		for _, f := range files {
 			res := results[f]
 			want := accExpectedCounts(&cfg, ref, f)
 			for c := Code(1); c < numCodes; c++ {
+				if !codes(c) {
+					continue
+				}
 				got := res.Counts[c]
 				if c == CodeTimeJitter {
 					got = uint64(len(eventsByCode(res)[c]))
 				}
-				if got != want[c] {
+				if got != want[c] && want[c] != accUnknown {
 					t.Errorf("%s: %s %d, ожидается %d", f, c, got, want[c])
 				}
 				total[c] += got
-			}
-			// PRP_SEQ_GAP в первые 50 мс — I с пометкой артефакта старта.
-			var start int
-			for _, ev := range eventsByCode(res)[CodePRPSeqGap] {
-				if ev.Flags.Has(FlagStartArtifact) && ev.Severity == Info {
-					start += int(ev.Count)
-				}
-			}
-			if start != ref.seq[f].Start50 {
-				t.Errorf("%s: PRP_SEQ_GAP артефактов старта %d, по svprp.py %d", f, start, ref.seq[f].Start50)
 			}
 		}
 		var parts []string
@@ -538,65 +552,100 @@ func TestRealDumpsAcceptance(t *testing.T) {
 			}
 		}
 		t.Logf("сводка по 71 файлу: %s", strings.Join(parts, ", "))
+	}
+	t.Run("сводка кодов", func(t *testing.T) {
+		summary(t, func(c Code) bool { return !slices.Contains(pending, c) })
+	})
+	t.Run("сводка кодов по уточнениям п. 6, 8, 9", func(t *testing.T) {
+		t.Skip(skipPhase + "; " + skipOneEvent + "; " + skipStart)
+		summary(t, func(c Code) bool { return slices.Contains(pending, c) })
 	})
 
+	// Объединённый поток пар eth0/eth1: отсчёты в обеих LAN и только в одной
+	// LAN в середине захвата — по svprp.py pairs.
+	pairs := make([]*Result, len(ref.pairs))
+	for i, p := range ref.pairs {
+		pairs[i] = runReal(t, cfg, p.Eth0, p.Eth1)
+	}
 	t.Run("пары eth0/eth1", func(t *testing.T) {
-		for _, p := range ref.pairs {
-			res := runReal(t, cfg, p.Eth0, p.Eth1)
-			var pairs uint64
-			for i := range res.Streams {
-				if m := &res.Streams[i]; m.Source.File == CombinedFile {
-					pairs += m.PRP.Pairs
+		for i, p := range ref.pairs {
+			var n, only uint64
+			for j := range pairs[i].Streams {
+				if m := &pairs[i].Streams[j]; m.Source.File == CombinedFile {
+					n += m.PRP.Pairs
+					only += m.PRP.OnlyA + m.PRP.OnlyB
 				}
 			}
-			var want, start uint64
+			var want uint64
+			for _, o := range p.Only {
+				want += uint64(len(o.Middle))
+			}
+			if n != p.Pairs || only != want {
+				t.Errorf("%s: пар %d, только в одной LAN %d; по svprp.py %d, %d", p.Eth0, n, only, p.Pairs, want)
+			}
+		}
+	})
+	// PRP_LAN_MISSING с артефактом старта — только в метриках, объединённый
+	// поток событий разрывов и φ не даёт [PLAN, уточнения п. 8]: все отсчёты
+	// только в одной LAN на дампах — в первые 50 мс файла, событий A+B нет.
+	t.Run("пары eth0/eth1: события A+B", func(t *testing.T) {
+		t.Skip(skipOneEvent)
+		for i, p := range ref.pairs {
+			var late int
 			for _, o := range p.Only {
 				for _, m := range o.Middle {
-					want++
-					if m.TMs < float64(cfg.StartArtifact.Milliseconds()) {
-						start++
+					if m.TMs >= float64(cfg.StartArtifact.Milliseconds()) {
+						late++
 					}
 				}
 			}
-			var got, gotStart uint64
-			for _, ev := range eventsByCode(res)[CodePRPLanMissing] {
-				got += uint64(ev.Count)
-				if ev.Flags.Has(FlagStartArtifact) && ev.Severity == Info {
-					gotStart += uint64(ev.Count)
+			var comb, missing int
+			for _, ev := range pairs[i].Events {
+				if ev.Source.File == CombinedFile {
+					comb++
+				}
+				if ev.Code == CodePRPLanMissing {
+					missing += int(ev.Count)
 				}
 			}
-			if pairs != p.Pairs || got != want || gotStart != start {
-				t.Errorf("%s: пар %d, PRP_LAN_MISSING %d (артефакт старта %d); по svprp.py %d, %d (%d)",
-					p.Eth0, pairs, got, gotStart, p.Pairs, want, start)
+			if missing != late || comb != late {
+				t.Errorf("%s: PRP_LAN_MISSING %d, событий A+B %d; ожидается %d", p.Eth0, missing, comb, late)
 			}
 		}
 	})
 }
 
-// checkJump сверяет скачок φ с паузой svbig.py того же потока: сдвиг φ
-// через паузу — dt минус время отсчётов, пройденных smpCnt (по модулю
-// частоты), без целых секунд.
-func checkJump(t *testing.T, cfg *Config, f string, ev *Event, big *accBig) {
-	t.Helper()
-	const rate = 4000 // AMU* [05, 11.1]
-	for _, p := range big.pauses {
-		if p.svID != ev.Stream.SvID || !p.wholeSecond(cfg) {
-			continue
+// accUnknown — число событий кода по эталону не определено.
+const accUnknown = ^uint64(0)
+
+// accPhaseExact сообщает, точен ли эталон φ svphase.py (медиана по файлу)
+// для правила п. 6 (φ по участкам между разрывами): в файле нет секундных
+// пауз, участок один. Для файлов с паузами эталон по участкам pyref пока не
+// считает (svphase.py по участкам между паузами svbig.py — открытый вопрос).
+func accPhaseExact(cfg *Config, ref *accRef, f string) bool {
+	for _, p := range ref.big[f].pauses {
+		if p.wholeSecond(cfg) {
+			return false
 		}
-		steps := float64(((p.after-p.before)%rate+rate)%rate) * 1000 / rate
-		shift := p.dtMs - steps
-		shift -= 1000 * math.Round(shift/1000)
-		d := math.Abs(float64(ev.After-ev.Before)) / 1e6
-		if math.Abs(d-shift) > 0.05 {
-			t.Errorf("%s %s: скачок φ %.3f мс, по svbig.py %.3f мс", f, ev.Stream.SvID, d, shift)
-		}
-		return
 	}
-	t.Errorf("%s %s: скачок φ без секундной паузы в svbig.py", f, ev.Stream.SvID)
+	return true
+}
+
+// accSeqGaps — PRP_SEQ_GAP файла по уточнению п. 8: разрывы SeqNr svprp.py
+// seqall, кадр после которых — не разрыв smpCnt svgaps.py (иначе разрыв
+// SeqNr — атрибут события разрыва потока).
+func accSeqGaps(ref *accRef, f string) uint64 {
+	var n uint64
+	for _, g := range ref.seq[f].Real {
+		if !ref.breaks[f][g.Frames[1]] {
+			n++
+		}
+	}
+	return n
 }
 
 // accExpectedCounts — ожидаемые Counts кодов файла f (TIME_JITTER — число
-// событий): всё из эталона, кроме явных таблиц выше; остальные коды — 0.
+// событий) по правилам с уточнениями п. 6–9; остальные коды — 0.
 func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 	var w [NumCodes]uint64
 	pauseFrames := map[accStep]bool{}
@@ -610,9 +659,15 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 			pauseFrames[accStep{svID: p.svID, frame: p.frame}] = true
 		}
 	}
-	w[CodeCaptureLoss] = uint64(ref.early[f] - len(accStartGaps[f])) //nolint:gosec // ≥ 0
-	w[CodeSmpCntGap] = uint64(len(accStartGaps[f]))
-	w[CodeSmpCnt0Phase] = uint64(len(accPhaseVerdicts(cfg, ref.phase[f])) + len(accPhaseJumps[f]))
+	w[CodeCaptureLoss] = uint64(ref.early[f]) //nolint:gosec // ≥ 0
+	verdicts, split := accPhaseVerdicts(cfg, ref.phase[f])
+	w[CodeSmpCnt0Phase] = uint64(len(verdicts))
+	if split {
+		w[CodeSmpCnt0Phase] = 1
+	}
+	if !accPhaseExact(cfg, ref, f) {
+		w[CodeSmpCnt0Phase] = accUnknown
+	}
 	w[CodeCaptureTimeBack] = uint64(len(ref.big[f].back))
 	if c := ref.cnt[f]; c != nil {
 		w[CodeDuplicate] = uint64(len(c.dups))
@@ -620,16 +675,15 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 		// Шаг smpCnt назад через секундную паузу (2 → 0) — пауза, а не
 		// SMPCNT_BACK [02, 3.4]; svcnt.py время не учитывает.
 		for _, b := range c.backs {
-			b.cnt = 0
-			if !pauseFrames[accStep{svID: b.svID, frame: b.frame}] { // cnt не сравнивается
+			if !pauseFrames[accStep{svID: b.svID, frame: b.frame}] {
 				w[CodeSmpCntBack]++
 			}
 		}
-		// Проблемы формата на дампах svcnt.py не находит; если найдёт —
-		// сверка по кодам потребует разбора [PLAN, приёмка этапа 1].
+		// Проблем формата svcnt.py на дампах не находит [PLAN, приёмка
+		// этапа 1]; если найдёт — сверка по кодам потребует разбора.
 		w[CodeSVLengthBad] = uint64(c.format) //nolint:gosec // ≥ 0
 	}
-	w[CodePRPSeqGap] = uint64(ref.seq[f].Gaps) //nolint:gosec // ≥ 0
-	w[CodeTimeJitter] = uint64(accJitter[f])   //nolint:gosec // ≥ 0
+	w[CodePRPSeqGap] = accSeqGaps(ref, f)
+	w[CodeTimeJitter] = uint64(accJitter[f]) //nolint:gosec // ≥ 0
 	return w
 }
