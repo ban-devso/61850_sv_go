@@ -254,19 +254,17 @@ func TestGapPRPFiles(t *testing.T) {
 	c := svtest.StreamLE("AMU1", 12000)
 	c.VLANs = []svtest.VLAN{{Priority: 6, VID: 2}}
 
-	// Объединённый поток A+B — вид LRE, как prp0: он даёт свой разрыв.
-	// Кадры по обе стороны паузы из одной LAN (первые копии — из A) дают
-	// SeqNr и PUBLISHER_PAUSE, из разных LAN — SeqNr нет, остаётся
-	// WHOLE_SECOND_SKIP.
+	// Объединённый поток A+B — вид LRE, как prp0, но событий разрывов не
+	// даёт: потоки LAN уже сообщили [PLAN, уточнения п. 8]; пауза — только
+	// в его метриках.
 	pauseDef := svtest.Defect{Kind: svtest.DefectPause, At: 6000, Dur: time.Second}
 	t.Run("пауза 1 с", func(t *testing.T) {
 		eth0, eth1, prp0 := svtest.SplitPRP(svtest.Generate(c, pauseDef))
 		res := runNamed(t, DefaultConfig(), []string{"eth0", "eth1", "prp0"}, eth0, eth1, prp0)
 		want := map[Source]Code{
-			{0, LANA}:             CodePublisherPause,
-			{1, LANB}:             CodePublisherPause,
-			{2, LANNone}:          CodeWholeSecondSkip,
-			{CombinedFile, LANAB}: CodePublisherPause,
+			{0, LANA}:    CodePublisherPause,
+			{1, LANB}:    CodePublisherPause,
+			{2, LANNone}: CodeWholeSecondSkip,
 		}
 		evs := gapEvents(res)
 		if len(evs) != len(want) {
@@ -282,9 +280,8 @@ func TestGapPRPFiles(t *testing.T) {
 		eth0, eth1, _ := svtest.SplitPRP(svtest.Generate(c, pauseDef, lossIn(svtest.LanA, 6000, 1)))
 		res := runNamed(t, DefaultConfig(), []string{"eth0", "eth1"}, eth0, eth1)
 		want := map[Source]Code{
-			{0, LANA}:             CodePublisherPause,
-			{1, LANB}:             CodePublisherPause,
-			{CombinedFile, LANAB}: CodeWholeSecondSkip,
+			{0, LANA}: CodePublisherPause,
+			{1, LANB}: CodePublisherPause,
 		}
 		evs := gapEvents(res)
 		if len(evs) != len(want) {
@@ -294,12 +291,12 @@ func TestGapPRPFiles(t *testing.T) {
 			if want[ev.Source] != ev.Code || ev.Seconds != 1 {
 				t.Errorf("%+v: %s N=%d, ожидается %s N=1", ev.Source, ev.Code, ev.Seconds, want[ev.Source])
 			}
-			// Кадр начала объединённого — последний кадр LAN A до паузы
-			// (номер 6000 в eth0).
-			if ev.Source.File == CombinedFile && (ev.FrameFile != 0 || ev.FrameLAN != LANA || ev.StartFrame != 6000) {
-				t.Errorf("объединённый: кадр %d файла %d LAN %d, ожидается 6000 файла 0 LAN A",
-					ev.StartFrame, ev.FrameFile, ev.FrameLAN)
-			}
+		}
+		// Пауза объединённого потока — в его метриках.
+		m := mustStream(t, res, "AMU1", Source{CombinedFile, LANAB})
+		if m.Timing.Pauses != 1 || m.Timing.WholeSecondPauses != 1 {
+			t.Errorf("объединённый: пауз %d, в целые секунды %d; ожидается 1 и 1",
+				m.Timing.Pauses, m.Timing.WholeSecondPauses)
 		}
 	})
 	t.Run("потеря 10 кадров в LAN A", func(t *testing.T) {

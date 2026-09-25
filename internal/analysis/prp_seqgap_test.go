@@ -69,6 +69,10 @@ func resetSeq(pkts []svtest.Packet, at int, start uint16) []svtest.Packet {
 	return out
 }
 
+// Разрыв SeqNr на кадре, переход на котором стал событием разрыва потока,
+// — атрибут SeqGap этого события, а не PRP_SEQ_GAP [PLAN, уточнения п. 8]:
+// в gap.attr — ожидаемый код события разрыва (0 — ожидается PRP_SEQ_GAP).
+// Метрики SeqGaps/SeqLost учитывают все разрывы SeqNr.
 func TestPRPSeqGap(t *testing.T) {
 	type gap struct {
 		src           Source
@@ -77,6 +81,7 @@ func TestPRPSeqGap(t *testing.T) {
 		before, after int64
 		sev           Severity
 		flags         EventFlags
+		attr          Code
 	}
 	two := func(defects ...svtest.Defect) []svtest.Packet {
 		a := svtest.Generate(ethStream("AME7", macA, 2000), defects...)
@@ -99,17 +104,17 @@ func TestPRPSeqGap(t *testing.T) {
 			name:  "потеря 3 кадров",
 			files: [][]svtest.Packet{svtest.Generate(ethStream("AMU1", macA, 2000), lossIn(svtest.LanA, 500, 3))},
 			// Кадры 0…499 — номера 1…500, после потери кадр 503 — номер 501.
-			want: []gap{{lanA, 500, 501, 3, (65000 + 499) % 65536, (65000 + 503) % 65536, Warning, 0}},
+			want: []gap{{lanA, 500, 501, 3, (65000 + 499) % 65536, (65000 + 503) % 65536, Error, 0, CodeSmpCntGap}},
 		},
 		{
 			name:  "потеря на переносе SeqNr",
 			files: [][]svtest.Packet{svtest.Generate(ethStream("AMU1", macA, 2000), lossIn(svtest.LanA, 535, 2))},
-			want:  []gap{{lanA, 535, 536, 2, 65534, 1, Warning, 0}},
+			want:  []gap{{lanA, 535, 536, 2, 65534, 1, Error, 0, CodeSmpCntGap}},
 		},
 		{
 			name:  "потеря в первые 50 мс файла: артефакт старта",
 			files: [][]svtest.Packet{svtest.Generate(ethStream("AMU1", macA, 2000), lossIn(svtest.LanA, 20, 1))},
-			want:  []gap{{lanA, 20, 21, 1, 65019, 65021, Info, FlagStartArtifact}},
+			want:  []gap{{lanA, 20, 21, 1, 65019, 65021, Info, FlagStartArtifact, CodeCaptureLoss}},
 		},
 		{
 			name: "дубль и перестановка — не разрыв",
@@ -122,7 +127,10 @@ func TestPRPSeqGap(t *testing.T) {
 			// событие — в Finish.
 			name:  "потеря перед последним кадром",
 			files: [][]svtest.Packet{svtest.Generate(ethStream("AMU1", macA, 2000), lossIn(svtest.LanA, 1997, 2))},
-			want:  []gap{{lanA, 1997, 1998, 2, (65000 + 1996) % 65536, (65000 + 1999) % 65536, Warning, 0}},
+			want: []gap{{
+				lanA, 1997, 1998, 2, (65000 + 1996) % 65536, (65000 + 1999) % 65536, Error, 0,
+				CodeSmpCntGap,
+			}},
 		},
 		{
 			// Кадры 1200 и 1201 переставлены, кадр 1500 потерян: разрыв
@@ -130,14 +138,17 @@ func TestPRPSeqGap(t *testing.T) {
 			name: "перестановка и потеря",
 			files: [][]svtest.Packet{svtest.Generate(ethStream("AMU1", macA, 2000),
 				svtest.Defect{Kind: svtest.DefectReorder, At: 1200}, lossIn(svtest.LanA, 1500, 1))},
-			want: []gap{{lanA, 1500, 1501, 1, (65000 + 1499) % 65536, (65000 + 1501) % 65536, Warning, 0}},
+			want: []gap{{
+				lanA, 1500, 1501, 1, (65000 + 1499) % 65536, (65000 + 1501) % 65536, Error, 0,
+				CodeSmpCntGap,
+			}},
 		},
 		{
 			// С кадра 1000 SeqNr начинается с 100 (перезапуск источника);
 			// кадр 1500 потерян: разрыв от нового счёта.
 			name:  "перезапуск SeqNr и потеря",
 			files: [][]svtest.Packet{slices.Delete(resetSeq(svtest.Generate(ethStream("AMU1", macA, 2000)), 1000, 100), 1500, 1501)},
-			want:  []gap{{lanA, 1500, 1501, 1, 599, 601, Warning, 0}},
+			want:  []gap{{lanA, 1500, 1501, 1, 599, 601, Error, 0, CodeSmpCntGap}},
 		},
 		{
 			name: "пауза публикации: SeqNr не расходуется",
@@ -150,10 +161,19 @@ func TestPRPSeqGap(t *testing.T) {
 		},
 		{
 			// Кадры смеси 1000 и 1001 (AME7 и AME8 кадра 500): одна потеря
-			// двух кадров MAC — одно событие у svID следующего кадра.
+			// двух кадров MAC; следующий кадр (AME7) — разрыв потока, у обоих
+			// потоков файла сразу — CAPTURE_LOSS.
 			name:  "два svID одного MAC, потеря двух кадров MAC",
 			files: [][]svtest.Packet{slices.Delete(two(), 1000, 1002)},
-			want:  []gap{{lanA, 1000, 1001, 2, 1099, 1102, Warning, 0}},
+			want:  []gap{{lanA, 1000, 1001, 2, 1099, 1102, Info, 0, CodeCaptureLoss}},
+		},
+		{
+			// Потерян кадр смеси 1001 (AME8 кадра 500): разрыв SeqNr
+			// закрывает кадр AME7 без разрыва потока — PRP_SEQ_GAP; у AME8
+			// разрыв потока на следующем его кадре (атрибут SeqGap 1).
+			name:  "два svID одного MAC, потеря кадра другого svID",
+			files: [][]svtest.Packet{slices.Delete(two(), 1001, 1002)},
+			want:  []gap{{lanA, 1001, 1002, 1, 1100, 1102, Warning, 0, 0}},
 		},
 		{
 			name: "пара A/B: потеря только в LAN A",
@@ -161,23 +181,52 @@ func TestPRPSeqGap(t *testing.T) {
 				eth0, eth1, _ := svtest.SplitPRP(svtest.Generate(svtest.StreamLE("AMU1", 2000), lossIn(svtest.LanA, 800, 4)))
 				return [][]svtest.Packet{eth0, eth1}
 			}(),
-			want: []gap{{lanA, 800, 801, 4, 799, 804, Warning, 0}},
+			want: []gap{{lanA, 800, 801, 4, 799, 804, Error, 0, CodeSmpCntGap}},
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			res := run(t, DefaultConfig(), tt.files...)
 			evs := eventsByCode(res)[CodePRPSeqGap]
-			if len(evs) != len(tt.want) {
-				t.Fatalf("PRP_SEQ_GAP: %d событий, ожидается %d: %+v", len(evs), len(tt.want), evs)
+			var events []gap
+			var gaps, lost uint64
+			for _, w := range tt.want {
+				gaps++
+				lost += uint64(w.seqGap) //nolint:gosec // > 0
+				if w.attr == 0 {
+					events = append(events, w)
+					continue
+				}
+				var found bool
+				for _, ev := range eventsByCode(res)[w.attr] {
+					if ev.Source == w.src && ev.EndFrame == w.end && ev.SeqGap == w.seqGap &&
+						ev.Severity == w.sev && ev.Flags == w.flags {
+						found = true
+					}
+				}
+				if !found {
+					t.Errorf("нет %s на кадре %d с SeqGap %d: %+v", w.attr, w.end, w.seqGap, eventsByCode(res)[w.attr])
+				}
 			}
-			for i, w := range tt.want {
+			if len(evs) != len(events) {
+				t.Fatalf("PRP_SEQ_GAP: %d событий, ожидается %d: %+v", len(evs), len(events), evs)
+			}
+			for i, w := range events {
 				ev := &evs[i]
-				got := gap{ev.Source, ev.StartFrame, ev.EndFrame, ev.SeqGap, ev.Before, ev.After, ev.Severity, ev.Flags}
+				got := gap{ev.Source, ev.StartFrame, ev.EndFrame, ev.SeqGap, ev.Before, ev.After, ev.Severity, ev.Flags, 0}
 				if got != w || ev.Count != 1 || ev.EndTS <= ev.StartTS || ev.Dt != ev.EndTS-ev.StartTS {
 					t.Errorf("событие %d: %+v (count %d, ts %d–%d, dt %d), ожидается %+v",
 						i, got, ev.Count, ev.StartTS, ev.EndTS, ev.Dt, w)
 				}
+			}
+			var mg, ml uint64
+			for i := range res.Streams {
+				if m := &res.Streams[i]; m.Source.File != CombinedFile && m.Source.LAN == LANA {
+					mg, ml = m.PRP.A.SeqGaps, m.PRP.A.SeqLost
+				}
+			}
+			if mg != gaps || ml != lost {
+				t.Errorf("метрики SeqNr: разрывов %d, пропущено %d; ожидается %d, %d", mg, ml, gaps, lost)
 			}
 			if res.Counts[CodeSyncChange] != 0 {
 				t.Errorf("лишние события группы: %v", gotCodes(res))
@@ -317,9 +366,11 @@ func TestPRPSeqGapSupervision(t *testing.T) {
 		pkts := withSupervision(gen(2000), 100, 600)
 		pkts = slices.Delete(pkts, 1001, 1003) // SV-кадры 1000 и 1001
 		res := run(t, DefaultConfig(), pkts)
-		evs := eventsByCode(res)[CodePRPSeqGap]
+		// Разрыв SeqNr — атрибут разрыва потока [PLAN, уточнения п. 8].
+		wantCodes(t, res, CodeSmpCntGap)
+		evs := eventsByCode(res)[CodeSmpCntGap]
 		if len(evs) != 1 || evs[0].SeqGap != 2 {
-			t.Errorf("PRP_SEQ_GAP: %+v, ожидается одно с SeqGap 2", evs)
+			t.Errorf("SMPCNT_GAP: %+v, ожидается одно с SeqGap 2", evs)
 		}
 	})
 	t.Run("supervision чужого MAC", func(t *testing.T) {

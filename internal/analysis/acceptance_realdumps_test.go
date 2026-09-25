@@ -405,7 +405,6 @@ func TestRealDumpsAcceptance(t *testing.T) {
 	// [PLAN, уточнения п. 8]: остаются разрывы SeqNr svprp.py seqall, кадр
 	// после которых — не разрыв smpCnt по svgaps.py.
 	t.Run("PRP_SEQ_GAP без разрыва потока", func(t *testing.T) {
-		t.Skip(skipOneEvent)
 		for _, f := range files {
 			if n, want := results[f].Counts[CodePRPSeqGap], accSeqGaps(ref, f); n != want {
 				t.Errorf("%s: PRP_SEQ_GAP %d, ожидается %d", f, n, want)
@@ -588,7 +587,6 @@ func TestRealDumpsAcceptance(t *testing.T) {
 	// поток событий разрывов и φ не даёт [PLAN, уточнения п. 8]: все отсчёты
 	// только в одной LAN на дампах — в первые 50 мс файла, событий A+B нет.
 	t.Run("пары eth0/eth1: события A+B", func(t *testing.T) {
-		t.Skip(skipOneEvent)
 		for i, p := range ref.pairs {
 			var late int
 			for _, o := range p.Only {

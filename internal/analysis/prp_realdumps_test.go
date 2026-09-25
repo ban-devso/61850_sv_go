@@ -104,9 +104,12 @@ var realPairs = []realPairRef{
 }
 
 // TestRealDumpsSyncPRPSeqGap: SYNC_CHANGE нет (smpSynch = 1 во всех кадрах
-// [05, 11.1]); PRP_SEQ_GAP по файлам совпадает с эталоном: число разрывов
-// (Count с учётом слияния в интервал), сумма SeqGap и число артефактов
-// старта (I, FlagStartArtifact); в файлах без RCT событий нет.
+// [05, 11.1]); разрывы SeqNr по файлам совпадают с эталоном: число
+// разрывов и сумма пропущенных SeqNr — по метрикам SeqGaps/SeqLost (все
+// разрывы на дампах закрыты кадром с разрывом потока, поэтому они —
+// атрибут SeqGap событий разрыва, а не PRP_SEQ_GAP [PLAN, уточнения п. 8]:
+// число событий PRP_SEQ_GAP сверяет приёмка). start50 — разрывов SeqNr
+// в первые 50 мс: у стольких событий разрыва с артефактом старта SeqGap > 0.
 func TestRealDumpsSyncPRPSeqGap(t *testing.T) {
 	var gaps, start int
 	for _, f := range realFiles(t) {
@@ -125,14 +128,18 @@ func TestRealDumpsSyncPRPSeqGap(t *testing.T) {
 			}
 			ref := realSeqGaps[f]
 			var got realSeqRef
-			for _, ev := range eventsByCode(res)[CodePRPSeqGap] {
-				got.gaps += int(ev.Count)
-				got.lost += int(ev.SeqGap)
-				if ev.Flags&FlagStartArtifact != 0 {
-					got.start50 += int(ev.Count)
-					if ev.Severity != Info {
-						t.Errorf("артефакт старта с серьёзностью %s", ev.Severity)
-					}
+			for i := range res.Streams {
+				m := &res.Streams[i]
+				// На дампах у каждого src MAC один svID: метрики MAC не
+				// повторяются между потоками.
+				for _, l := range [2]PRPLANMetrics{m.PRP.A, m.PRP.B} {
+					got.gaps += int(l.SeqGaps) //nolint:gosec // мало
+					got.lost += int(l.SeqLost) //nolint:gosec // мало
+				}
+			}
+			for i := range res.Events {
+				if ev := &res.Events[i]; ev.SeqGap > 0 && ev.Flags.Has(FlagStartArtifact) {
+					got.start50++
 				}
 			}
 			if got != ref {
@@ -146,9 +153,10 @@ func TestRealDumpsSyncPRPSeqGap(t *testing.T) {
 }
 
 // TestRealDumpsPRPPairs: объединённый поток 23 пар eth0/eth1 — число пар
-// отсчётов и отсчётов только в одной LAN совпадает с эталоном; все
-// PRP_LAN_MISSING — артефакты старта захвата (первые 50 мс файла LAN без
-// отсчёта), края захвата событий не дают.
+// отсчётов и отсчётов только в одной LAN совпадает с эталоном; все такие
+// отсчёты — артефакты старта захвата (первые 50 мс файла LAN без отсчёта):
+// они только в метриках, событий PRP_LAN_MISSING нет [PLAN, уточнения
+// п. 8], края захвата событий не дают.
 func TestRealDumpsPRPPairs(t *testing.T) {
 	var events, samples int
 	for _, p := range realPairs {
@@ -169,19 +177,13 @@ func TestRealDumpsPRPPairs(t *testing.T) {
 				t.Errorf("пар %d, только A %d, только B %d; эталон %d, %d, %d",
 					pairs, onlyA, onlyB, p.pairs, p.onlyA, p.onlyB)
 			}
-			var cnt uint64
 			for _, ev := range eventsByCode(res)[CodePRPLanMissing] {
-				cnt += uint64(ev.Count)
 				events++
-				if ev.Flags&FlagStartArtifact == 0 || ev.Severity != Info || ev.Source.File != CombinedFile {
-					t.Errorf("PRP_LAN_MISSING не артефакт старта: %+v", ev)
-				}
+				t.Errorf("PRP_LAN_MISSING: %+v", ev)
 			}
-			if cnt != p.onlyA+p.onlyB {
-				t.Errorf("PRP_LAN_MISSING: %d отсчётов, эталон %d", cnt, p.onlyA+p.onlyB)
-			}
-			samples += int(cnt)
+			samples += int(onlyA + onlyB) //nolint:gosec // мало
 		})
 	}
-	t.Logf("PRP_LAN_MISSING: %d событий, %d отсчётов, все в первые 50 мс файла", events, samples)
+	t.Logf("PRP_LAN_MISSING: %d событий; отсчётов только в одной LAN (артефакт старта, метрики) %d",
+		events, samples)
 }

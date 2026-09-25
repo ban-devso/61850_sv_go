@@ -114,30 +114,29 @@ func TestPRPLanMissing(t *testing.T) {
 	eth0, eth1, _ := svtest.SplitPRP(gen())
 
 	tests := []struct {
-		name    string
-		files   [][]svtest.Packet
-		want    []miss
-		seqGaps uint64 // PRP_SEQ_GAP
+		name  string
+		files [][]svtest.Packet
+		want  []miss
+		// startOnly — отсчётов только в одной LAN в первые 50 мс файла:
+		// в метриках, без события.
+		startOnly uint64
 	}{
 		{
 			name:  "потеря 5 кадров в LAN A",
 			files: pairFiles(gen(lossIn(svtest.LanA, 1000, 5))),
 			// Кадры 1000…1004 в eth1 — номера 1001…1005.
-			want:    []miss{{1001, 1005, 5, LANB, LANA, Error, 0}},
-			seqGaps: 1,
+			want: []miss{{1001, 1005, 5, LANB, LANA, Error, 0}},
 		},
 		{
 			name:  "потеря 2 кадров в LAN B, обе LAN в одном файле",
 			files: [][]svtest.Packet{gen(lossIn(svtest.LanB, 1000, 2))},
 			// Кадры идут A0 B0 A1 B1…: A1000 — номер 2001, A1001 — 2002.
-			want:    []miss{{2001, 2002, 2, LANA, LANB, Error, 0}},
-			seqGaps: 1,
+			want: []miss{{2001, 2002, 2, LANA, LANB, Error, 0}},
 		},
 		{
-			name:    "потеря в LAN B при сдвиге LAN B на 2 мс",
-			files:   pairFiles(svtest.Generate(skewed(6000, 2*time.Millisecond), lossIn(svtest.LanB, 1000, 3))),
-			want:    []miss{{1001, 1003, 3, LANA, LANB, Error, 0}},
-			seqGaps: 1,
+			name:  "потеря в LAN B при сдвиге LAN B на 2 мс",
+			files: pairFiles(svtest.Generate(skewed(6000, 2*time.Millisecond), lossIn(svtest.LanB, 1000, 3))),
+			want:  []miss{{1001, 1003, 3, LANA, LANB, Error, 0}},
 		},
 		{
 			name:  "потери в A и в B в разных местах",
@@ -146,7 +145,6 @@ func TestPRPLanMissing(t *testing.T) {
 				{1001, 1001, 1, LANB, LANA, Error, 0},
 				{2000, 2002, 3, LANA, LANB, Error, 0},
 			},
-			seqGaps: 2,
 		},
 		{
 			name:  "потеря A и сразу за ней B",
@@ -155,12 +153,10 @@ func TestPRPLanMissing(t *testing.T) {
 				{1001, 1002, 2, LANB, LANA, Error, 0},
 				{1001, 1002, 2, LANA, LANB, Error, 0},
 			},
-			seqGaps: 2,
 		},
 		{
-			name:    "потеря в обеих LAN — не LAN_MISSING",
-			files:   pairFiles(gen(lossIn(0, 1000, 5))),
-			seqGaps: 2,
+			name:  "потеря в обеих LAN — не LAN_MISSING",
+			files: pairFiles(gen(lossIn(0, 1000, 5))),
 		},
 		{
 			name:  "пауза публикации — не LAN_MISSING",
@@ -179,10 +175,10 @@ func TestPRPLanMissing(t *testing.T) {
 			files: [][]svtest.Packet{eth0[150:], eth1[:len(eth1)-10]},
 		},
 		{
-			name:    "потеря в первые 50 мс файла: артефакт старта",
-			files:   pairFiles(gen(lossIn(svtest.LanB, 20, 2))),
-			want:    []miss{{21, 22, 2, LANA, LANB, Info, FlagStartArtifact}},
-			seqGaps: 1,
+			// Артефакт старта — только в метриках [PLAN, уточнения п. 8].
+			name:      "потеря в первые 50 мс файла: артефакт старта",
+			files:     pairFiles(gen(lossIn(svtest.LanB, 20, 2))),
+			startOnly: 2,
 		},
 		{
 			// Кадры смеси идут AMU1, AMU2 по очереди: кадр 3000 AMU1
@@ -199,15 +195,12 @@ func TestPRPLanMissing(t *testing.T) {
 			if len(tt.want) > 0 {
 				codes = append(codes, CodePRPLanMissing)
 			}
-			if tt.seqGaps > 0 {
-				codes = append(codes, CodePRPSeqGap)
-			}
 			wantGroupCodes(t, res, codes...)
 			evs := eventsByCode(res)[CodePRPLanMissing]
 			if len(evs) != len(tt.want) {
 				t.Fatalf("PRP_LAN_MISSING: %d событий, ожидается %d: %+v", len(evs), len(tt.want), evs)
 			}
-			var only uint64
+			only := tt.startOnly
 			for i, w := range tt.want {
 				ev := &evs[i]
 				got := miss{ev.StartFrame, ev.EndFrame, ev.Count, ev.FrameLAN, otherLAN(ev.FrameLAN), ev.Severity, ev.Flags}
@@ -225,9 +218,6 @@ func TestPRPLanMissing(t *testing.T) {
 						i, ev.FrameFile, ev.Before, ev.After, wantFile, w.count)
 				}
 				only += uint64(w.count)
-			}
-			if n := res.Counts[CodePRPSeqGap]; n != tt.seqGaps {
-				t.Errorf("PRP_SEQ_GAP: %d, ожидается %d", n, tt.seqGaps)
 			}
 			m := mustStream(t, res, "AMU1", combSrc)
 			if m.PRP.OnlyA+m.PRP.OnlyB != only {
@@ -255,7 +245,7 @@ func TestPRPLanMissingStreams(t *testing.T) {
 		streams = append(streams, svtest.Generate(c, d...))
 	}
 	res := run(t, DefaultConfig(), pairFiles(svtest.Mix(streams...))...)
-	wantGroupCodes(t, res, CodePRPLanMissing, CodePRPSeqGap)
+	wantGroupCodes(t, res, CodePRPLanMissing)
 	evs := eventsByCode(res)[CodePRPLanMissing]
 	if len(evs) != 1 || evs[0].Stream.SvID != "AMU2" || evs[0].Count != 10 {
 		t.Errorf("PRP_LAN_MISSING: %+v", evs)

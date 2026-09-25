@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"os"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -192,7 +191,9 @@ var realStartLoss = map[string]int{
 }
 
 // realStartSingle — разрывы smpCnt в первые 50 мс (svgap2.py early) у одного
-// или двух потоков из 9–10 начатых: доли не хватает, остаются SMPCNT_GAP.
+// или двух потоков из 9–10 начатых: доли не хватает, но одиночный разрыв
+// в первые 50 мс — тоже CAPTURE_LOSS с артефактом старта [PLAN, уточнения
+// п. 9]; SMPCNT_GAP в начале файлов нет.
 var realStartSingle = map[string][]string{
 	"dumps/eth0_dump_23_36_27_29-10-2022.pcap": {"AMU8"},
 	"dumps/eth1_dump_23_37_49_29-10-2022.pcap": {"AMU10"},
@@ -223,11 +224,12 @@ func TestRealDumpsCaptureLoss(t *testing.T) {
 			}
 			total += loss
 			sort.Strings(single)
-			if loss != realStartLoss[f] || fi.Capture.Losses != uint64(loss) { //nolint:gosec // loss ≥ 0
-				t.Errorf("CAPTURE_LOSS %d (метрика %d), ожидается %d", loss, fi.Capture.Losses, realStartLoss[f])
+			want := realStartLoss[f] + len(realStartSingle[f])
+			if loss != want || fi.Capture.Losses != uint64(loss) { //nolint:gosec // loss ≥ 0
+				t.Errorf("CAPTURE_LOSS %d (метрика %d), ожидается %d", loss, fi.Capture.Losses, want)
 			}
-			if !slices.Equal(single, realStartSingle[f]) {
-				t.Errorf("SMPCNT_GAP в начале у %v, ожидается %v", single, realStartSingle[f])
+			if len(single) != 0 {
+				t.Errorf("SMPCNT_GAP в начале у %v", single)
 			}
 			if f == "dump (1).pcap" {
 				for _, ev := range eventsByCode(res)[CodeCaptureLoss] {

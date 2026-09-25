@@ -193,7 +193,8 @@ type Result struct {
 //     потока, который проходит тот же шаг 5.
 //  7. Межпотоковые: e.crossOnFileFrame (cross.go) с водяным знаком файла.
 //
-// Finish: prpFinish → завершение прогрева всех потоков → counterFinish →
+// Finish: prpFinish → завершение прогрева всех потоков → prpHoldFinish →
+// counterFinish →
 // timingFinish → syncFinish → phaseFinish → crossFinish → sinkFinish →
 // сборка метрик.
 type Engine struct {
@@ -389,6 +390,7 @@ func (e *Engine) Finish() *Result {
 			e.endWarmup(s)
 		}
 	}
+	e.prpHoldFinish()
 	e.counterFinish()
 	e.timingFinish()
 	e.syncFinish()

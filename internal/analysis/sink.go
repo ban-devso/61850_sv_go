@@ -80,6 +80,12 @@ func (k *sink) init(cfg *Config) {
 // вызывают его для всех событий, кроме разрывов (те идут через gapEvent).
 // У событий не объединённого потока файл и LAN кадра — Source.
 func (e *Engine) emit(ev *Event) {
+	if ev.Source.File == CombinedFile && ev.Code != CodePRPLanMissing {
+		// Объединённый поток A+B повторяет потоки LAN, которые уже сообщили
+		// о разрывах, счётчике, синхронизации и φ: его события, кроме
+		// PRP_LAN_MISSING, не выдаются, метрики ведутся [PLAN, уточнения п. 8].
+		return
+	}
 	if ev.Source.File != CombinedFile {
 		ev.FrameFile, ev.FrameLAN = ev.Source.File, ev.Source.LAN
 	}

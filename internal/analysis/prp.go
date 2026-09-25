@@ -26,9 +26,9 @@ package analysis
 //     продолжался дольше окна после серии (иначе это конец захвата M).
 //
 // Отсчёт, пропавший в обеих LAN (пауза публикации), в очередь не попадает
-// и события не даёт. В первые Config.StartArtifact файла M событие —
-// артефакт старта захвата (I, FlagStartArtifact) [02, 3.4 CAPTURE_LOSS],
-// [05, 11.4]. Номера кадров события — из файла LAN P (FrameFile,
+// и события не даёт. Серия в первые Config.StartArtifact файла M —
+// артефакт старта захвата [02, 3.4 CAPTURE_LOSS], [05, 11.4]: она попадает
+// только в метрики OnlyA/OnlyB, без события [PLAN, уточнения п. 8]. Номера кадров события — из файла LAN P (FrameFile,
 // FrameLAN = P); Before и After — smpCnt первого и последнего отсчёта.
 
 // prpSeqSpan — допуск перестановки кадров по SeqNr. Поиск второй копии по
@@ -182,19 +182,30 @@ type prpMAC struct {
 	gapLo   uint16
 	left    int32
 	pending bool
+	// gapS — поток первой серии кадра, закрывшего разрыв (nil — кадр без
+	// валидных ASDU или не SV); gapDone — gapS уже провёл этот кадр через
+	// dispatch, gapBreak — переход на нём стал событием разрыва потока
+	// [PLAN, уточнения п. 8].
+	gapS     *stream
+	gapDone  bool
+	gapBreak bool
 }
 
 // prpStream — состояние группы на уровне потока.
 type prpStream struct {
 	s       *stream
 	lsduBad uint64
+	// hold — выпущенные разрывы SeqNr, закрытые кадром этого потока, ещё
+	// не прошедшим dispatch (поток в прогреве), по возрастанию EndFrame.
+	hold []Event
 }
 
 // PRPLANMetrics — метрики одной LAN потока [02, 3.5].
 type PRPLANMetrics struct {
 	Frames uint64 `json:"frames"` // кадров потока, полученных по LAN
 	// SeqGaps и SeqLost — разрывы SeqNr (Source, src MAC) и сумма
-	// пропущенных SeqNr (PRP_SEQ_GAP); общие для svID одного src MAC.
+	// пропущенных SeqNr, в том числе ставшие атрибутом события разрыва
+	// потока вместо PRP_SEQ_GAP; общие для svID одного src MAC.
 	SeqGaps uint64 `json:"seq_gaps"`
 	SeqLost uint64 `json:"seq_lost"`
 	LSDUBad uint64 `json:"lsdu_bad"` // кадров с неверным LSDUsize
@@ -238,6 +249,16 @@ type PRPMetrics struct {
 // в Finish) за вычетом опоздавших кадров внутри него; закрытый полностью
 // разрыв — перестановка, не событие. Событие относится к потоку кадра,
 // открывшего разрыв, без потока — к ключу из одного src MAC.
+//
+// Одно явление — одно событие [PLAN, уточнения п. 8]: если переход потока
+// на кадре, закрывшем разрыв, стал событием разрыва потока (SMPCNT_GAP,
+// STREAM_LOST, WHOLE_SECOND_SKIP, PUBLISHER_PAUSE, в том числе позже
+// переклассифицированный в CAPTURE_LOSS), разрыв SeqNr — его атрибут
+// SeqGap, и PRP_SEQ_GAP не выдаётся. Решение принимает dispatch этого кадра
+// (prpStream.onFrame): задержка CAPTURE_LOSS на него не влияет — она
+// меняет только код события разрыва. Если поток кадра ещё в прогреве,
+// разрыв ждёт в prpStream.hold, пока поток не проведёт кадр через dispatch.
+// Проверяется поток первой серии кадра.
 func (e *Engine) prpOnMACFrame(ms *macState, s *stream, fr *frameObs, _ int32) {
 	p := &ms.prp
 	if !p.has {
@@ -279,6 +300,7 @@ func (e *Engine) prpOnMACFrame(ms *macState, s *stream, fr *frameObs, _ int32) {
 			p.gap.Stream = s.key
 		}
 		p.gapLo, p.left, p.pending = p.maxSeq+1, d-1, true
+		p.gapS, p.gapDone, p.gapBreak = s, false, false
 	}
 	p.maxSeq, p.maxNum, p.maxTS = fr.Seq, fr.Num, fr.TS
 }
@@ -294,6 +316,19 @@ func (e *Engine) prpGapFlush(ms *macState) {
 	ev.SeqGap = p.left
 	p.gaps++
 	p.lost += uint64(p.left) //nolint:gosec // left > 0
+	switch {
+	case p.gapDone && p.gapBreak:
+		// Атрибут события разрыва потока.
+	case p.gapDone || p.gapS == nil:
+		e.prpSeqEmit(ev)
+	default:
+		p.gapS.prp.hold = append(p.gapS.prp.hold, *ev)
+	}
+	p.gapS = nil
+}
+
+// prpSeqEmit выдаёт PRP_SEQ_GAP.
+func (e *Engine) prpSeqEmit(ev *Event) {
 	e.prpStartArtifact(ev, e.file(ev.Source.File))
 	e.emit(ev)
 }
@@ -482,21 +517,58 @@ func (e *Engine) prpFlush(ks *keyState, miss int) {
 		Before:    int64(r.startCnt), After: int64(r.endCnt),
 	}
 	e.prpStartArtifact(&ev, k.lan[miss].s.fs)
+	if ev.Flags.Has(FlagStartArtifact) {
+		// Артефакт старта захвата — только в метриках OnlyA/OnlyB [PLAN,
+		// уточнения п. 8].
+		return
+	}
 	e.emit(&ev)
 }
 
 // onFrame вызывается на каждый кадр потока после sync.onFrame, в том числе
-// у объединённого потока (s.combined).
-func (p *prpStream) onFrame(_ *Engine, s *stream, tr *frameTransition) {
+// у объединённого потока (s.combined). Решает судьбу разрыва SeqNr,
+// закрытого этим кадром (см. prpOnMACFrame).
+func (p *prpStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
 	p.s = s
 	if s.combined {
 		return
+	}
+	brk := tr.Prev != nil && s.gap.event
+	if m := s.mac; m != nil && m.prp.pending && m.prp.gapS == s && m.prp.gap.EndFrame == tr.Cur.Num {
+		m.prp.gapDone, m.prp.gapBreak = true, brk
+	}
+	if len(p.hold) > 0 {
+		p.release(e, tr.Cur.Num, brk)
 	}
 	if tr.Cur.HasRCT && !tr.Cur.LSDUOK {
 		p.lsduBad++
 	}
 	if s.src.LAN == LANOther {
 		s.ks.prp.wrong++
+	}
+}
+
+// release выдаёт задержанные разрывы SeqNr, закрытые кадрами потока до
+// кадра num включительно; brk — переход на кадре num стал событием разрыва.
+func (p *prpStream) release(e *Engine, num uint64, brk bool) {
+	k := 0
+	for ; k < len(p.hold) && p.hold[k].EndFrame <= num; k++ {
+		if p.hold[k].EndFrame != num || !brk {
+			e.prpSeqEmit(&p.hold[k])
+		}
+	}
+	p.hold = p.hold[:copy(p.hold, p.hold[k:])]
+}
+
+// prpHoldFinish вызывается в Finish после завершения прогрева всех
+// потоков: выдаёт разрывы SeqNr, кадр которых поток так и не провёл через
+// dispatch.
+func (e *Engine) prpHoldFinish() {
+	for _, s := range e.order {
+		for i := range s.prp.hold {
+			e.prpSeqEmit(&s.prp.hold[i])
+		}
+		s.prp.hold = nil
 	}
 }
 

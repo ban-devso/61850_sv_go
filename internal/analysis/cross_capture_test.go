@@ -288,7 +288,8 @@ func TestCaptureLossPendingBound(t *testing.T) {
 }
 
 // TestCaptureLossCombined: объединённые потоки — отдельный псевдофайл
-// со своим знаменателем и началом.
+// со своим знаменателем и началом; событий объединённый поток не даёт,
+// потери захвата — только в метриках [PLAN, уточнения п. 8].
 func TestCaptureLossCombined(t *testing.T) {
 	e := newTestEngine(DefaultConfig(), defaultNames(1))
 	feedFiles(t, e, svtest.Mix(
@@ -307,13 +308,13 @@ func TestCaptureLossCombined(t *testing.T) {
 		}
 	}
 	res := e.Finish()
-	wantCodes(t, res, CodeCaptureLoss)
-	for _, ev := range eventsByCode(res)[CodeCaptureLoss] {
-		if ev.Source != (Source{CombinedFile, LANAB}) || ev.Flags&FlagStartArtifact != 0 {
-			t.Errorf("CAPTURE_LOSS %s: источник %+v, флаги %b", ev.Stream.SvID, ev.Source, ev.Flags)
+	wantCodes(t, res)
+	for _, id := range []string{"AMU1", "AMU2"} {
+		if m := mustStream(t, res, id, Source{CombinedFile, LANAB}); m.Capture != (CaptureMetrics{Losses: 1}) {
+			t.Errorf("%s: метрики потерь захвата %+v, ожидается одна потеря без артефакта старта", id, m.Capture)
 		}
 	}
-	if n := len(eventsByCode(res)[CodeCaptureLoss]); n != 2 {
-		t.Errorf("CAPTURE_LOSS: %d, ожидается 2", n)
+	if c := &e.comb.cross; c.clusters != 1 || c.losses != 2 || c.start {
+		t.Errorf("псевдофайл: потерь %d, событий %d, старт %v; ожидается 1, 2, false", c.clusters, c.losses, c.start)
 	}
 }
