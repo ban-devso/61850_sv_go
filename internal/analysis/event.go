@@ -50,6 +50,23 @@ const (
 	CodeSmpCnt0Phase                    // SMPCNT0_PHASE
 	CodePRPLanMissing                   // PRP_LAN_MISSING
 	CodePRPSeqGap                       // PRP_SEQ_GAP
+
+	// Коды P1 [02, 3.4].
+	CodeSmpSynchReserved  // SMPSYNCH_RESERVED
+	CodeMUAsync           // MU_ASYNC
+	CodeConfRevChange     // CONFREV_CHANGE
+	CodeDatasetSizeChange // DATASET_SIZE_CHANGE
+	CodeQuality           // QUALITY
+	CodeSimulation        // SIMULATION
+	CodeVLANMissing       // VLAN_MISSING
+	CodeVLANPriority      // VLAN_PRIORITY
+	CodeAPPIDRange        // APPID_RANGE
+	CodeDstMACBad         // DST_MAC_BAD
+	CodeSvIDConflict      // SVID_CONFLICT
+	CodePRPWrongLAN       // PRP_WRONG_LAN
+	CodePRPLSDUBad        // PRP_LSDU_BAD
+	CodePRPDupLeak        // PRP_DUP_LEAK
+	CodeHSRLSDUBad        // HSR_LSDU_BAD
 	numCodes
 )
 
@@ -77,6 +94,22 @@ var codeInfo = [numCodes]struct {
 	CodeSmpCnt0Phase:    {"SMPCNT0_PHASE", Warning}, // W или E по размаху
 	CodePRPLanMissing:   {"PRP_LAN_MISSING", Error},
 	CodePRPSeqGap:       {"PRP_SEQ_GAP", Warning},
+
+	CodeSmpSynchReserved:  {"SMPSYNCH_RESERVED", Warning},
+	CodeMUAsync:           {"MU_ASYNC", Error},
+	CodeConfRevChange:     {"CONFREV_CHANGE", Warning},
+	CodeDatasetSizeChange: {"DATASET_SIZE_CHANGE", Error},
+	CodeQuality:           {"QUALITY", Warning},
+	CodeSimulation:        {"SIMULATION", Warning},
+	CodeVLANMissing:       {"VLAN_MISSING", Warning},
+	CodeVLANPriority:      {"VLAN_PRIORITY", Info},
+	CodeAPPIDRange:        {"APPID_RANGE", Warning},
+	CodeDstMACBad:         {"DST_MAC_BAD", Warning}, // E, если адрес не групповой
+	CodeSvIDConflict:      {"SVID_CONFLICT", Warning},
+	CodePRPWrongLAN:       {"PRP_WRONG_LAN", Warning},
+	CodePRPLSDUBad:        {"PRP_LSDU_BAD", Warning},
+	CodePRPDupLeak:        {"PRP_DUP_LEAK", Warning},
+	CodeHSRLSDUBad:        {"HSR_LSDU_BAD", Warning},
 }
 
 func (c Code) String() string {

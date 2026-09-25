@@ -83,6 +83,22 @@ func (e *Event) describe(b *strings.Builder) {
 		fmt.Fprintf(b, "разрыв PRP SeqNr %d → %d: пропущено %d %s",
 			e.Before, e.After, e.SeqGap, plural(int64(e.SeqGap), "кадр", "кадра", "кадров"))
 	default:
+		e.describeP1(b)
+	}
+}
+
+// describeP1 выбирает текст кода P1 [02, 3.4]: у каждой группы детекторов
+// свой файл event_text_*.go.
+func (e *Event) describeP1(b *strings.Builder) {
+	switch e.Code {
+	case CodeQuality, CodeDatasetSizeChange, CodeHSRLSDUBad:
+		e.describeDataset(b)
+	case CodeSmpSynchReserved, CodeMUAsync, CodeConfRevChange, CodeSimulation,
+		CodeVLANMissing, CodeVLANPriority, CodeAPPIDRange, CodeDstMACBad, CodeSvIDConflict:
+		e.describeIdentity(b)
+	case CodePRPWrongLAN, CodePRPLSDUBad, CodePRPDupLeak:
+		e.describePRPP1(b)
+	default:
 		b.WriteString(e.Code.String())
 	}
 }
