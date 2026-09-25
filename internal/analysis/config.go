@@ -76,6 +76,11 @@ type Config struct {
 	// eth0/eth1 [05, 11.1] задержка копии B относительно A — от −80 до
 	// +153 мкс (2,19 млн пар); окно с запасом больше чем в 30 раз.
 	PRPPairWindow time.Duration `yaml:"prp_pair_window"`
+
+	// VLANPriority — ожидаемый priority тега 802.1Q кадров SV: остальные
+	// значения дают VLAN_PRIORITY (I). По умолчанию 4 — значение 9-2
+	// [02, 3.4], [05, 1.1]; на объектах используются 6 и 7 [05, 11.1].
+	VLANPriority int `yaml:"vlan_priority"`
 }
 
 // DefaultConfig возвращает пороги по умолчанию.
@@ -111,5 +116,7 @@ func DefaultConfig() Config {
 		PhasePeriodTol:      20 * time.Microsecond, // [PLAN, уточнения п. 4]
 		PhaseWindowMinShare: 0.5,                   // эвристика
 		PRPPairWindow:       5 * time.Millisecond,  // эвристика [02, 3.2], [05, 11.1]
+
+		VLANPriority: 4, // [02, 3.4], [05, 1.1]
 	}
 }

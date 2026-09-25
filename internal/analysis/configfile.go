@@ -174,6 +174,10 @@ func (c *Config) Validate() error {
 	add(positiveDur("phase_period_tol", c.PhasePeriodTol))
 	add(share("phase_window_min_share", c.PhaseWindowMinShare, false))
 	add(positiveDur("prp_pair_window", c.PRPPairWindow))
+	add(minInt("vlan_priority", c.VLANPriority, 0))
+	if c.VLANPriority > maxVLANPriority {
+		add(fmt.Errorf("vlan_priority: %d больше %d", c.VLANPriority, maxVLANPriority))
+	}
 	return errors.Join(errs...)
 }
 
@@ -258,6 +262,8 @@ var configDocs = map[string]string{
 		"этой доли номинального числа кадров (эвристика) [02, 3.4].",
 	"prp_pair_window": "PRP_LAN_MISSING: ожидание второй копии отсчёта в объединённом\n" +
 		"потоке A+B, время захвата (эвристика) [02, 3.2, 3.4], [05, 11.1].",
+	"vlan_priority": "VLAN_PRIORITY: ожидаемый priority тега 802.1Q, 0…7; по умолчанию 4\n" +
+		"по 9-2 [02, 3.4], [05, 1.1].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями

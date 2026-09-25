@@ -97,6 +97,7 @@ func TestParseConfigFull(t *testing.T) {
 	c.SmpCntRestartMax, c.PhasePeriodTol = 20*time.Millisecond, 30*time.Microsecond
 	c.PhaseWindowMinShare, c.PRPPairWindow = 0.7, 3*time.Millisecond
 	c.JitterDelayMaxFrames = 12
+	c.VLANPriority = 6
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {
