@@ -119,6 +119,12 @@ type Config struct {
 	// векторы по запросу интерфейса [PLAN, этап 6]: окно RMS — один
 	// период, окно ДПФ — целое число периодов.
 	GridFrequency int `yaml:"grid_frequency"`
+	// ZeroCrossHysteresis — частота сети по переходам через ноль: переход
+	// вверх засчитывается, если до него сигнал опускался ниже
+	// −ZeroCrossHysteresis·пик (доля пика опорного канала на интервале),
+	// чтобы шум около нуля не давал ложных переходов (эвристика)
+	// [PLAN, этап 6].
+	ZeroCrossHysteresis float64 `yaml:"zero_cross_hysteresis"`
 }
 
 // DecodeOptions — настройки разбора кадров для анализа: кадры, которые
@@ -172,6 +178,7 @@ func DefaultConfig() Config {
 		JitterCommonShare:      0.5,                   // эвристика, как CAPTURE_LOSS [02, 3.4]
 		JitterCommonMinStreams: 3,                     // эвристика: пара потоков — не «многие»
 
-		GridFrequency: 50, // [05, 2]: 50 или 60 Гц
+		GridFrequency:       50,  // [05, 2]: 50 или 60 Гц
+		ZeroCrossHysteresis: 0.1, // эвристика
 	}
 }

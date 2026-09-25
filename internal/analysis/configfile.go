@@ -202,6 +202,10 @@ func (c *Config) Validate() error {
 	if c.GridFrequency != 50 && c.GridFrequency != 60 {
 		add(fmt.Errorf("grid_frequency: %d Гц, допустимо 50 или 60", c.GridFrequency))
 	}
+	add(share("zero_cross_hysteresis", c.ZeroCrossHysteresis, false))
+	if c.ZeroCrossHysteresis >= 1 {
+		add(fmt.Errorf("zero_cross_hysteresis: %g не меньше 1", c.ZeroCrossHysteresis))
+	}
 	return errors.Join(errs...)
 }
 
@@ -306,6 +310,9 @@ var configDocs = map[string]string{
 		"выключено: случайный хвост кадра может дать ложный трейлер [02, 3.1 п. 10], [05, 6.1].",
 	"grid_frequency": "Номинальная частота сети, Гц: 50 или 60 [05, 2]. Окно RMS (один период)\n" +
 		"и ДПФ векторов на осциллограмме интерфейса [PLAN, этап 6].",
+	"zero_cross_hysteresis": "Частота сети по переходам через ноль: переход вверх засчитывается,\n" +
+		"если сигнал до него опускался ниже −(эта доля)·пик опорного канала,\n" +
+		"[0, 1) (эвристика) [PLAN, этап 6].",
 }
 
 // FormatConfig возвращает YAML порогов c со всеми ключами и комментариями
