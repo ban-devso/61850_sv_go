@@ -234,6 +234,10 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	                   серии; FrameLAN — LAN, где отсчёты есть (в другой
 //	                   их нет), FrameFile — её файл
 //	PRP_SEQ_GAP        Before/After — SeqNr, SeqGap — пропущено кадров
+//	QUALITY            Channel — канал с 1, Before/After — quality канала
+//	                   (значимые биты 0–13) до и после
+//	DATASET_SIZE_CHANGE Before/After — длина seqData до и после, байт
+//	HSR_LSDU_BAD       Before — LSDUsize тега HSR, After — ожидаемое значение
 type Event struct {
 	Stream StreamKey
 	Source Source
@@ -266,6 +270,9 @@ type Event struct {
 	// потока φ по обе стороны разрыва).
 	PhaseBefore, PhaseAfter int64
 	HasPhase                bool
+	// Channel — номер канала seqData с 1 у QUALITY; 0 — событие не
+	// относится к каналу.
+	Channel int32
 }
 
 // IsPhaseSplit сообщает, что событие SMPCNT0_PHASE — раскол группы MU на

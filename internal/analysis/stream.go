@@ -282,6 +282,7 @@ type stream struct {
 	prp     prpStream     // prp.go
 	phase   phaseStream   // phase.go
 	capture captureStream // cross.go
+	dataset datasetStream // dataset.go
 }
 
 // event строит событие потока с кадрами начала from и конца to (from == nil

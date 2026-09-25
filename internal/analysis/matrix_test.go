@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -496,6 +497,35 @@ func mxMatrix() []mxRow {
 	rows = append(rows, oneFile("noASDU 1 → 2 в потоке",
 		append(svtest.Generate(a), svtest.Generate(b)...),
 		ev(CodeNoASDUMismatch, sFile).fl(FlagNoASDUChange)))
+
+	// --- Датасет, quality и HSR [02, 3.1 п. 7–9, 3.4 P1] (dataset.go).
+	hsr := svtest.Generate(hsrStream())
+	for _, k := range []int{6000, 7000} {
+		hsr = replaceFrame(hsr, k, func(f *svtest.Frame) { f.HSR = &svtest.HSR{LSDUSize: 10} })
+	}
+	rows = append(rows,
+		oneFile("quality: test канала 4", svtest.Generate(counterStream8k(), qDefect(6000, 3, qTest)),
+			ev(CodeQuality, sFile).id("AMU1")),
+		oneFile("quality: invalid, затем questionable — интервал",
+			svtest.Generate(counterStream8k(), qDefect(5000, 0, qInvalid), qDefect(6000, 0, qQuestionable)),
+			ev(CodeQuality, sFile).id("AMU1").cnt(2)),
+		mxRow{
+			name:  "quality: derived — только метрики",
+			files: [][]svtest.Packet{svtest.Generate(counterStream8k(), qDefect(6000, 3, qDerived))},
+			check: func(t *testing.T, res *Result) {
+				t.Helper()
+				if d := mustStream(t, res, "AMU1", sFile).Dataset.Quality.Derived; !slices.Equal(d, []int{4}) {
+					t.Errorf("derived %v", d)
+				}
+			},
+		},
+		prpRow("quality: test всех каналов, eth0 + eth1", vPair, mxStream(), defs(qDefect(6000, -1, qTest)),
+			ev(CodeQuality, sEth0).id("AMU1").times(8), ev(CodeQuality, sEth1).id("AMU1").times(8)),
+		oneFile("датасет: 8 → 4 канала без смены confRev",
+			svtest.Generate(counterStream8k(), svtest.Defect{Kind: svtest.DefectChannels, At: 6000, Value: 4}),
+			ev(CodeDatasetSizeChange, sFile).id("AMU1")),
+		oneFile("HSR: неверный LSDUsize в двух кадрах", hsr, ev(CodeHSRLSDUBad, sFile).id("AMU1").cnt(2)),
+	)
 
 	return rows
 }

@@ -13,7 +13,8 @@ import (
 // Слияние в интервал. Событие ev сливается с последним сохранённым
 // событием k того же потока и источника (Stream, Source), а для
 // PRP_LAN_MISSING — и той же пропавшей LAN (события разного направления
-// ведутся раздельно, как у SYNC_CHANGE по флагам), если:
+// ведутся раздельно, как у SYNC_CHANGE по флагам), а для QUALITY — и того
+// же канала, если:
 //
 //   - между ними приёмник не получал других событий этого ключа
 //     (порядок — порядок вызовов emit: у задержанных разрывов
@@ -52,11 +53,13 @@ import (
 // события; на кадр без событий приёмник не вызывается.
 
 // sinkKey — поток и источник события; lan — LAN, где отсчёты есть,
-// у PRP_LAN_MISSING (другая — пропавшая; иначе LANNone).
+// у PRP_LAN_MISSING (другая — пропавшая; иначе LANNone); ch — канал
+// у QUALITY (события разных каналов ведутся раздельно; иначе 0).
 type sinkKey struct {
 	stream StreamKey
 	src    Source
 	lan    LAN
+	ch     int32
 }
 
 // sink — приёмник событий.
@@ -103,6 +106,9 @@ func (k *sink) add(ev *Event) {
 	key := sinkKey{stream: ev.Stream, src: ev.Source}
 	if ev.Code == CodePRPLanMissing {
 		key.lan = ev.FrameLAN
+	}
+	if ev.Code == CodeQuality {
+		key.ch = ev.Channel
 	}
 	i, seen := k.last[key]
 	if seen && i >= 0 && mergeable(&k.events[i], ev) {

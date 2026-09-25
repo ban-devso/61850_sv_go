@@ -157,6 +157,7 @@ type StreamMetrics struct {
 	PRP     PRPMetrics     // prp.go
 	Phase   PhaseMetrics   // phase.go
 	Capture CaptureMetrics // cross.go
+	Dataset DatasetMetrics // dataset.go
 }
 
 // Result — результат анализа.
@@ -200,7 +201,10 @@ type Options struct {
 //  2. Формат: e.onFormatProblem при df.Problems ≠ 0 (format_counter.go).
 //  3. ASDU кадра делятся на серии по svID (невалидные пропускаются), для
 //     каждой серии находится поток (StreamKey × Source) и строится
-//     наблюдение кадра frameObs с валидными ASDU.
+//     наблюдение кадра frameObs с валидными ASDU. Сразу, в том числе
+//     в прогреве, — e.datasetOnSeries для ASDU серии и один раз на кадр
+//     с тегом HSR — e.datasetOnHSR (dataset.go: quality, размер seqData,
+//     HSR работают на кадре decode, а не в dispatch).
 //  4. PRP по src MAC: при первой серии кадра с RCT — e.prpOnMACFrame
 //     (prp.go), затем обновление счётчика кадров MAC для seqGap. Кадры
 //     не SV с RCT (supervision 0x88FB, GOOSE…) расходуют тот же SeqNr
@@ -376,7 +380,7 @@ func (e *Engine) feedRCT(fs *fileState, cf *capture.Frame) {
 // feedSV делит ASDU кадра на серии по svID и отдаёт их потокам.
 func (e *Engine) feedSV(fs *fileState, cf *capture.Frame, df *decode.Frame, back bool) {
 	src := Source{File: fs.idx, LAN: lanOf(df)}
-	macDone := false
+	macDone, hsrDone := false, false
 	for i := 0; i < len(df.ASDUs); {
 		first := &df.ASDUs[i]
 		if !first.Valid {
@@ -384,7 +388,13 @@ func (e *Engine) feedSV(fs *fileState, cf *capture.Frame, df *decode.Frame, back
 			continue
 		}
 		s := e.streamOf(fs, src, df, first.SvID)
+		j := i
 		fr := e.buildObs(cf, df, first.SvID, &i, back)
+		e.datasetOnSeries(s, fr, df.ASDUs[j:i])
+		if df.HSR.Present && !hsrDone {
+			e.datasetOnHSR(fs, s, cf, fr, &df.HSR)
+			hsrDone = true
+		}
 		if df.PRP.Present && !macDone {
 			e.macFrame(s.mac, s, fr)
 			macDone = true
@@ -396,6 +406,9 @@ func (e *Engine) feedSV(fs *fileState, cf *capture.Frame, df *decode.Frame, back
 		if src.LAN == LANA || src.LAN == LANB {
 			e.prpCombine(s.ks, s, fr, e.asdus)
 		}
+	}
+	if df.HSR.Present && !hsrDone {
+		e.datasetOnHSR(fs, nil, cf, nil, &df.HSR)
 	}
 	if df.PRP.Present && !macDone {
 		// Кадр без валидных ASDU тоже расходует SeqNr источника.
