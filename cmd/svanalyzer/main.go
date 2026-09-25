@@ -3,7 +3,7 @@
 // Подкоманды:
 //
 //	dump     построчный разбор кадров SV (JSON Lines), для сверки декодера
-//	analyze  анализ дампа, отчёт в JSON / xlsx
+//	analyze  анализ дампа, отчёт в JSON / CSV / xlsx
 //	serve    локальный web-интерфейс на 127.0.0.1
 //	version  версия сборки
 package main
@@ -16,6 +16,9 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	// База поясов в бинарнике: на Windows time.LoadLocation («--tz
+	// Europe/Moscow») без неё не работает.
+	_ "time/tzdata"
 )
 
 // version задаётся при сборке: -ldflags "-X main.version=...".
@@ -32,7 +35,8 @@ const usageText = `svanalyzer — анализатор дампов SV-пото�
   dump     построчный разбор кадров SV (JSON Lines):
            dump <файл> [--limit N] [--svid ID]
   analyze  анализ дампа (файлы одного захвата: eth0, eth1, prp0), JSON:
-           analyze <файл>... [--json out.json] [--config cfg.yaml]
+           analyze <файл>... [--json out.json] [--csv events.csv]
+           [--tz Europe/Moscow|Local|UTC] [--config cfg.yaml]
            [--print-config]
   serve    локальный web-интерфейс
   version  версия сборки

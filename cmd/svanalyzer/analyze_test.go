@@ -3,74 +3,91 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/csv"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/ban-devso/61850_sv_go/internal/analysis"
 	"github.com/ban-devso/61850_sv_go/internal/svtest"
 )
 
-// jsonResult — разбор JSON analyze для тестов.
+// Разбор JSON отчёта — только поля, которые проверяет CLI; схему
+// целиком проверяют тесты internal/report.
+
+type jsonSource struct {
+	File int    `json:"file"`
+	LAN  string `json:"lan"`
+}
+
 type jsonResult struct {
-	Tool     jsonTool          `json:"tool"`
-	Files    []jsonFile        `json:"files"`
+	SchemaVersion string `json:"schema_version"`
+	Tool          struct {
+		Name    string `json:"name"`
+		Version string `json:"version"`
+	} `json:"tool"`
+	Run struct {
+		AnalyzedAt string `json:"analyzed_at"`
+		DurationNs int64  `json:"duration_ns"`
+		TimeZone   struct {
+			Name   string `json:"name"`
+			Abbrev string `json:"abbrev"`
+			Offset string `json:"offset"`
+		} `json:"timezone"`
+	} `json:"run"`
+	Files []struct {
+		Name     string `json:"name"`
+		Path     string `json:"path"`
+		Size     int64  `json:"size"`
+		Frames   uint64 `json:"frames"`
+		SVFrames uint64 `json:"sv_frames"`
+		First    string `json:"first"`
+	} `json:"files"`
 	Streams  []jsonStreamIn    `json:"streams"`
 	Counts   map[string]uint64 `json:"counts"`
 	Overflow bool              `json:"overflow"`
-	Events   []jsonEventIn     `json:"events"`
+	Events   []struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+		Start   string `json:"start"`
+	} `json:"events"`
 }
 
-// jsonStreamIn — поток при разборе: поля с типами, которые выводятся
-// строкой (теги ASDU, LAN), — без разбора.
 type jsonStreamIn struct {
-	jsonStream
-	Counter json.RawMessage `json:"counter"`
-	PRP     json.RawMessage `json:"prp"`
-}
-
-// goFieldName — ключ JSON с заглавной буквы: имя поля Go без тега json.
-var goFieldName = regexp.MustCompile(`"[A-Z]\w*":`)
-
-// jsonEventIn — событие при разборе: строковые поля вместо типов analysis.
-type jsonEventIn struct {
-	Code       string     `json:"code"`
-	Severity   string     `json:"severity"`
-	Message    string     `json:"message"`
-	SvID       string     `json:"svid"`
-	Src        string     `json:"src"`
-	Source     jsonSource `json:"source"`
-	Frame      jsonSource `json:"frame"`
-	Start      string     `json:"start"`
-	End        string     `json:"end"`
-	StartTS    int64      `json:"start_ts"`
-	EndTS      int64      `json:"end_ts"`
-	StartFrame uint64     `json:"start_frame"`
-	EndFrame   uint64     `json:"end_frame"`
-	Count      uint32     `json:"count"`
-	Before     int64      `json:"before"`
-	After      int64      `json:"after"`
-	DtNs       int64      `json:"dt_ns"`
-	LostByCnt  int64      `json:"lost_by_cnt"`
-	LostByTime int64      `json:"lost_by_time"`
-	Seconds    int32      `json:"seconds"`
-	SeqGap     int32      `json:"seq_gap"`
-	Flags      []string   `json:"flags"`
-	// φ до и после разрыва; nil — null.
-	PhaseBefore *int64 `json:"phase_before_ns"`
-	PhaseAfter  *int64 `json:"phase_after_ns"`
+	SvID         string     `json:"svid"`
+	Src          string     `json:"src"`
+	Dst          string     `json:"dst"`
+	APPID        string     `json:"appid"`
+	VLANID       *uint16    `json:"vlan_id"`
+	VLANPriority *int       `json:"vlan_priority"`
+	Source       jsonSource `json:"source"`
+	Frames       uint64     `json:"frames"`
+	ASDUs        uint64     `json:"asdus"`
+	NoASDU       int        `json:"noasdu"`
+	Rate         int        `json:"rate"`
+	RateBy       string     `json:"rate_by"`
+	RateFlags    []string   `json:"rate_flags"`
+	First        string     `json:"first"`
+	FirstTS      int64      `json:"first_ts"`
+	SmpCnt0      struct {
+		Count   uint64  `json:"count"`
+		FirstTS int64   `json:"first_ts"`
+		Times   []int64 `json:"times_ns"`
+	} `json:"smpcnt0"`
+	Counter struct {
+		Tags string `json:"tags"`
+	} `json:"counter"`
+	PRP struct {
+		LANs string `json:"lans"`
+	} `json:"prp"`
 }
 
 func parseResult(t *testing.T, data []byte) jsonResult {
 	t.Helper()
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
 	var r jsonResult
-	if err := dec.Decode(&r); err != nil {
+	if err := json.Unmarshal(data, &r); err != nil {
 		t.Fatalf("JSON: %v\n%s", err, data)
 	}
 	return r
@@ -93,6 +110,16 @@ func analyzePair(t *testing.T) (eth0, eth1 string) {
 	return svtest.TempPcap(t, "eth0.pcap", a), svtest.TempPcap(t, "eth1.pcap", b)
 }
 
+// analyzePause пишет eth0 с потоком AMU9: секундная пауза публикации
+// с кадра 5000 (PUBLISHER_PAUSE) [05, 11.3].
+func analyzePause(t *testing.T) string {
+	t.Helper()
+	c := svtest.StreamLE("AMU9", 12000)
+	c.StartSmpCnt = 3900
+	pkts := svtest.Generate(c, svtest.Defect{Kind: svtest.DefectPause, At: 5000, Dur: time.Second})
+	return svtest.TempPcap(t, "eth0.pcap", svtest.FilterLan(pkts, svtest.LanA))
+}
+
 func runAnalyzeCmd(t *testing.T, ctx context.Context, args ...string) (out, errOut string, err error) {
 	t.Helper()
 	var o, e bytes.Buffer
@@ -102,19 +129,17 @@ func runAnalyzeCmd(t *testing.T, ctx context.Context, args ...string) (out, errO
 
 func TestAnalyzeOneFile(t *testing.T) {
 	eth0, _ := analyzePair(t)
-	out, errOut, err := runAnalyzeCmd(t, t.Context(), eth0)
+	out, errOut, err := runAnalyzeCmd(t, t.Context(), eth0, "--tz", "UTC")
 	if err != nil {
 		t.Fatalf("%v; stderr: %s", err, errOut)
 	}
 	r := parseResult(t, []byte(out))
-	if k := goFieldName.FindString(out); k != "" {
-		t.Errorf("в JSON имя поля Go %s", k)
+	if r.SchemaVersion != "1" || r.Run.TimeZone.Name != "UTC" || r.Run.DurationNs <= 0 {
+		t.Errorf("шапка %+v, запуск %+v", r.SchemaVersion, r.Run)
 	}
-	if !strings.Contains(out, `"tags":"80 82 83 85 87"`) || !strings.Contains(out, `"lans":"A"`) {
-		t.Errorf("теги ASDU и LAN не строкой:\n%s", out)
-	}
-	if r.Tool.Name != "svanalyzer" || len(r.Files) != 1 || r.Files[0].Name != "eth0.pcap" ||
-		r.Files[0].Path != eth0 || r.Files[0].Frames != 16000 || r.Files[0].SVFrames != 16000 {
+	if r.Tool.Name != "svanalyzer" || r.Tool.Version != version || len(r.Files) != 1 ||
+		r.Files[0].Name != "eth0.pcap" || r.Files[0].Path != eth0 ||
+		r.Files[0].Frames != 16000 || r.Files[0].SVFrames != 16000 {
 		t.Fatalf("файлы %+v", r.Files)
 	}
 	if fi, _ := os.Stat(eth0); r.Files[0].Size != fi.Size() {
@@ -126,12 +151,12 @@ func TestAnalyzeOneFile(t *testing.T) {
 	s := r.Streams[0]
 	if s.SvID != "AMU1" || s.Src != "9c:d3:32:00:00:01" || s.Dst != "01:0c:cd:04:00:00" ||
 		s.APPID != "0x4000" || s.VLANID == nil || *s.VLANID != 0 ||
-		s.Source != (jsonSource{File: 0, LAN: "A"}) {
+		s.Source != (jsonSource{File: 0, LAN: "A"}) || s.Counter.Tags != "80 82 83 85 87" || s.PRP.LANs != "A" {
 		t.Errorf("идентификация %+v", s)
 	}
 	// smpCnt с 3900: нули — кадры 100 и 4100.
 	if s.VLANPriority == nil || *s.VLANPriority != 4 || s.SmpCnt0.Count != 2 || len(s.SmpCnt0.Times) != 2 ||
-		s.SmpCnt0.First != svtest.Epoch+1000*int64(time.Millisecond) {
+		s.SmpCnt0.FirstTS != svtest.Epoch+1000*int64(time.Millisecond) {
 		t.Errorf("priority и моменты smpCnt = 0 %+v", s)
 	}
 	if s.Frames != 8000 || s.ASDUs != 8000 || s.NoASDU != 1 || s.Rate != 4000 || s.RateBy != "wrap" {
@@ -143,7 +168,9 @@ func TestAnalyzeOneFile(t *testing.T) {
 	if r.Events == nil || r.Counts == nil || r.Overflow {
 		t.Errorf("события %v, счётчики %v, переполнение %v", r.Events, r.Counts, r.Overflow)
 	}
-	for _, want := range []string{"analyze завершён", "streams=2", "frames=16000", "peak_rss_mb=", "frames_per_s="} {
+	for _, want := range []string{
+		"analyze завершён", "streams=2", "frames=16000", "peak_rss_mb=", "frames_per_s=", `timezone="UTC (UTC+00:00)"`,
+	} {
 		if !strings.Contains(errOut, want) {
 			t.Errorf("сводка без %q:\n%s", want, errOut)
 		}
@@ -174,6 +201,84 @@ func TestAnalyzePairJSONFile(t *testing.T) {
 	}
 	if got[jsonSource{0, "A"}] != 2 || got[jsonSource{1, "B"}] != 2 {
 		t.Errorf("потоки по источникам %v", got)
+	}
+}
+
+// TestAnalyzeTZ: --tz задаёт пояс времён JSON и текстов событий.
+func TestAnalyzeTZ(t *testing.T) {
+	eth0 := analyzePause(t)
+	local, err := loadLocation("Local")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := time.Unix(0, svtest.Epoch+975*int64(time.Millisecond))
+	tests := []struct {
+		name  string
+		args  []string
+		zone  string
+		first string
+	}{
+		{"UTC", []string{"--tz", "UTC"}, "UTC", "2022-11-01T00:00:00.975000Z"},
+		{"utc строчными", []string{"--tz", "utc"}, "UTC", "2022-11-01T00:00:00.975000Z"},
+		{"Europe/Moscow", []string{"--tz", "Europe/Moscow"}, "Europe/Moscow", "2022-11-01T03:00:00.975000+03:00"},
+		{"Asia/Kolkata", []string{"--tz=Asia/Kolkata"}, "Asia/Kolkata", "2022-11-01T05:30:00.975000+05:30"},
+		{"по умолчанию — локальный", nil, local.String(), first.In(local).Format("2006-01-02T15:04:05.000000Z07:00")},
+		{"Local", []string{"--tz", "Local"}, local.String(), first.In(local).Format("2006-01-02T15:04:05.000000Z07:00")},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			out, errOut, err := runAnalyzeCmd(t, t.Context(), append([]string{eth0}, tt.args...)...)
+			if err != nil {
+				t.Fatalf("%v; stderr: %s", err, errOut)
+			}
+			r := parseResult(t, []byte(out))
+			if r.Run.TimeZone.Name != tt.zone || r.Files[0].First != tt.first || r.Streams[0].First != tt.first {
+				t.Errorf("пояс %+v, первый кадр %s / %s, ожидается %s", r.Run.TimeZone, r.Files[0].First,
+					r.Streams[0].First, tt.first)
+			}
+			if !strings.HasSuffix(r.Run.AnalyzedAt, r.Run.TimeZone.Offset) && r.Run.TimeZone.Offset != "+00:00" {
+				t.Errorf("время анализа %s не в поясе %+v", r.Run.AnalyzedAt, r.Run.TimeZone)
+			}
+		})
+	}
+}
+
+// TestAnalyzeCSV: --csv пишет события в CSV (BOM, «;», время в поясе --tz).
+func TestAnalyzeCSV(t *testing.T) {
+	eth0 := analyzePause(t)
+	csvPath := filepath.Join(t.TempDir(), "events.csv")
+	out, errOut, err := runAnalyzeCmd(t, t.Context(), eth0, "--csv", csvPath, "--tz", "Europe/Moscow")
+	if err != nil {
+		t.Fatalf("%v; stderr: %s", err, errOut)
+	}
+	if !strings.HasPrefix(out, "{") {
+		t.Errorf("JSON в stdout при --csv: %.100q", out)
+	}
+	data, err := os.ReadFile(csvPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.HasPrefix(data, []byte("\xEF\xBB\xBF")) {
+		t.Fatal("нет BOM")
+	}
+	cr := csv.NewReader(bytes.NewReader(data[3:]))
+	cr.Comma = ';'
+	recs, err := cr.ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(recs) < 2 || recs[0][7] != "Начало (MSK)" {
+		t.Fatalf("CSV %q", recs)
+	}
+	var pause []string
+	for _, rec := range recs[1:] {
+		if rec[1] == "PUBLISHER_PAUSE" {
+			pause = rec
+		}
+	}
+	// Кадр 5000 после паузы: 3,225 с от границы секунды, МСК = UTC+3.
+	if pause == nil || pause[3] != "AMU9" || pause[6] != "A" || pause[8] != "2022-11-01 03:00:03.225000 MSK" {
+		t.Errorf("пауза %q", pause)
 	}
 }
 
@@ -227,6 +332,14 @@ func TestAnalyzeErrors(t *testing.T) {
 		{"нет конфига", []string{eth0, "--config", filepath.Join(dir, "нет.yaml")}, "конфиг"},
 		{"неизвестный флаг", []string{"--foo", eth0}, "flag provided but not defined"},
 		{"JSON в несуществующий каталог", []string{eth0, "--json", filepath.Join(dir, "нет", "o.json")}, "запись JSON"},
+		{
+			"CSV в несуществующий каталог",
+			[]string{eth0, "--json", filepath.Join(dir, "o.json"), "--csv", filepath.Join(dir, "нет", "e.csv")},
+			"запись CSV",
+		},
+		{"неизвестный пояс", []string{eth0, "--tz", "Mars/Olympus"}, `неизвестный часовой пояс "Mars/Olympus"`},
+		{"пояс смещением", []string{eth0, "--tz", "+03:00"}, "неизвестный часовой пояс"},
+		{"пояс без значения", []string{eth0, "--tz"}, "flag needs an argument"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -253,120 +366,34 @@ func TestAnalyzeCanceled(t *testing.T) {
 
 func TestAnalyzeHelp(t *testing.T) {
 	out, errOut, err := runAnalyzeCmd(t, t.Context(), "-h")
-	if err != nil || out != "" || !strings.Contains(errOut, "-json") || !strings.Contains(errOut, "-config") {
-		t.Errorf("err %v, stdout %q, stderr %q", err, out, errOut)
+	if err != nil || out != "" {
+		t.Errorf("err %v, stdout %q", err, out)
 	}
-}
-
-// TestCountsBySeverity: итог по серьёзности учитывает серьёзность событий,
-// а не только кода: артефакт старта PRP_SEQ_GAP — I, SMPCNT0_PHASE — W или E.
-func TestCountsBySeverity(t *testing.T) {
-	res := &analysis.Result{Events: []analysis.Event{
-		{Code: analysis.CodePRPSeqGap, Severity: analysis.Info, Count: 3},
-		{Code: analysis.CodePRPSeqGap, Severity: analysis.Warning, Count: 1},
-		{Code: analysis.CodePRPLanMissing, Severity: analysis.Info, Count: 2},
-		{Code: analysis.CodeSmpCnt0Phase, Severity: analysis.Error, Count: 1},
-		{Code: analysis.CodeSmpCnt0Phase, Severity: analysis.Warning, Count: 2},
-	}}
-	res.Counts[analysis.CodePRPSeqGap] = 5 // одно событие W сверх лимита
-	res.Counts[analysis.CodePRPLanMissing] = 2
-	res.Counts[analysis.CodeSmpCnt0Phase] = 3
-	got := countsBySeverity(res)
-	want := map[analysis.Severity]uint64{analysis.Error: 1, analysis.Warning: 4, analysis.Info: 5}
-	for sev, n := range want {
-		if got[sev] != n {
-			t.Errorf("%s: %d, ожидается %d", sev, got[sev], n)
+	for _, flag := range []string{"-json", "-csv", "-tz", "-config"} {
+		if !strings.Contains(errOut, flag) {
+			t.Errorf("справка без %s: %s", flag, errOut)
 		}
 	}
-	if n := codeCount(res, analysis.CodePRPSeqGap, analysis.Warning); n != 2 {
-		t.Errorf("PRP_SEQ_GAP W: %d, ожидается 2", n)
-	}
 }
 
-// TestWriteResult сверяет JSON события: строковые код, серьёзность и флаги,
-// текст, источник и время; события уровня файла — без svid и src.
-func TestWriteResult(t *testing.T) {
-	ts := time.Date(2022, 11, 1, 22, 48, 24, 363000, time.UTC).UnixNano()
-	key := analysis.StreamKey{SvID: "AMU9", Src: [6]byte{0x9C, 0xD3, 0x32, 0, 0, 9}, APPID: 0x4000, VID: 2}
-	res := &analysis.Result{
-		Files: []analysis.FileInfo{{Name: "eth0_dump_01_48_22", Frames: 10, SVFrames: 9, FirstTS: ts, LastTS: ts}},
-		Streams: []analysis.StreamMetrics{{
-			Key: key, Source: analysis.Source{File: 0, LAN: analysis.LANA},
-			FirstTS: ts, LastTS: ts, StartDelay: 817_000_000, EndEarly: 35_000_000,
-		}},
-		Events: []analysis.Event{
-			{
-				Stream: key, Source: analysis.Source{File: 0, LAN: analysis.LANA},
-				Code: analysis.CodePublisherPause, Severity: analysis.Error,
-				StartFrame: 50106, EndFrame: 50107, StartTS: ts - 1000448000, EndTS: ts, Count: 1,
-				Before: 3996, After: 0, Dt: 1000448000, LostByTime: 4000, SeqGap: 1,
-				PhaseBefore: 881_500, PhaseAfter: 381_500, HasPhase: true,
-			},
-			{
-				Source: analysis.Source{File: 0}, Code: analysis.CodeCaptureTimeBack, Severity: analysis.Warning,
-				StartFrame: 7, EndFrame: 7, StartTS: ts, EndTS: ts, Count: 1, Dt: -1500000,
-			},
-			{
-				Stream: key, Source: analysis.Source{File: analysis.CombinedFile, LAN: analysis.LANAB},
-				FrameFile: 1, FrameLAN: analysis.LANB,
-				Code: analysis.CodePRPLanMissing, Severity: analysis.Error,
-				StartFrame: 9, EndFrame: 9, StartTS: ts, EndTS: ts, Count: 1, Before: 17, After: 17,
-			},
-		},
+// TestLoadLocation: Local — пояс машины (под именем IANA, если известно),
+// UTC и имена IANA — как есть.
+func TestLoadLocation(t *testing.T) {
+	ts := time.Date(2022, 11, 1, 0, 0, 0, 0, time.UTC)
+	for _, name := range []string{"", "Local", "local"} {
+		loc, err := loadLocation(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, off := ts.In(loc).Zone()
+		if _, want := ts.In(time.Local).Zone(); off != want {
+			t.Errorf("%q: смещение %d, у time.Local %d", name, off, want)
+		}
 	}
-	res.Counts[analysis.CodePublisherPause] = 1
-	res.Counts[analysis.CodeCaptureTimeBack] = 1
-	res.Counts[analysis.CodePRPLanMissing] = 1
-	var buf bytes.Buffer
-	if err := writeResult(&buf, res, []inputFile{{path: "/d/eth0_dump_01_48_22", size: 123}}); err != nil {
-		t.Fatal(err)
+	if loc, err := loadLocation("UTC"); err != nil || loc != time.UTC {
+		t.Errorf("UTC: %v, %v", loc, err)
 	}
-	r := parseResult(t, buf.Bytes())
-	if r.Files[0].Path != "/d/eth0_dump_01_48_22" || r.Files[0].Size != 123 ||
-		r.Files[0].First != "2022-11-01T22:48:24.000363Z" {
-		t.Errorf("файл %+v", r.Files[0])
-	}
-	if len(r.Streams) != 1 || r.Streams[0].StartDelay != 817_000_000 || r.Streams[0].EndEarly != 35_000_000 {
-		t.Errorf("края потока %+v", r.Streams)
-	}
-	if !strings.Contains(buf.String(), `"start_delay_ns":817000000`) {
-		t.Errorf("нет start_delay_ns:\n%s", buf.String())
-	}
-	if len(r.Counts) != 3 || r.Counts["PUBLISHER_PAUSE"] != 1 || r.Counts["CAPTURE_TIME_BACK"] != 1 {
-		t.Errorf("счётчики %v", r.Counts)
-	}
-	if len(r.Events) != 3 {
-		t.Fatalf("событий %d", len(r.Events))
-	}
-	e := r.Events[0]
-	want := jsonEventIn{
-		Code: "PUBLISHER_PAUSE", Severity: "E",
-		Message: "пауза публикации 1000,4 мс: smpCnt 3996 → 0, разрыв PRP SeqNr 1, потеряно ≈ 4000 отсчётов, " +
-			"φ 881,5 мкс → 381,5 мкс",
-		SvID: "AMU9", Src: "9c:d3:32:00:00:09", Source: jsonSource{File: 0, LAN: "A"},
-		Start: "2022-11-01T22:48:22.999915Z", End: "2022-11-01T22:48:24.000363Z",
-		StartTS: ts - 1000448000, EndTS: ts, StartFrame: 50106, EndFrame: 50107, Count: 1,
-		Before: 3996, DtNs: 1000448000, LostByTime: 4000, SeqGap: 1, Flags: []string{},
-	}
-	if e.Message != want.Message || e.Code != want.Code || e.Src != want.Src || e.Start != want.Start ||
-		e.Source != want.Source || e.DtNs != want.DtNs || e.Flags == nil || len(e.Flags) != 0 {
-		t.Errorf("событие\n%+v\nожидается\n%+v", e, want)
-	}
-	if e.PhaseBefore == nil || e.PhaseAfter == nil || *e.PhaseBefore != 881_500 || *e.PhaseAfter != 381_500 {
-		t.Errorf("φ до и после паузы: %v, %v", e.PhaseBefore, e.PhaseAfter)
-	}
-	if f := r.Events[1]; f.PhaseBefore != nil || f.PhaseAfter != nil {
-		t.Errorf("φ у события без φ: %v, %v", f.PhaseBefore, f.PhaseAfter)
-	}
-	if f := r.Events[1]; f.SvID != "" || f.Src != "" || f.Source != (jsonSource{File: 0, LAN: "none"}) ||
-		f.Message != "метка времени кадра назад на 1,5 мс" || f.Frame != f.Source {
-		t.Errorf("событие файла %+v", f)
-	}
-	if m := r.Events[2]; m.Source != (jsonSource{File: -1, LAN: "A+B"}) || m.Frame != (jsonSource{File: 1, LAN: "B"}) ||
-		m.Message != "отсчёт smpCnt 17 только в LAN B, нет в LAN A" {
-		t.Errorf("событие объединённого потока %+v", m)
-	}
-	if !strings.Contains(buf.String(), "\"events\": [\n{") {
-		t.Errorf("события не по строке:\n%s", buf.String())
+	if loc, err := loadLocation("Europe/Moscow"); err != nil || loc.String() != "Europe/Moscow" {
+		t.Errorf("Europe/Moscow: %v, %v", loc, err)
 	}
 }
