@@ -202,6 +202,42 @@ export interface Stream {
   };
   capture: { losses: number; start_artifact: boolean };
   events: SevCounts;
+  /** Датасет, quality и HSR (P1). */
+  dataset?: DatasetMetrics;
+  /** Конфигурация и идентификация (P1). */
+  identity?: IdentityMetrics;
+}
+
+/** Число ASDU по признакам quality: reserved, invalid, questionable, test… */
+export type QualityCounts = Record<string, number>;
+
+export interface QualityMetrics {
+  /** ASDU с разобранным quality (у объединённого A+B — 0). */
+  asdus: number;
+  /** ASDU, где хотя бы у одного канала invalid или reserved. */
+  invalid: number;
+  questionable: number;
+  attrs: QualityCounts;
+  /** Только каналы, где признаки встречались. */
+  channels: { channel: number; asdus: QualityCounts }[] | null;
+  derived_channels: number[] | null;
+  /** Событий QUALITY до агрегации. */
+  changes: number;
+}
+
+export interface DatasetMetrics {
+  size_changes: number;
+  quality: QualityMetrics;
+  hsr: { frames: number; lsdu_bad: number; lane_a?: number; lane_b?: number };
+}
+
+export interface IdentityMetrics {
+  simulate_frames: number;
+  confrev_changes: number;
+  smpsynch_reserved: number;
+  /** gmIdentity при smpSynch = 2. */
+  gm_identities: string[] | null;
+  gm_truncated: boolean;
 }
 
 export interface StreamsResponse {
@@ -239,6 +275,8 @@ export interface EventItem {
   flags: string[];
   phase_before_ns: number | null;
   phase_after_ns: number | null;
+  /** Канал seqData с 1 у QUALITY; 0 — событие не о канале. */
+  channel?: number;
 }
 
 export interface IssuesResponse {
@@ -274,6 +312,8 @@ export interface SeriesResponse {
   sync?: (number | null)[];
   lan_a?: (number | null)[];
   lan_b?: (number | null)[];
+  /** state: признаки quality точки — битовая маска (Q_* в codes.ts), null — нет кадров. */
+  quality?: (number | null)[];
   frame?: number[];
 }
 

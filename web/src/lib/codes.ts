@@ -1,6 +1,16 @@
 // Коды событий [02, 3.4] и подписи серьёзности для интерфейса.
 
 import type { Severity } from "./types";
+import {
+  Q_DERIVED,
+  Q_DETAIL,
+  Q_FAILURE,
+  Q_INVALID,
+  Q_QUESTIONABLE,
+  Q_RESERVED,
+  Q_SUBSTITUTED,
+  Q_TEST,
+} from "./qbits";
 
 export const CODE_TITLES: Record<string, string> = {
   SV_LENGTH_BAD: "Неверная длина SV",
@@ -22,9 +32,9 @@ export const CODE_TITLES: Record<string, string> = {
   PRP_SEQ_GAP: "Разрыв SeqNr PRP",
   // P1 [02, 3.4]
   SMPSYNCH_RESERVED: "smpSynch вне стандарта",
-  MU_ASYNC: "MU не синхронны",
+  MU_ASYNC: "MU от разных grandmaster",
   CONFREV_CHANGE: "Смена confRev",
-  DATASET_SIZE_CHANGE: "Смена размера набора",
+  DATASET_SIZE_CHANGE: "Смена размера датасета",
   QUALITY: "Качество",
   SIMULATION: "Симуляция",
   VLAN_MISSING: "Нет тега VLAN",
@@ -32,8 +42,10 @@ export const CODE_TITLES: Record<string, string> = {
   APPID_RANGE: "APPID вне диапазона",
   DST_MAC_BAD: "Неверный MAC назначения",
   SVID_CONFLICT: "Конфликт svID",
-  PRP_WRONG_LAN: "Неверный LanId PRP",
+  PRP_WRONG_LAN: "Кадр не из своей LAN PRP",
   PRP_LSDU_BAD: "Неверный LSDUsize PRP",
+  PRP_DUP_LEAK: "Дубль PRP в выходе LRE",
+  HSR_LSDU_BAD: "Неверный LSDUsize HSR",
 };
 
 export function codeTitle(code: string): string {
@@ -78,7 +90,84 @@ export const FLAG_TITLES: Record<string, string> = {
   sync_restored: "восстановление синхронизации",
   phase_jump: "скачок φ",
   noasdu_change: "смена noASDU",
+  appid_vlan_conflict: "разные APPID/VLAN",
   common_cause: "общая причина: хост захвата или коммутатор",
+};
+
+export function flagTitle(f: string): string {
+  return FLAG_TITLES[f] ?? f;
+}
+
+/** Роль файла по имени интерфейса [PLAN, уточнения п. 17, 19]. */
+export const ROLE_TITLES: Record<string, string> = {
+  lan_a: "LAN A",
+  lan_b: "LAN B",
+  lre: "выход LRE",
+};
+
+export {
+  Q_DERIVED,
+  Q_DETAIL,
+  Q_FAILURE,
+  Q_INVALID,
+  Q_QUESTIONABLE,
+  Q_RESERVED,
+  Q_SUBSTITUTED,
+  Q_TEST,
+} from "./qbits";
+
+export const Q_BIT_TITLES: [number, string][] = [
+  [Q_INVALID, "invalid"],
+  [Q_RESERVED, "reserved (как invalid)"],
+  [Q_QUESTIONABLE, "questionable"],
+  [Q_TEST, "test"],
+  [Q_SUBSTITUTED, "substituted / operatorBlocked"],
+  [Q_FAILURE, "failure / oldData"],
+  [Q_DETAIL, "overflow, outOfRange, badReference, oscillatory, inconsistent, inaccurate"],
+  [Q_DERIVED, "derived"],
+];
+
+/**
+ * Худший признак quality точки — цвет полосы: invalid/reserved > questionable
+ * > test > прочие флаги (substituted, operatorBlocked, failure, oldData и
+ * детальные); derived и good — без заливки (null).
+ */
+export type QualityLevel = "invalid" | "questionable" | "test" | "other";
+
+export function qualityLevel(mask: number | null | undefined): QualityLevel | null {
+  if (!mask) return null;
+  if (mask & (Q_INVALID | Q_RESERVED)) return "invalid";
+  if (mask & Q_QUESTIONABLE) return "questionable";
+  if (mask & Q_TEST) return "test";
+  if (mask & (Q_SUBSTITUTED | Q_FAILURE | Q_DETAIL)) return "other";
+  return null;
+}
+
+/** Расшифровка маски quality: «good», «reserved (как invalid), derived». */
+export function qualityText(mask: number | null | undefined): string {
+  if (mask == null) return "—";
+  if (mask === 0) return "good";
+  const parts = Q_BIT_TITLES.filter(([b]) => mask & b).map(([, t]) => t);
+  return parts.join(", ");
+}
+
+/** Признак quality в метриках потока (dataset.quality.attrs) → подпись. */
+export const QUALITY_ATTR_TITLES: Record<string, string> = {
+  reserved: "reserved",
+  invalid: "invalid",
+  questionable: "questionable",
+  overflow: "overflow",
+  outOfRange: "outOfRange",
+  badReference: "badReference",
+  oscillatory: "oscillatory",
+  failure: "failure",
+  oldData: "oldData",
+  inconsistent: "inconsistent",
+  inaccurate: "inaccurate",
+  substituted: "substituted",
+  test: "test",
+  operatorBlocked: "operatorBlocked",
+  derived: "derived",
 };
 
 // Как rateSource в internal/report/stream.go

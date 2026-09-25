@@ -4,7 +4,7 @@
   import { untrack } from "svelte";
   import { app } from "../lib/state.svelte";
   import * as api from "../lib/api";
-  import { codeTitle, SEV_CLASS, SEV_LONG, SEV_SHORT, SEVERITIES } from "../lib/codes";
+  import { codeTitle, flagTitle, SEV_CLASS, SEV_LONG, SEV_SHORT, SEVERITIES } from "../lib/codes";
   import { rowOrder, sourceLabel } from "../lib/streams";
   import { computeWindow, pagesFor, scrollToIndex } from "../lib/virtual";
   import { fmtN, formatDuration, tsParts } from "../lib/time";
@@ -213,6 +213,14 @@
     return out;
   });
 
+  // Подсказка строки: текст события, канал quality и флаги
+  function eventTitle(e: EventItem): string {
+    const extra: string[] = [];
+    if (e.channel) extra.push(`канал ${e.channel}`);
+    for (const f of e.flags ?? []) extra.push(flagTitle(f));
+    return extra.length ? `${e.message}\n${extra.join(" · ")}` : e.message;
+  }
+
   const fileName = (idx: number) => app.files.find((f) => f.index === idx)?.name ?? "";
 </script>
 
@@ -228,6 +236,7 @@
   />
   <select aria-label="Поток" bind:value={streamSel}>
     <option value="">Все потоки</option>
+    {#if app.fileEvents > 0}<option value="-1">События файла (без потока)</option>{/if}
     {#each streamOpts as s (s.index)}
       <option value={String(s.index)}>{s.svid} · {sourceLabel(s.source, app.files)}</option>
     {/each}
@@ -320,10 +329,13 @@
                   <span class={"pill " + SEV_CLASS[e.severity]}>{SEV_SHORT[e.severity]}</span>
                 </div>
                 <div role="gridcell">
-                  <span class="code">{e.code}</span><span class="sub">{codeTitle(e.code)}</span>
+                  <span class="code">{e.code}</span><span class="sub" title={codeTitle(e.code)}
+                    >{#if e.channel}<span class="ch">канал {e.channel}</span> ·
+                    {/if}{codeTitle(e.code)}</span
+                  >
                 </div>
                 <div role="gridcell">
-                  <span class="mono">{e.svid || "—"}</span>
+                  <span class="mono">{e.svid || (e.stream < 0 ? "файл" : "—")}</span>
                   <span class="sub"
                     >{st
                       ? sourceLabel(st.source, app.files)
@@ -343,7 +355,12 @@
                       >… {fmtN(e.end_frame)}</span
                     >{/if}
                 </div>
-                <div role="gridcell" title={e.message}><span class="desc">{e.message}</span></div>
+                <div role="gridcell" title={eventTitle(e)}>
+                  <span class="desc"
+                    >{#each e.flags ?? [] as f (f)}<span class="flag">{flagTitle(f)}</span
+                      >{/each}{e.message}</span
+                  >
+                </div>
                 <div role="gridcell"><WsButton event={e} small /></div>
               {:else}
                 <div role="gridcell" class="loading faint">…</div>
@@ -497,6 +514,20 @@
     font-size: 12.5px;
     line-height: 1.35;
     overflow: hidden;
+  }
+  .flag {
+    display: inline-block;
+    font-size: 11px;
+    line-height: 1.3;
+    padding: 0 6px;
+    margin-right: 6px;
+    border-radius: 8px;
+    background: var(--accent-weak);
+    color: var(--accent-2);
+  }
+  .ch {
+    font-family: var(--mono);
+    color: var(--text);
   }
   .sub {
     white-space: nowrap;
