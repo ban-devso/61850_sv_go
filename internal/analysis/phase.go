@@ -28,9 +28,8 @@ import (
 // целиком. Отличие > PhaseWarn → W с FlagPhaseJump; следующие два окна
 // после скачка событий не дают (один скачок — одно событие). Разрыв потока
 // начинает цепочку окон заново: скачок φ на разрыве — атрибут события
-// разрыва, а не SMPCNT0_PHASE. SMPCNT_BACK цепочку не прерывает: шаг
-// назад без паузы — не разрыв потока [PLAN, уточнения п. 1], и сдвиг φ на
-// нём остаётся скачком (он же делит участки для медианы — см. выше).
+// разрыва, а не SMPCNT0_PHASE. Так же и SMPCNT_BACK: шаг назад — одно
+// событие, φ до и после — его атрибуты [PLAN, уточнения п. 11].
 //
 // Сравнение группы — phaseCompare.
 
@@ -265,9 +264,8 @@ func signedPhase(phi int64) int64 {
 // onFrame вызывается на каждый кадр потока после вывода частоты (последним
 // из детекторов dispatch): граница участка на разрыве и накопление φ.
 func (p *phaseStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
-	gap := tr.Prev != nil && s.gap.event
-	if gap || s.counter.back {
-		p.cut(e, s, tr.Cur, gap)
+	if tr.Prev != nil && s.gap.event || s.counter.back {
+		p.cut(e, s, tr.Cur)
 	}
 	a := &tr.ASDUs[len(tr.ASDUs)-1]
 	if a.SmpSynch == 0 || tr.Cur.Back || s.rate <= 0 || int(a.SmpCnt) >= s.rate {
@@ -277,15 +275,11 @@ func (p *phaseStream) onFrame(e *Engine, s *stream, tr *frameTransition) {
 	p.add(e, s, tr.Cur, phi)
 }
 
-// cut закрывает текущий участок на кадре fr — переходе-разрыве; gap —
-// разрыв потока (а не SMPCNT_BACK): цепочка окон скачков начинается
-// заново с fr.
-func (p *phaseStream) cut(e *Engine, s *stream, fr *frameObs, gap bool) {
+// cut закрывает текущий участок на кадре fr — разрыве потока или
+// SMPCNT_BACK; цепочка окон скачков начинается заново с fr.
+func (p *phaseStream) cut(e *Engine, s *stream, fr *frameObs) {
 	p.closeSegment(fr.Num)
 	p.segBreak = fr.Num
-	if !gap {
-		return
-	}
 	if p.win.n > 0 {
 		p.closeWindow(e, s)
 	}

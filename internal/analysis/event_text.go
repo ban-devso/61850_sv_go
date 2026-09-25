@@ -42,11 +42,7 @@ func (e *Event) describe(b *strings.Builder) {
 		fmt.Fprintf(b, "разрыв smpCnt %d → %d: потеряно %d %s (по времени ≈ %d), dt %s",
 			e.Before, e.After, e.LostByCnt, samples(e.LostByCnt), e.LostByTime, FormatDuration(e.Dt))
 	case CodeSmpCntBack:
-		if e.Flags.Has(FlagRestart) {
-			fmt.Fprintf(b, "перезапуск MU: smpCnt %d → %d", e.Before, e.After)
-		} else {
-			fmt.Fprintf(b, "smpCnt назад %d → %d", e.Before, e.After)
-		}
+		e.describeBack(b)
 	case CodeDuplicate:
 		fmt.Fprintf(b, "дубль smpCnt %d, dt %s", e.Before, FormatDuration(e.Dt))
 	case CodeStreamLost, CodeWholeSecondSkip, CodePublisherPause, CodeCaptureLoss:
@@ -81,6 +77,19 @@ func (e *Event) describe(b *strings.Builder) {
 			e.Before, e.After, e.SeqGap, plural(int64(e.SeqGap), "кадр", "кадра", "кадров"))
 	default:
 		b.WriteString(e.Code.String())
+	}
+}
+
+// describeBack — текст SMPCNT_BACK: φ до и после — атрибуты события
+// [PLAN, уточнения п. 11].
+func (e *Event) describeBack(b *strings.Builder) {
+	if e.Flags.Has(FlagRestart) {
+		fmt.Fprintf(b, "перезапуск MU: smpCnt %d → %d", e.Before, e.After)
+	} else {
+		fmt.Fprintf(b, "smpCnt назад %d → %d", e.Before, e.After)
+	}
+	if e.HasPhase {
+		fmt.Fprintf(b, ", φ %s → %s", FormatPhase(e.PhaseBefore), FormatPhase(e.PhaseAfter))
 	}
 }
 

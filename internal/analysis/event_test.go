@@ -64,6 +64,10 @@ func TestEventMessage(t *testing.T) {
 		{"SMPCNT_BACK перезапуск", ev(CodeSmpCntBack, func(e *Event) {
 			e.Before, e.After, e.Flags = 1234, 0, FlagRestart
 		}), "перезапуск MU: smpCnt 1234 → 0"},
+		{"SMPCNT_BACK с φ", ev(CodeSmpCntBack, func(e *Event) {
+			e.Before, e.After = 3000, 100
+			e.PhaseBefore, e.PhaseAfter, e.HasPhase = 880_000, 25_880_000, true
+		}), "smpCnt назад 3000 → 100, φ 880 мкс → 25,9 мс"},
 		{"DUPLICATE", ev(CodeDuplicate, func(e *Event) {
 			e.Before, e.After, e.Dt = 3619, 3619, 27*int64(time.Microsecond)
 		}), "дубль smpCnt 3619, dt 27 мкс"},

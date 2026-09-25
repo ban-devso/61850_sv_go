@@ -2,6 +2,7 @@ package analysis
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,10 +22,8 @@ type mxEv struct {
 	src  Source
 	svID string // "" — любой поток
 	sev  Severity
-	// flags — флаги каждого события; при loose проверяется только, что
-	// они выставлены (прочие флаги допускаются).
+	// flags — флаги каждого события.
 	flags EventFlags
-	loose bool
 	n     int    // событий этого вида
 	count uint32 // Count каждого события; 0 — не проверяется
 	// gap — LostByCnt, LostByTime, Seconds, SeqGap; nil — не проверяются;
@@ -40,7 +39,6 @@ func ev(c Code, src Source) mxEv {
 func (w mxEv) id(svID string) mxEv            { w.svID = svID; return w }
 func (w mxEv) err() mxEv                      { w.sev = Error; return w }
 func (w mxEv) fl(f EventFlags) mxEv           { w.flags = f; return w }
-func (w mxEv) has(f EventFlags) mxEv          { w.flags, w.loose = f, true; return w }
 func (w mxEv) times(n int) mxEv               { w.n = n; return w }
 func (w mxEv) cnt(c uint32) mxEv              { w.count = c; return w }
 func (w mxEv) lost(c, t, sec, seq int64) mxEv { w.gap = &[4]int64{c, t, sec, seq}; return w }
@@ -296,22 +294,28 @@ func mxMatrix() []mxRow {
 	)
 
 	// --- Шаг smpCnt назад и перезапуск MU [02, 3.4 SMPCNT_BACK]. При
-	// smpSynch ≠ 0 сдвиг smpCnt сдвигает φ потока — скачок φ > 1 мс
-	// (SMPCNT0_PHASE W, FlagPhaseJump) [02, 3.4 SMPCNT0_PHASE]: шаг назад
-	// без паузы — не разрыв потока, скачок внутри участка [PLAN, уточнения
-	// п. 6]. Объединённый поток A+B событий не даёт [PLAN, уточнения п. 8].
+	// smpSynch ≠ 0 сдвиг smpCnt сдвигает φ потока, но шаг назад — одно
+	// событие: SMPCNT_BACK делит участок φ, φ до и после — его атрибуты,
+	// отдельного скачка SMPCNT0_PHASE нет [PLAN, уточнения п. 11].
+	// Объединённый поток A+B событий не даёт [PLAN, уточнения п. 8].
 	back100 := svtest.Defect{Kind: svtest.DefectSmpCntBack, At: 6000, N: 100}
 	restart := svtest.Defect{Kind: svtest.DefectSmpCntBack, At: 5000, Value: 0}
-	jump := func(src Source) mxEv { return ev(CodeSmpCnt0Phase, src).has(FlagPhaseJump) }
+	// Шаг на 100 отсчётов при 4000 Гц сдвигает φ на +25 мс, перезапуск
+	// 999 → 0 вместо 1000 — на +250 мс.
+	backRow := func(name string, v mxView, d svtest.Defect, shift time.Duration, want ...mxEv) mxRow {
+		r := prpRow(name, v, c, defs(d), want...)
+		r.check = func(t *testing.T, res *Result) { checkBackPhase(t, res, shift) }
+		return r
+	}
 	rows = append(rows,
-		prpRow("шаг назад на 100: prp0", vLRE, c, defs(back100),
-			ev(CodeSmpCntBack, sFile).fl(0), jump(sFile)),
-		prpRow("шаг назад на 100: eth0 + eth1", vPair, c, defs(back100),
-			ev(CodeSmpCntBack, sEth0), ev(CodeSmpCntBack, sEth1), jump(sEth0), jump(sEth1)),
-		prpRow("перезапуск MU 999 → 0: prp0", vLRE, c, defs(restart),
-			ev(CodeSmpCntBack, sFile).fl(FlagRestart), jump(sFile)),
-		prpRow("перезапуск MU 999 → 0: eth0", vEth0, c, defs(restart),
-			ev(CodeSmpCntBack, sEth0).fl(FlagRestart), jump(sEth0)),
+		backRow("шаг назад на 100: prp0", vLRE, back100, 25*time.Millisecond,
+			ev(CodeSmpCntBack, sFile).fl(0)),
+		backRow("шаг назад на 100: eth0 + eth1", vPair, back100, 25*time.Millisecond,
+			ev(CodeSmpCntBack, sEth0), ev(CodeSmpCntBack, sEth1)),
+		backRow("перезапуск MU 999 → 0: prp0", vLRE, restart, 250*time.Millisecond,
+			ev(CodeSmpCntBack, sFile).fl(FlagRestart)),
+		backRow("перезапуск MU 999 → 0: eth0", vEth0, restart, 250*time.Millisecond,
+			ev(CodeSmpCntBack, sEth0).fl(FlagRestart)),
 	)
 
 	// --- smpSynch [02, 3.4 SYNC_CHANGE]: в каждой LAN и prp0, не
@@ -543,8 +547,7 @@ func checkMatrix(t *testing.T, res *Result, want []mxEv) {
 		}
 		got[k]++
 		w := &want[k]
-		flagsOK := e.Flags == w.flags || w.loose && e.Flags.Has(w.flags)
-		if e.Severity != w.sev || !flagsOK {
+		if e.Severity != w.sev || e.Flags != w.flags {
 			t.Errorf("%s: ожидается серьёзность %s, флаги %v", mxDescribe(e), w.sev, w.flags.Names())
 		}
 		if w.count != 0 && e.Count != w.count {
@@ -562,6 +565,23 @@ func checkMatrix(t *testing.T, res *Result, want []mxEv) {
 	for j, w := range want {
 		if got[j] != w.n {
 			t.Errorf("%s %+v %q: событий %d, ожидается %d", w.code, w.src, w.svID, got[j], w.n)
+		}
+	}
+}
+
+// checkBackPhase проверяет, что у каждого SMPCNT_BACK есть φ до и после
+// со сдвигом shift и что φ есть в тексте события [PLAN, уточнения п. 11].
+func checkBackPhase(t *testing.T, res *Result, shift time.Duration) {
+	t.Helper()
+	for _, e := range eventsByCode(res)[CodeSmpCntBack] {
+		d := wrapHalf(e.PhaseAfter - e.PhaseBefore)
+		if !e.HasPhase || abs64(d-shift.Nanoseconds()) > 5000 {
+			t.Errorf("%s: φ %v %d → %d, ожидается сдвиг %v", mxDescribe(&e), e.HasPhase,
+				e.PhaseBefore, e.PhaseAfter, shift)
+		}
+		want := fmt.Sprintf(", φ %s → %s", FormatPhase(e.PhaseBefore), FormatPhase(e.PhaseAfter))
+		if msg := e.Message(); !strings.Contains(msg, want) {
+			t.Errorf("текст %q: нет %q", msg, want)
 		}
 	}
 }
