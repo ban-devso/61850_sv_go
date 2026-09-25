@@ -1,14 +1,14 @@
 <script lang="ts">
   // Графики потока (uPlot) с синхронным зумом по X: Δt (лог. шкала,
-  // полоса min…max), отклонение smpCnt, полосы smpSynch и LAN A/B, фаза
-  // smpCnt = 0. Ряды — GET …/series с px = ширина графика; после зума ряд
+  // полоса min…max), отклонение smpCnt, полосы smpSynch, LAN A/B и quality,
+  // фаза smpCnt = 0. Ряды — GET …/series с px = ширина графика; после зума ряд
   // перезапрашивается с задержкой (debounce), если нужен более мелкий уровень.
   import { untrack } from "svelte";
   import uPlot from "uplot";
   import { app, type Range } from "../lib/state.svelte";
   import * as api from "../lib/api";
   import { alpha, MONO_FONT, tokens, type Tok } from "../lib/colors";
-  import { SYNC_TITLES } from "../lib/codes";
+  import { qualityLevel, qualityText, SYNC_TITLES, type QualityLevel } from "../lib/codes";
   import { needsRefetch, type Loaded } from "../lib/series";
   import { nominalDtNs } from "../lib/streams";
   import { tickLabel } from "../lib/ticks";
@@ -35,6 +35,11 @@
   let readout = $state(
     "Наведите курсор на график. Выделите участок мышью — увеличить, двойной клик — весь поток.",
   );
+  // Подсказка над графиком «Состояние»: время, smpSynch, LAN, quality
+  let stateTip = $state<{ x: number; lines: string[]; q: QualityLevel | null } | null>(null);
+  let overState = false;
+  // Уровни quality в загруженном ряде (для легенды и проверки e2e)
+  let qLevels = $state<QualityLevel[]>([]);
   let loading = $state(false);
   let error = $state<string | null>(null);
   let levelNs = $state<number | null>(null);
@@ -225,12 +230,31 @@
     }
     const st = data.state;
     const k = at(st);
+    const tip: string[] = [];
+    let q: number | null | undefined = null;
     if (st && k >= 0) {
       const sy = st.sync?.[k];
-      if (sy != null) parts.push(`smpSynch ${SYNC_TITLES[sy] ?? sy}`);
+      if (sy != null) {
+        parts.push(`smpSynch ${SYNC_TITLES[sy] ?? sy}`);
+        tip.push(`smpSynch: ${SYNC_TITLES[sy] ?? sy}`);
+      } else tip.push("нет кадров");
       const a = st.lan_a?.[k];
       const b = st.lan_b?.[k];
-      if (a != null || b != null) parts.push(`LAN ${a ? "A" : "–"}${b ? "B" : "–"}`);
+      if (a != null || b != null) {
+        parts.push(`LAN ${a ? "A" : "–"}${b ? "B" : "–"}`);
+        tip.push(`кадры: LAN A ${a ? "есть" : "нет"} · LAN B ${b ? "есть" : "нет"}`);
+      }
+      q = st.quality?.[k];
+      if (q != null) {
+        if (q !== 0) parts.push(`quality ${qualityText(q)}`);
+        tip.push(`quality: ${qualityText(q)}`);
+      }
+    }
+    if (overState && u === charts[2]) {
+      // справа от курсора (ось Y — 64 px), у правого края — слева
+      const w = elState.clientWidth;
+      const x = left + 64 + 330 > w ? Math.max(0, left + 64 - 340) : left + 76;
+      stateTip = { x, lines: [formatTs(ts, app.zone), ...tip], q: qualityLevel(q) };
     }
     const ph = data.phase;
     const p = at(ph);
@@ -349,12 +373,14 @@
       spanGaps: false,
     });
     const prp = stream.prp.rct;
-    const labels = prp ? ["LAN B", "LAN A", "smpSynch"] : ["", "Кадры", "smpSynch"];
+    const labels = prp
+      ? ["quality", "LAN B", "LAN A", "smpSynch"]
+      : ["quality", "", "Кадры", "smpSynch"];
     charts.push(
       new uPlot(
         {
-          ...common(96),
-          scales: { x: { time: false }, y: { range: [0, 3] } },
+          ...common(124),
+          scales: { x: { time: false }, y: { range: [0, 4] } },
           axes: [
             xAxis(c, false),
             {
@@ -362,22 +388,26 @@
               size: 64,
               grid: { show: false },
               ticks: { show: false },
-              splits: () => [0.5, 1.5, 2.5],
+              splits: () => [0.5, 1.5, 2.5, 3.5],
               values: () => labels,
             },
           ],
           series: [
             {},
-            band(c("err"), 2.18), // smpSynch 0
-            band(c("warn"), 2.18), // 1 — local
-            band(c("ok"), 2.18), // 2 — global
-            band(c("info"), 2.18), // прочие
-            band(c("accent"), 1.18),
-            band(c("accent"), 0.18),
+            band(c("err"), 3.18), // smpSynch 0
+            band(c("warn"), 3.18), // 1 — local
+            band(c("ok"), 3.18), // 2 — global
+            band(c("info"), 3.18), // прочие
+            band(c("accent"), 2.18), // кадры LAN A
+            band(c("accent"), 1.18), // LAN B
+            band(c("err"), 0.18), // quality: invalid / reserved
+            band(c("warn"), 0.18), // questionable
+            band(c("q-test"), 0.18), // test
+            band(c("q-other"), 0.18), // substituted, failure, прочие флаги
           ],
           hooks,
         },
-        [[], [], [], [], [], [], []] as unknown as uPlot.AlignedData,
+        new Array(11).fill([]) as unknown as uPlot.AlignedData,
         elState,
       ),
     );
@@ -467,22 +497,32 @@
         n(a, S).map((v) => (v ? y : null));
       const present = lane(
         sync.map((v) => (v == null ? null : 1)),
-        1.82,
+        2.82,
       );
-      const lanA = st.lan_a && st.lan_a.some((v) => v != null) ? lane(st.lan_a, 1.82) : present;
+      const lanA = st.lan_a && st.lan_a.some((v) => v != null) ? lane(st.lan_a, 2.82) : present;
       const lanB =
         st.lan_b && st.lan_b.some((v) => v != null)
-          ? lane(st.lan_b, 0.82)
+          ? lane(st.lan_b, 1.82)
           : new Array(S).fill(null);
+      // quality: цвет по худшему признаку точки, good и derived — без заливки
+      const ql = n(st.quality, S).map((v) => qualityLevel(v));
+      const qBand = (lv: QualityLevel) => ql.map((v) => (v === lv ? 0.82 : null));
+      qLevels = (["invalid", "questionable", "test", "other"] as const).filter((lv) =>
+        ql.includes(lv),
+      );
       charts[2].setData(
         [
           st.x.map(rel),
-          sync.map((v) => (v === 0 ? 2.82 : null)),
-          sync.map((v) => (v === 1 ? 2.82 : null)),
-          sync.map((v) => (v === 2 ? 2.82 : null)),
-          sync.map((v) => (v != null && v > 2 ? 2.82 : null)),
+          sync.map((v) => (v === 0 ? 3.82 : null)),
+          sync.map((v) => (v === 1 ? 3.82 : null)),
+          sync.map((v) => (v === 2 ? 3.82 : null)),
+          sync.map((v) => (v != null && v > 2 ? 3.82 : null)),
           lanA,
           lanB,
+          qBand("invalid"),
+          qBand("questionable"),
+          qBand("test"),
+          qBand("other"),
         ] as uPlot.AlignedData,
         false,
       );
@@ -541,6 +581,21 @@
     });
   });
 
+  // Подсказка «Состояние» — только пока курсор над этим графиком
+  $effect(() => {
+    const on = () => (overState = true);
+    const off = () => {
+      overState = false;
+      stateTip = null;
+    };
+    elState.addEventListener("pointerenter", on);
+    elState.addEventListener("pointerleave", off);
+    return () => {
+      elState.removeEventListener("pointerenter", on);
+      elState.removeEventListener("pointerleave", off);
+    };
+  });
+
   // Ширина: подогнать графики и при расширении догрузить точки
   $effect(() => {
     let w = elDt.clientWidth;
@@ -588,11 +643,31 @@
 </div>
 <div class="chart" bind:this={elDev}></div>
 <div class="chart-t">
-  Состояние <span
-    >smpSynch (зелёный — Global, жёлтый — Local, красный — нет) и кадры по сетям PRP</span
-  >
+  Состояние <span>smpSynch, кадры по сетям PRP и quality каналов (худший признак в точке)</span>
 </div>
-<div class="chart" bind:this={elState}></div>
+<div class="chart state" bind:this={elState} data-quality={qLevels.join(" ")}>
+  {#if stateTip}
+    <div class="tip" style:left={stateTip.x + "px"}>
+      {#each stateTip.lines as l, i (i)}
+        <div class={i === 0 ? "mono" : ""}>
+          {#if l.startsWith("quality") && stateTip.q}<i class={"sw q-" + stateTip.q}></i>{/if}{l}
+        </div>
+      {/each}
+    </div>
+  {/if}
+</div>
+<div class="legend-row lg">
+  <span>smpSynch:</span>
+  <span><i style="background:var(--ok)"></i>Global</span>
+  <span><i style="background:var(--warn)"></i>Local</span>
+  <span><i style="background:var(--err)"></i>нет</span>
+  <span class="sep">quality:</span>
+  <span><i class="q-invalid"></i>invalid / reserved</span>
+  <span><i class="q-questionable"></i>questionable</span>
+  <span><i class="q-test"></i>test</span>
+  <span><i class="q-other"></i>substituted, failure, прочие флаги</span>
+  <span class="faint">без заливки — good; derived — в подсказке</span>
+</div>
 <div class="chart-t">Момент smpCnt = 0 относительно начала секунды φ <span>мкс</span></div>
 <div class="chart" bind:this={elPhase}></div>
 <p class="hint">
@@ -631,6 +706,50 @@
   .chart {
     min-width: 0;
     min-height: 20px;
+  }
+  .state {
+    position: relative;
+  }
+  .tip {
+    position: absolute;
+    top: 4px;
+    z-index: 5;
+    pointer-events: none;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    box-shadow: var(--shadow);
+    border-radius: 8px;
+    padding: 6px 9px;
+    font-size: 12px;
+    white-space: nowrap;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .lg {
+    margin-top: 4px;
+  }
+  .lg .sep {
+    margin-left: 8px;
+  }
+  .sw {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    border-radius: 2px;
+    margin-right: 5px;
+  }
+  .q-invalid {
+    background: var(--err);
+  }
+  .q-questionable {
+    background: var(--warn);
+  }
+  .q-test {
+    background: var(--q-test);
+  }
+  .q-other {
+    background: var(--q-other);
   }
   .hint {
     font-size: 12px;
