@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app } from "../lib/state.svelte";
   import { SYNC_CLASS, SYNC_TITLES } from "../lib/codes";
+  import { qualityShort } from "../lib/quality";
   import { compareText, sourceLabel, worst } from "../lib/streams";
   import { fmtD, fmtN, formatDuration } from "../lib/time";
   import type { SevCounts, Stream } from "../lib/types";
@@ -16,6 +17,7 @@
     | "noasdu"
     | "source"
     | "sync"
+    | "quality"
     | "frames"
     | "pauses"
     | "phase"
@@ -40,6 +42,12 @@
     { k: "noasdu", l: "noASDU", num: true, v: (s) => s.noasdu },
     { k: "source", l: "Сеть", v: (s) => sourceLabel(s.source, app.files) },
     { k: "sync", l: "smpSynch", v: (s) => s.sync.last * 100 + s.sync.changes },
+    {
+      k: "quality",
+      l: "quality",
+      title: "Доля ASDU с invalid/reserved или questionable хотя бы в одном канале",
+      v: (s) => qualityRank(s),
+    },
     { k: "frames", l: "Кадры", num: true, v: (s) => s.frames },
     {
       k: "pauses",
@@ -95,6 +103,26 @@
   }
 
   const samplesPerPeriod = (s: Stream) => (s.rate > 0 ? s.rate / 50 : 0);
+
+  // Сортировка по quality: сначала invalid, затем questionable и флаги
+  function qualityRank(s: Stream): number {
+    const q = s.dataset?.quality;
+    if (!q || !q.asdus) return -1;
+    const flags = qualityShort(q).cls === "info" ? 1 : 0;
+    return (q.invalid / q.asdus) * 1e4 + (q.questionable / q.asdus) * 1e2 + flags;
+  }
+
+  // Подстрока колонки quality: derived, Simulate, HSR, gmIdentity
+  function qualitySub(s: Stream): string {
+    const out: string[] = [];
+    const d = s.dataset?.quality?.derived_channels;
+    if (d?.length) out.push(`derived ${d.join(",")}`);
+    if (s.identity?.simulate_frames) out.push("Simulate");
+    if (s.dataset?.hsr?.frames) out.push("HSR");
+    const gm = s.identity?.gm_identities;
+    if (gm?.length) out.push(gm.length > 1 ? `gm ×${gm.length}` : `gm ${gm[0]}`);
+    return out.join(" · ");
+  }
 </script>
 
 <div class="tw">
@@ -143,6 +171,13 @@
               >{SYNC_TITLES[s.sync.last] ?? s.sync.last}</span
             >
             {#if s.sync.changes > 0}<span class="sub">смен: {s.sync.changes}</span>{/if}
+          </td>
+          <td>
+            {#if qualityShort(s.dataset?.quality).cls}
+              {@const qs = qualityShort(s.dataset?.quality)}
+              <span class={"pill " + qs.cls}>{qs.text}</span>
+            {:else}<span class="faint">—</span>{/if}
+            {#if qualitySub(s)}<span class="sub mono">{qualitySub(s)}</span>{/if}
           </td>
           <td class="num mono">{fmtN(s.frames)}</td>
           <td class="num">

@@ -1,7 +1,15 @@
 <script lang="ts">
   import { app, type Range } from "../lib/state.svelte";
   import * as api from "../lib/api";
-  import { codeTitle, RATE_BY_TITLES, SEV_CLASS, SEV_SHORT, SYNC_TITLES } from "../lib/codes";
+  import {
+    codeTitle,
+    flagTitle,
+    RATE_BY_TITLES,
+    SEV_CLASS,
+    SEV_SHORT,
+    SYNC_TITLES,
+  } from "../lib/codes";
+  import { channelAttrs, pct, qualitySummary } from "../lib/quality";
   import { nominalDtNs, rowOrder, sourceLabel, worst } from "../lib/streams";
   import { fmtD, fmtN, formatClock, formatDuration, formatTs } from "../lib/time";
   import type { EventItem } from "../lib/types";
@@ -65,6 +73,15 @@
     const outside = h.filter((b) => b.lo_ns > lim).reduce((a, b) => a + b.n, 0);
     return { bins, max, lo: bins[0]?.lo_ns ?? 0, hi: bins[bins.length - 1]?.hi_ns ?? 0, outside };
   });
+
+  const q = $derived(stream?.dataset?.quality ?? null);
+  const qs = $derived(q ? qualitySummary(q) : null);
+  const hsr = $derived(stream?.dataset?.hsr ?? null);
+  const ident = $derived(stream?.identity ?? null);
+  const evTitle = (e: EventItem) =>
+    [e.message, e.channel ? `канал ${e.channel}` : "", ...(e.flags ?? []).map(flagTitle)]
+      .filter(Boolean)
+      .join(" · ");
 
   const windowText = $derived(
     zoom
@@ -188,6 +205,87 @@
         </div>
       </div>
 
+      <div class="panel" data-panel="quality">
+        <div class="panel-h"><h2>Quality и идентификация</h2></div>
+        <div class="panel-b">
+          <dl class="kv">
+            <dt>quality</dt>
+            <dd>
+              {#if !q || !q.asdus}<span class="faint"
+                  >{stream.source.file < 0 ? "у объединённого A+B — в потоках LAN" : "—"}</span
+                >
+              {:else if qs?.good}<span class="pill ok">good</span>
+              {:else}
+                {#if q.invalid}<span class="pill err">invalid {pct(q.invalid, q.asdus)}</span>{/if}
+                {#if q.questionable}<span class="pill warn"
+                    >questionable {pct(q.questionable, q.asdus)}</span
+                  >{/if}
+                {#if qs?.flags}<span class="pill info">{qs.flags}</span>{/if}
+              {/if}
+            </dd>
+            {#if q?.channels?.length}
+              <dt>По каналам</dt>
+              <dd>
+                <ul class="qch">
+                  {#each q.channels as ch (ch.channel)}
+                    <li>
+                      <span class="mono">{ch.channel}:</span>
+                      {channelAttrs(ch.asdus, q.asdus)}
+                    </li>
+                  {/each}
+                </ul>
+              </dd>
+            {/if}
+            {#if q?.derived_channels?.length}
+              <dt>derived</dt>
+              <dd class="mono" title="нейтраль, вычисленная MU [05, 2]; событий не даёт">
+                каналы {q.derived_channels.join(", ")}
+              </dd>
+            {/if}
+            {#if q?.changes}
+              <dt>Смен quality</dt>
+              <dd class="mono">{fmtN(q.changes)}</dd>
+            {/if}
+            {#if stream.dataset?.size_changes}
+              <dt>Смен размера датасета</dt>
+              <dd class="mono">{fmtN(stream.dataset.size_changes)}</dd>
+            {/if}
+            {#if hsr?.frames}
+              <dt>HSR кадры</dt>
+              <dd class="mono">
+                {fmtN(hsr.frames)}{#if hsr.lane_a !== undefined}
+                  · A {fmtN(hsr.lane_a)} · B {fmtN(hsr.lane_b ?? 0)}{/if}
+              </dd>
+              <dt>HSR LSDUsize неверен</dt>
+              <dd class={"mono" + (hsr.lsdu_bad ? " cnt-warn" : "")}>{fmtN(hsr.lsdu_bad)}</dd>
+            {/if}
+            <dt>Simulate</dt>
+            <dd class="mono">
+              {#if ident?.simulate_frames}<span class="pill warn"
+                  >{fmtN(ident.simulate_frames)} кадров</span
+                >{:else}нет{/if}
+            </dd>
+            {#if ident?.confrev_changes}
+              <dt>Смен confRev</dt>
+              <dd class="mono">{fmtN(ident.confrev_changes)}</dd>
+            {/if}
+            {#if ident?.smpsynch_reserved}
+              <dt>smpSynch вне стандарта</dt>
+              <dd class="mono">{fmtN(ident.smpsynch_reserved)} кадров</dd>
+            {/if}
+            <dt>gmIdentity</dt>
+            <dd class="mono">
+              {#if ident?.gm_identities?.length}
+                {#each ident.gm_identities as g (g)}<div>{g}</div>{/each}
+                {#if ident.gm_truncated}<div class="faint">…</div>{/if}
+              {:else}<span class="faint"
+                  >{stream.counter.has_gmidentity ? "нет при smpSynch = 2" : "нет поля"}</span
+                >{/if}
+            </dd>
+          </dl>
+        </div>
+      </div>
+
       <div class="panel">
         <div class="panel-h"><h2>Интервалы Δt</h2></div>
         <div class="panel-b">
@@ -243,9 +341,18 @@
           <ul class="mini-ev">
             {#each events as e (e.index)}
               <li>
-                <button type="button" class="ev" onclick={() => app.openEvent(e)} title={e.message}>
+                <button
+                  type="button"
+                  class="ev"
+                  onclick={() => app.openEvent(e)}
+                  title={evTitle(e)}
+                >
                   <span class={"pill " + SEV_CLASS[e.severity]}>{SEV_SHORT[e.severity]}</span>
-                  <span>{codeTitle(e.code)}{e.count > 1 ? ` ×${fmtN(e.count)}` : ""}</span>
+                  <span
+                    >{codeTitle(e.code)}{e.channel ? ` · канал ${e.channel}` : ""}{e.count > 1
+                      ? ` ×${fmtN(e.count)}`
+                      : ""}</span
+                  >
                   <span class="t">{formatClock(e.start_ts, app.zone)} · {e.message}</span>
                 </button>
                 <WsButton event={e} small />
@@ -378,6 +485,15 @@
   .none {
     font-size: 13px;
     border: 0;
+  }
+  .qch {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+  }
+  dd .pill + .pill {
+    margin-left: 4px;
   }
   .mini-ev :global(.btn) {
     margin-top: 6px;

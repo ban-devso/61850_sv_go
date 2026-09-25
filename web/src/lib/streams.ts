@@ -1,5 +1,6 @@
 // Подписи и порядок потоков.
 
+import { ROLE_TITLES } from "./codes";
 import type { FileInfo, SevCounts, Severity, Source, Stream } from "./types";
 
 /** Короткое имя файла: eth0 / eth1 / prp0 из «eth0_dump_…», иначе имя целиком. */
@@ -8,14 +9,18 @@ export function shortFile(name: string): string {
   return m ? m[1] : name;
 }
 
-/** «eth0 · LAN A», «prp0» (без RCT), «LAN A+B» (объединённый поток). */
+/**
+ * «eth0 · LAN A», «prp0 · выход LRE» (без RCT, роль по имени файла),
+ * «eth0 (LAN A) · LAN B» (кадр чужой LAN), «LAN A+B» (объединённый поток).
+ */
 export function sourceLabel(src: Source, files: FileInfo[]): string {
   if (src.file < 0) return src.lan === "A+B" ? "LAN A+B" : "все файлы";
   const f = files.find((x) => x.index === src.file);
   const name = f ? shortFile(f.name) : `файл ${src.file + 1}`;
-  if (src.lan === "none" || !src.lan) return name;
-  if (src.lan === "other") return `${name} · LanId ?`;
-  return `${name} · LAN ${src.lan}`;
+  const role = f?.role ? ROLE_TITLES[f.role] : undefined;
+  if (src.lan === "none" || !src.lan) return role ? `${name} · ${role}` : name;
+  const lan = src.lan === "other" ? "LanId ?" : `LAN ${src.lan}`;
+  return role && role !== lan ? `${name} (${role}) · ${lan}` : `${name} · ${lan}`;
 }
 
 /** Серьёзность худшего события или null. */
