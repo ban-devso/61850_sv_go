@@ -7,6 +7,8 @@
 
 # Фронтенд
 /web/node_modules/
+/web/e2e/node_modules/
+/web/e2e/out/
 /web/dist/
 # Сборка фронтенда для go:embed (task web-build); в git — только .gitkeep
 /internal/web/dist/*
