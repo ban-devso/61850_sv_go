@@ -385,6 +385,56 @@ func TestEncodePRP(t *testing.T) {
 	}
 }
 
+func TestEncodePRP0(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name          string
+		before, after int // паддинг до и после RCT
+		fcs           bool
+	}{
+		{"без паддинга", 0, 0, false},
+		{"паддинг до RCT", 5, 0, false},
+		{"паддинг после RCT", 0, 7, false},
+		{"паддинг до и после, FCS", 3, 9, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			f := svtest.NewFrame("MU01", 0)
+			f.Padding, f.PadAfterRCT, f.FCS = tt.before, tt.after, tt.fcs
+			f.PRP = &svtest.PRP{SeqNr: 0xBEEF, LanID: svtest.LanA, LSDUSize: -1, PRP0: true}
+			b := f.Encode()
+			body := b
+			if tt.fcs {
+				body = b[:len(b)-4]
+				if got, want := binary.LittleEndian.Uint32(b[len(b)-4:]), crc32.ChecksumIEEE(body); got != want {
+					t.Fatalf("FCS %08X, want %08X", got, want)
+				}
+			}
+			if !bytes.Equal(body[len(body)-tt.after:], make([]byte, tt.after)) {
+				t.Fatalf("паддинг после RCT не нулевой")
+			}
+			rctEnd := len(body) - tt.after
+			rct := body[rctEnd-4 : rctEnd]
+			if got := binary.BigEndian.Uint16(rct); got != 0xBEEF {
+				t.Errorf("SeqNr %04X", got)
+			}
+			if got := rct[2] >> 4; got != svtest.LanA {
+				t.Errorf("LanId %X", got)
+			}
+			// LSDUsize — до конца RCT: паддинг после RCT не входит [05, 6.1].
+			if got, want := int(binary.BigEndian.Uint16(rct[2:])&0x0FFF), rctEnd-14-4; got != want {
+				t.Errorf("LSDUsize %d, want %d", got, want)
+			}
+			p := parseFrame(t, b)
+			if got := rctEnd - 4 - (svOffset(b) + p.length); got != tt.before {
+				t.Errorf("паддинг до RCT %d, want %d", got, tt.before)
+			}
+		})
+	}
+}
+
 func TestEncodeHSR(t *testing.T) {
 	t.Parallel()
 

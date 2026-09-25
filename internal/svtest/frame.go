@@ -45,12 +45,16 @@ type HSR struct {
 	LSDUSize int
 }
 
-// PRP — трейлер RCT PRP-1 [05, 6.1].
+// PRP — трейлер RCT PRP-1 или PRP-0 [05, 6.1].
 type PRP struct {
 	SeqNr uint16
 	LanID uint8 // 4 бита: LanA, LanB или любое значение для порчи
-	// LSDUSize < 0 — вычислить верное значение: len(кадр без FCS) − 14 − 4·nVLAN.
+	// LSDUSize < 0 — вычислить верное значение: число байт от EtherType до
+	// конца RCT без тегов VLAN (без FCS и паддинга после RCT).
 	LSDUSize int
+	// PRP0 — трейлер PRP-0: 4 байта SeqNr, LanId | LSDUsize без суффикса
+	// 0x88FB (IEC 62439-3:2010) [05, 6.1].
+	PRP0 bool
 }
 
 // TLV — произвольный элемент BER (для незнакомых тегов и порчи).
@@ -112,6 +116,10 @@ type Frame struct {
 	// Padding — число нулевых байт после PDU (до RCT).
 	Padding int
 	PRP     *PRP
+	// PadAfterRCT — число нулевых байт после RCT (до FCS): паддинг,
+	// добавленный после снятия тега VLAN в пути [05, 6.1 п. 2]. В LSDUsize
+	// не входит.
+	PadAfterRCT int
 	// FCS — дописать 4 байта CRC32 Ethernet.
 	FCS bool
 }
@@ -167,7 +175,8 @@ func (f *Frame) Encode() []byte {
 // AppendEncode дописывает закодированный кадр к dst и возвращает результат.
 //
 // Раскладка кадра [05, 1.1, 6.1, 6.2]: MAC, теги 802.1Q, HSR-тег, EtherType
-// 0x88BA, заголовок SV, APDU, паддинг, RCT PRP-1, FCS.
+// 0x88BA, заголовок SV, APDU, паддинг, RCT PRP-1 или PRP-0, паддинг после
+// RCT, FCS.
 func (f *Frame) AppendEncode(dst []byte) []byte {
 	start := len(dst)
 	dst = append(dst, f.Dst[:]...)
@@ -204,16 +213,9 @@ func (f *Frame) AppendEncode(dst []byte) []byte {
 
 	dst = append(dst, make([]byte, f.Padding)...)
 	if f.PRP != nil {
-		// LSDUsize — от EtherType до конца кадра без FCS, включая паддинг
-		// и сам RCT; теги VLAN не учитываются [05, 6.1].
-		lsdu := f.PRP.LSDUSize
-		if lsdu < 0 {
-			lsdu = len(dst) - start + rctLen - ethHeaderLen - vlanTagLen*len(f.VLANs)
-		}
-		dst = binary.BigEndian.AppendUint16(dst, f.PRP.SeqNr)
-		dst = binary.BigEndian.AppendUint16(dst, nibble12(f.PRP.LanID, lsdu))
-		dst = binary.BigEndian.AppendUint16(dst, PRPSuffix)
+		dst = f.PRP.appendRCT(dst, len(dst)-start-ethHeaderLen-vlanTagLen*len(f.VLANs))
 	}
+	dst = append(dst, make([]byte, f.PadAfterRCT)...)
 	if f.HSR != nil {
 		// LSDUsize HSR — от поля Path до конца кадра без FCS [05, 6.2].
 		lsdu := f.HSR.LSDUSize
@@ -229,12 +231,33 @@ func (f *Frame) AppendEncode(dst []byte) []byte {
 	return dst
 }
 
+// appendRCT дописывает RCT; before — LSDU до RCT: байт от EtherType до
+// начала RCT без тегов VLAN. LSDUsize включает паддинг перед RCT и сам RCT
+// [05, 6.1].
+func (p *PRP) appendRCT(dst []byte, before int) []byte {
+	n := rctLen
+	if p.PRP0 {
+		n = rct0Len
+	}
+	lsdu := p.LSDUSize
+	if lsdu < 0 {
+		lsdu = before + n
+	}
+	dst = binary.BigEndian.AppendUint16(dst, p.SeqNr)
+	dst = binary.BigEndian.AppendUint16(dst, nibble12(p.LanID, lsdu))
+	if !p.PRP0 {
+		dst = binary.BigEndian.AppendUint16(dst, PRPSuffix)
+	}
+	return dst
+}
+
 // Размеры частей кадра, байт.
 const (
 	ethHeaderLen = 14 // dst + src + EtherType
 	vlanTagLen   = 4
 	svHeaderLen  = 8 // APPID, Length, Reserved1, Reserved2
 	rctLen       = 6
+	rct0Len      = 4 // RCT PRP-0 без суффикса
 	fcsLen       = 4
 	channelSize  = 8 // INT32 + quality [05, 2]
 )

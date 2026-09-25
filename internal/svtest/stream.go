@@ -59,6 +59,9 @@ type PRPConfig struct {
 	SeqStart uint16
 	// LanSkew — задержка копии LAN B относительно LAN A.
 	LanSkew time.Duration
+	// PRP0 — трейлер PRP-0 (4 байта без суффикса) вместо PRP-1 [05, 6.1];
+	// ToLRE и SplitPRP снимают только RCT PRP-1.
+	PRP0 bool
 }
 
 // DefectKind — вид внедряемого дефекта.
@@ -362,10 +365,11 @@ type encoder struct {
 	asdus []ASDU
 	hsr   HSR
 	prp   PRP
+	prp0  bool // RCT PRP-0 (PRPConfig.PRP0)
 }
 
 func newEncoder(cfg *StreamConfig) *encoder {
-	e := &encoder{rate: cfg.Rate}
+	e := &encoder{rate: cfg.Rate, prp0: cfg.PRP != nil && cfg.PRP.PRP0}
 	if cfg.Template != nil {
 		e.frame = *cfg.Template
 	}
@@ -415,7 +419,7 @@ func (e *encoder) encode(i int, sf *srcFrame, lan uint8, seq uint16) []byte {
 	}
 	e.frame.PRP = nil
 	if lan != 0 {
-		e.prp = PRP{SeqNr: seq, LanID: lan, LSDUSize: -1}
+		e.prp = PRP{SeqNr: seq, LanID: lan, LSDUSize: -1, PRP0: e.prp0}
 		e.frame.PRP = &e.prp
 	}
 	return e.frame.Encode()
