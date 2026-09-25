@@ -1,6 +1,6 @@
 #!/bin/sh
 # Эталон приёмки этапа 2 на реальных дампах (docs/PLAN.md, «Приёмка этапа 2»):
-# вывод svbig.py, svgap2.py, svphase.py, svcnt.py и svprp.py по всем дампам
+# вывод svbig.py, svgap2.py, svgaps.py, svphase.py, svcnt.py и svprp.py по всем дампам
 # в каталог эталонов. Его читает internal/analysis/acceptance_realdumps_test.go.
 #
 # Запуск из корня репозитория:
@@ -20,6 +20,7 @@ list() {
 
 list | xargs -0 python3 "$here/svbig.py" >"$out/svbig.txt"
 list | xargs -0 python3 "$here/svgap2.py" >"$out/svgap2.txt"
+list | xargs -0 python3 "$here/svgaps.py" >"$out/svgaps.txt"
 list | xargs -0 python3 "$here/svphase.py" >"$out/svphase.txt"
 python3 "$here/svcnt.py" "$here" . >"$out/svcnt.txt"
 python3 "$here/svprp.py" seqall . >"$out/svprp_seqall.jsonl"
