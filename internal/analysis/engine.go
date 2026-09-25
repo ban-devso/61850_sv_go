@@ -183,6 +183,8 @@ type Result struct {
 	// decode — настройки разбора кадров анализа (Config.DecodeOptions) для
 	// перечитывания файла.
 	decode decode.Options
+	// cfg — пороги анализа для запросов по отсчётам (samples.go).
+	cfg Config
 }
 
 // Options — необязательные возможности движка для web-интерфейса; это не
@@ -462,6 +464,7 @@ func (e *Engine) Finish() *Result {
 		Files:   e.fileMetrics(),
 		Streams: e.streamMetrics(),
 		decode:  e.cfg.DecodeOptions(),
+		cfg:     e.cfg,
 	}
 	e.sink.fill(res)
 	e.seriesFinish(res)

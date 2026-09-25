@@ -132,7 +132,7 @@ func (st *detailScan) frame(cf *capture.Frame) error {
 		return nil
 	}
 	df := &st.df
-	if df.DecodeWith(cf.Data, st.opt) != nil || !st.match(df) {
+	if df.DecodeWith(cf.Data, st.opt) != nil || !streamMatch(st.m, df) {
 		return nil
 	}
 	v, ok := st.values(df)
@@ -222,13 +222,6 @@ func (st *detailScan) value(v float64, ok bool) {
 		v = 0
 	}
 	d.Min, d.Max, d.Valid = append(d.Min, v), append(d.Max, v), append(d.Valid, ok)
-}
-
-// match сообщает, относится ли кадр к потоку (кроме svID ASDU).
-func (st *detailScan) match(df *decode.Frame) bool {
-	k := &st.m.Key
-	return df.Src == k.Src && df.Dst == k.Dst && df.APPID == k.APPID &&
-		vidOf(df) == k.VID && lanOf(df) == st.m.Source.LAN
 }
 
 func abs16(v int16) int {
