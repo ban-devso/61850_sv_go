@@ -19,6 +19,17 @@
   --info: #56666f;
   --q-test: #8a4fc7;
   --q-other: #2f6fd0;
+  /* фазы по ГОСТ: A — жёлтый, B — зелёный, C — красный, N — синий;
+     жёлтый затемнён до контраста 3,8:1 с белым фоном */
+  --ph-a: #a67c00;
+  --ph-b: #2e9150;
+  --ph-c: #cc3a36;
+  --ph-n: #3a74c9;
+  /* каналы без назначенной фазы */
+  --ch-1: #1a6a88;
+  --ch-2: #8a4fc7;
+  --ch-3: #8a5a2b;
+  --ch-4: #56666f;
   --shadow: 0 1px 2px rgba(16, 40, 52, 0.06), 0 10px 28px rgba(16, 40, 52, 0.1);
   --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
@@ -45,6 +56,14 @@
     --info: #93a4ac;
     --q-test: #b58cf0;
     --q-other: #6ea6f5;
+    --ph-a: #f0c43a;
+    --ph-b: #4cc274;
+    --ph-c: #f06a5f;
+    --ph-n: #6fa2f0;
+    --ch-1: #56b0d2;
+    --ch-2: #b58cf0;
+    --ch-3: #c89464;
+    --ch-4: #93a4ac;
     --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
   }
 }
@@ -68,6 +87,14 @@
   --info: #93a4ac;
   --q-test: #b58cf0;
   --q-other: #6ea6f5;
+  --ph-a: #f0c43a;
+  --ph-b: #4cc274;
+  --ph-c: #f06a5f;
+  --ph-n: #6fa2f0;
+  --ch-1: #56b0d2;
+  --ch-2: #b58cf0;
+  --ch-3: #c89464;
+  --ch-4: #93a4ac;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 12px 32px rgba(0, 0, 0, 0.45);
 }
 [hidden] {
