@@ -47,6 +47,12 @@ type StreamConfig struct {
 
 	// PRP — дублирование по LAN; nil — кадры без RCT.
 	PRP *PRPConfig
+	// Signal — значения каналов по времени измерения: t — секунды от Epoch
+	// по номеру отсчёта (StartSmpCnt + k)/Rate, без Delay и без сдвига
+	// smpCnt дефектом DefectSmpCntBack (MU меряет в тот же момент, но
+	// метит отсчёт другим smpCnt); c — канал с 0. nil — постоянный
+	// датасет SeqData. Quality берётся из датасета (DefectQuality).
+	Signal func(t float64, c int) int32
 	// Template — шаблон кадра (поля, которые StreamConfig не задаёт:
 	// Simulate, HSR, FCS, Padding, опциональные поля ASDU). ASDUs шаблона
 	// игнорируются, кроме первого: он служит шаблоном каждого ASDU.
@@ -231,6 +237,7 @@ func normalize(cfg StreamConfig) StreamConfig {
 type srcFrame struct {
 	ts       int64 // метка захвата с джиттером
 	smpCnt   int   // smpCnt первого ASDU до взятия по модулю Rate
+	sample   int   // номер отсчёта первого ASDU по времени (без cntOff)
 	smpSynch uint8
 	confRev  uint32
 	// seqData — датасет кадра, nil — датасет шаблона.
@@ -349,6 +356,7 @@ func sourceFrames(cfg *StreamConfig, defects []Defect) []srcFrame {
 		out[i] = srcFrame{
 			ts:       ts,
 			smpCnt:   cfg.StartSmpCnt + k0 + st.cntOff,
+			sample:   cfg.StartSmpCnt + k0,
 			smpSynch: st.smpSynch,
 			confRev:  st.confRev,
 			seqData:  st.seqData,
@@ -359,17 +367,21 @@ func sourceFrames(cfg *StreamConfig, defects []Defect) []srcFrame {
 
 // encoder собирает кадры потока по шаблону.
 type encoder struct {
-	rate  int
-	frame Frame
-	asdu  ASDU
-	asdus []ASDU
-	hsr   HSR
-	prp   PRP
-	prp0  bool // RCT PRP-0 (PRPConfig.PRP0)
+	rate int
+	// signal — значения каналов (StreamConfig.Signal), bufs — датасеты
+	// ASDU кадра при signal ≠ nil.
+	signal func(t float64, c int) int32
+	bufs   [][]byte
+	frame  Frame
+	asdu   ASDU
+	asdus  []ASDU
+	hsr    HSR
+	prp    PRP
+	prp0   bool // RCT PRP-0 (PRPConfig.PRP0)
 }
 
 func newEncoder(cfg *StreamConfig) *encoder {
-	e := &encoder{rate: cfg.Rate, prp0: cfg.PRP != nil && cfg.PRP.PRP0}
+	e := &encoder{rate: cfg.Rate, signal: cfg.Signal, prp0: cfg.PRP != nil && cfg.PRP.PRP0}
 	if cfg.Template != nil {
 		e.frame = *cfg.Template
 	}
@@ -399,6 +411,9 @@ func newEncoder(cfg *StreamConfig) *encoder {
 	}
 	e.asdus = make([]ASDU, cfg.NoASDU)
 	e.frame.ASDUs = e.asdus
+	if e.signal != nil {
+		e.bufs = make([][]byte, cfg.NoASDU)
+	}
 	return e
 }
 
@@ -410,6 +425,9 @@ func (e *encoder) encode(i int, sf *srcFrame, lan uint8, seq uint16) []byte {
 		a.ConfRev = sf.confRev
 		if sf.seqData != nil {
 			a.SeqData = sf.seqData
+		}
+		if e.signal != nil {
+			a.SeqData = e.values(j, a.SeqData, float64(sf.sample+j)/float64(e.rate))
 		}
 		e.asdus[j] = a
 	}
@@ -423,6 +441,16 @@ func (e *encoder) encode(i int, sf *srcFrame, lan uint8, seq uint16) []byte {
 		e.frame.PRP = &e.prp
 	}
 	return e.frame.Encode()
+}
+
+// values — датасет ASDU j: quality из base, значения — signal(t, c).
+func (e *encoder) values(j int, base []byte, t float64) []byte {
+	e.bufs[j] = append(e.bufs[j][:0], base...)
+	b := e.bufs[j]
+	for c := range len(b) / channelSize {
+		binary.BigEndian.PutUint32(b[c*channelSize:], uint32(e.signal(t, c))) //nolint:gosec // дополнительный код INT32
+	}
+	return b
 }
 
 // mod — остаток от деления, неотрицательный при m > 0.
