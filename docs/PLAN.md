@@ -227,36 +227,42 @@
 
 Контракт API — [06-web-api.md](06-web-api.md).
 
-- [ ] `svanalyzer serve [--addr 127.0.0.1:0] [--no-browser]`: слушает только
+- [x] `svanalyzer serve [--addr 127.0.0.1:0] [--no-browser]`: слушает только
       localhost, открывает браузер (`open` / `xdg-open` / `rundll32`).
-- [ ] `POST /api/analyses` — multipart с одним или несколькими файлами
+- [x] `POST /api/analyses` — multipart с одним или несколькими файлами
       (пара eth0/eth1). Анализ идёт прямо из потока загрузки.
-- [ ] Альтернатива `POST /api/analyses/local {paths}` — анализ файлов с диска:
+- [x] Альтернатива `POST /api/analyses/local {paths}` — анализ файлов с диска:
       включает детальный ряд при увеличении.
-- [ ] `GET /api/analyses/{id}/events` — SSE: байты, кадры, стадия, готовность, ошибка.
-- [ ] `POST /api/analyses/{id}/cancel`, `DELETE /api/analyses/{id}` — отмена через `context`.
-- [ ] `GET …/streams`, `GET …/issues?stream=&code=&sev=&from=&to=&q=&offset=&limit=`.
-- [ ] `GET …/series?stream=&metric=dt|dev|state|phase&from=&to=&px=` — min/max
+- [x] `GET /api/analyses/{id}/events` — SSE: байты, кадры, стадия, готовность, ошибка.
+- [x] `POST /api/analyses/{id}/cancel`, `DELETE /api/analyses/{id}` — отмена через `context`.
+- [x] `GET …/streams`, `GET …/issues?stream=&code=&sev=&from=&to=&q=&offset=&limit=`.
+- [x] `GET …/series?stream=&metric=dt|dev|state|phase&from=&to=&px=` — min/max
       на пиксель по пирамиде рядов (1 мс → 10 мс → 100 мс), которую анализ
       строит на лету.
-- [ ] `GET …/export.xlsx`, `…/export.json`.
-- [ ] История анализов в памяти процесса; результаты можно сохранять в JSON рядом с дампом.
+- [x] `GET …/export.xlsx`, `…/export.json`.
+- [x] История анализов в памяти процесса; результаты можно сохранять в JSON рядом с дампом.
 
 ### 4.2 Фронтенд `web/`
 
-- [ ] Svelte 5 + TypeScript + Vite, графики uPlot, виртуализированная таблица.
+- [x] Svelte 5 + TypeScript + Vite, графики uPlot, виртуализированная таблица.
       Сборка в `internal/web/dist` (`go:embed`); `task web-build`, в git лежит
       заглушка `index.html`.
-- [ ] Экраны по прототипу: загрузка с прогрессом и отменой; обзор (сводные цифры,
+- [x] Экраны по прототипу: загрузка с прогрессом и отменой; обзор (сводные цифры,
       карта событий с выделением интервала, таблица потоков); карточка потока
       (Δt, отклонение smpCnt, полосы синхронизации и PRP, фаза smpCnt = 0,
       синхронный зум); события (фильтры, `j`/`k`, копирование фильтра Wireshark).
-- [ ] Время с датой и мкс: переключатель «пояс анализа» (`serve --tz`, по умолчанию
+- [x] Время с датой и мкс: переключатель «пояс анализа» (`serve --tz`, по умолчанию
       локальный) / UTC; светлая и тёмная тема; работа офлайн без CDN.
 
 Приёмка: сценарий «загрузить пару eth0/eth1 → найти секундную паузу на карте →
 открыть поток на месте события → скопировать фильтр Wireshark → выгрузить xlsx»
 проходит на реальном дампе; интерфейс не тормозит при 100 000 событий.
+
+- [x] Приёмка пройдена (`web/e2e/accept.mjs`, `perf.mjs`, headless Chrome): пара vodovod
+      `*_01_48_22` загружена (upload `count=2` и local), пауза AMU9 на карте, поток
+      открыт на месте события (кадр 50107, Δt 1 000 448 мкс, детальный ряд), фильтр
+      Wireshark скопирован, xlsx выгружен; 100 014 событий: обзор 160 мс, таблица 27 мс,
+      прокрутка и `j`/`k` без длинных задач; запросов вне 127.0.0.1 нет.
 
 ## Этап 5. P1
 
