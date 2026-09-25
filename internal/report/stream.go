@@ -25,6 +25,8 @@ type Stream struct {
 	Span    Span
 	SmpCnt0 SmpCnt0
 	Capture Capture
+	// Identity — конфигурация и идентификация (P1).
+	Identity Identity
 	// Events — сохранённые события потока по серьёзности (при Overflow —
 	// не все).
 	Events SeverityCounts
@@ -241,22 +243,23 @@ func (r *Report) buildStreams() []Stream {
 		m := &r.res.Streams[i]
 		r.index[streamRef{m.Key, m.Source}] = i
 		out[i] = Stream{
-			Index:   i,
-			ID:      r.streamID(m),
-			Source:  r.source(m.Source.File, m.Source.LAN),
-			Format:  newFormat(m),
-			Rate:    newRate(m),
-			SmpCnt:  newSmpCnt(&m.Counter),
-			Sync:    newSync(&m.Sync),
-			Phase:   r.newPhase(&m.Phase),
-			Timing:  newTiming(&m.Timing),
-			PRP:     newPRP(&m.PRP),
-			Span:    r.newSpan(m),
-			SmpCnt0: r.newSmpCnt0(&m.SmpCnt0),
-			Capture: Capture{Losses: m.Capture.Losses, StartArtifact: m.Capture.StartArtifact},
-			Quality: newQuality(&m.Dataset),
-			HSR:     HSR{Frames: m.Dataset.HSR.Frames, LSDUBad: m.Dataset.HSR.LSDUBad},
-			m:       m,
+			Index:    i,
+			ID:       r.streamID(m),
+			Source:   r.source(m.Source.File, m.Source.LAN),
+			Format:   newFormat(m),
+			Rate:     newRate(m),
+			SmpCnt:   newSmpCnt(&m.Counter),
+			Sync:     newSync(&m.Sync),
+			Phase:    r.newPhase(&m.Phase),
+			Timing:   newTiming(&m.Timing),
+			PRP:      newPRP(&m.PRP),
+			Span:     r.newSpan(m),
+			SmpCnt0:  r.newSmpCnt0(&m.SmpCnt0),
+			Capture:  Capture{Losses: m.Capture.Losses, StartArtifact: m.Capture.StartArtifact},
+			Quality:  newQuality(&m.Dataset),
+			HSR:      HSR{Frames: m.Dataset.HSR.Frames, LSDUBad: m.Dataset.HSR.LSDUBad},
+			Identity: newIdentity(&m.Identity),
+			m:        m,
 		}
 	}
 	return out
@@ -406,4 +409,27 @@ func rateFlagNames(f analysis.RateFlags) []string {
 		}
 	}
 	return names
+}
+
+// Identity — конфигурация и идентификация потока [02, 3.4 P1].
+type Identity struct {
+	SimulateFrames   uint64 // кадров с битом Simulate
+	ConfRevChanges   uint64 // смен confRev
+	SmpSynchReserved uint64 // ASDU с резервным smpSynch 3, 4, 255
+	// GmIdentities — gmIdentity при smpSynch = 2 («00:1b:19:ff:fe:00:00:01»),
+	// GmTruncated — были и другие.
+	GmIdentities []string
+	GmTruncated  bool
+}
+
+func newIdentity(m *analysis.IdentityMetrics) Identity {
+	out := Identity{
+		SimulateFrames: m.SimulateFrames, ConfRevChanges: m.ConfRevChanges,
+		SmpSynchReserved: m.SmpSynchReserved, GmTruncated: m.GmTruncated,
+		GmIdentities: make([]string, len(m.GmIdentities)),
+	}
+	for i, g := range m.GmIdentities {
+		out.GmIdentities[i] = g.String()
+	}
+	return out
 }

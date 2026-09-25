@@ -12,7 +12,7 @@ import (
 // смещением пояса отчёта и микросекундами («first») и метка в нс Unix
 // («first_ts»); нулевая метка — пустая строка и 0. Длительности — нс
 // (суффикс _ns). Группы метрик потока (counter, timing, sync, prp, phase,
-// capture) выводятся как есть — имена полей задают теги json analysis.
+// capture, identity) выводятся как есть — имена полей задают теги json analysis.
 
 // jsonBufSize — буфер записи JSON и CSV.
 const jsonBufSize = 256 << 10
@@ -113,6 +113,8 @@ type jsonStream struct {
 	PRP     analysis.PRPMetrics     `json:"prp"`
 	Phase   analysis.PhaseMetrics   `json:"phase"`
 	Capture analysis.CaptureMetrics `json:"capture"`
+	// Identity — конфигурация и идентификация (P1).
+	Identity analysis.IdentityMetrics `json:"identity"`
 	// Events — сохранённые события потока по серьёзности.
 	Events jsonSeverity `json:"events"`
 	// Dataset — quality каналов, размер датасета и HSR (P1).
@@ -259,7 +261,8 @@ func streamJSON(s *Stream) jsonStream {
 			Times: s.SmpCnt0.Times, Truncated: s.SmpCnt0.Truncated,
 		},
 		Counter: m.Counter, Timing: m.Timing, Sync: m.Sync, PRP: m.PRP, Phase: m.Phase, Capture: m.Capture,
-		Events: jsonSeverity(s.Events), Dataset: m.Dataset,
+		Identity: m.Identity,
+		Events:   jsonSeverity(s.Events), Dataset: m.Dataset,
 	}
 	if js.SmpCnt0.Times == nil {
 		js.SmpCnt0.Times = []int64{}

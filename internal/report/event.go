@@ -119,6 +119,7 @@ var flagTexts = map[string]string{
 	"sync_restored":          "восстановление синхронизации",
 	"phase_jump":             "скачок φ",
 	"noasdu_change":          "смена noASDU",
+	"appid_vlan_conflict":    "разные APPID/VLAN",
 }
 
 // FlagsText — флаги по-русски через запятую.
@@ -188,6 +189,10 @@ func eventAttrs(ev *analysis.Event) []Attr {
 		return []Attr{num("SeqNr до", ev.Before), num("SeqNr после", ev.After), num("пропущено", int64(ev.SeqGap))}
 	case analysis.CodeQuality, analysis.CodeDatasetSizeChange, analysis.CodeHSRLSDUBad:
 		return datasetAttrs(ev)
+	case analysis.CodeConfRevChange, analysis.CodeSmpSynchReserved, analysis.CodeSimulation,
+		analysis.CodeVLANMissing, analysis.CodeVLANPriority, analysis.CodeAPPIDRange,
+		analysis.CodeDstMACBad, analysis.CodeSvIDConflict, analysis.CodeMUAsync:
+		return identityAttrs(ev)
 	default:
 		return formatAttrs(ev)
 	}

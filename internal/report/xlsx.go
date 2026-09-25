@@ -527,6 +527,12 @@ func streamColumns(zone string) []streamColumn {
 		{"HSR: кадры", colText, hsrVal(func(h *HSR) any { return h.Frames })},
 		{"HSR: LSDU bad", colText, hsrVal(func(h *HSR) any { return h.LSDUBad })},
 
+		// Конфигурация и идентификация (P1).
+		{"Кадров с Simulate", colText, func(s *Stream) any { return s.Identity.SimulateFrames }},
+		{"Смен confRev", colText, func(s *Stream) any { return s.Identity.ConfRevChanges }},
+		{"ASDU с резервным smpSynch", colText, func(s *Stream) any { return s.Identity.SmpSynchReserved }},
+		{"gmIdentity при smpSynch=2", colText, func(s *Stream) any { return strings.Join(s.Identity.GmIdentities, ", ") }},
+
 		// Сохранённые события потока.
 		{"События E", colText, func(s *Stream) any { return s.Events.E }},
 		{"События W", colText, func(s *Stream) any { return s.Events.W }},
