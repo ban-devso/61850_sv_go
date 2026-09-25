@@ -2,8 +2,20 @@
 // Настоящих кадров у mock нет: значения детерминированно строятся из
 // метрик потока (номинал Δt, p50/p99, φ участков, smpSynch) и событий
 // (паузы, джиттер, пропуски), так что графики совпадают с картой событий.
+// quality ряда state — маска признаков из dataset.quality.attrs потока с
+// первого события QUALITY (или с начала потока, если событий нет).
 
 import type { EventItem, Metric, SeriesResponse, Stream } from "../src/lib/types.ts";
+import {
+  Q_DERIVED,
+  Q_DETAIL,
+  Q_FAILURE,
+  Q_INVALID,
+  Q_QUESTIONABLE,
+  Q_RESERVED,
+  Q_SUBSTITUTED,
+  Q_TEST,
+} from "../src/lib/qbits.ts";
 import { clampPx, pickLevel } from "../src/lib/series.ts";
 import type { FullReport } from "./report.ts";
 
@@ -26,8 +38,37 @@ function noise(a: number, b: number): number {
   return (h >>> 0) / 4294967296;
 }
 
+// Признак quality метрик потока → бит маски ряда [06, «Ряды»]
+const Q_BITS: Record<string, number> = {
+  invalid: Q_INVALID,
+  reserved: Q_RESERVED,
+  questionable: Q_QUESTIONABLE,
+  test: Q_TEST,
+  substituted: Q_SUBSTITUTED,
+  operatorBlocked: Q_SUBSTITUTED,
+  failure: Q_FAILURE,
+  oldData: Q_FAILURE,
+  overflow: Q_DETAIL,
+  outOfRange: Q_DETAIL,
+  badReference: Q_DETAIL,
+  oscillatory: Q_DETAIL,
+  inconsistent: Q_DETAIL,
+  inaccurate: Q_DETAIL,
+  derived: Q_DERIVED,
+};
+
+/** Маска признаков quality потока и момент их появления. */
+function qualityOf(s: Stream, evs: EventItem[]): { mask: number; from: number } {
+  let mask = 0;
+  for (const [k, n] of Object.entries(s.dataset?.quality?.attrs ?? {}))
+    if (n > 0) mask |= Q_BITS[k] ?? 0;
+  const q = evs.filter((e) => e.code === "QUALITY").map((e) => e.start_ts);
+  return { mask, from: q.length ? Math.min(...q) : s.first_ts };
+}
+
 interface Ctx {
   s: Stream;
+  q: { mask: number; from: number };
   nomUs: number;
   gaps: EventItem[];
   jitter: EventItem[];
@@ -50,6 +91,7 @@ function ctxOf(r: FullReport, idx: number): Ctx | null {
   const evs = r.events.filter((e) => e.stream === idx);
   c = {
     s,
+    q: qualityOf(s, evs),
     nomUs: s.rate > 0 ? (1e6 * Math.max(1, s.noasdu)) / s.rate : 250,
     gaps: evs
       .filter((e) => GAP_CODES.has(e.code) && e.end_ts > e.start_ts)
@@ -123,6 +165,7 @@ export function synthSeries(
   const sync: (number | null)[] = [];
   const la: (number | null)[] = [];
   const lb: (number | null)[] = [];
+  const qa: (number | null)[] = [];
   const start = Math.floor(from / b) * b;
   for (let t = start, k = 0; t < to && k < px + 2; t += b, k++) {
     const t1 = t + b;
@@ -174,9 +217,11 @@ export function synthSeries(
         sync.push(null);
         la.push(s.prp.rct ? 0 : null);
         lb.push(s.prp.rct ? 0 : null);
+        qa.push(null);
         continue;
       }
       sync.push(syncAt(c, t1));
+      qa.push(t1 > c.q.from ? c.q.mask : 0);
       if (!s.prp.rct) {
         la.push(null);
         lb.push(null);
@@ -193,6 +238,7 @@ export function synthSeries(
     out.sync = sync;
     out.lan_a = la;
     out.lan_b = lb;
+    out.quality = qa;
   } else {
     out.min = mn;
     out.max = mx;
@@ -220,6 +266,7 @@ function frames(
   const sync: (number | null)[] = [];
   const la: (number | null)[] = [];
   const lb: (number | null)[] = [];
+  const qa: (number | null)[] = [];
   const ph: (number | null)[] = [];
   const fr: number[] = [];
   let k = Math.max(0, Math.floor((from - s.first_ts) / nom));
@@ -238,6 +285,7 @@ function frames(
     v.push(+(g ? g.dt_ns / 1000 : dt).toFixed(1));
     dev.push(g ? g.lost_by_cnt : 0);
     sync.push(syncAt(c, t));
+    qa.push(t >= c.q.from ? c.q.mask : 0);
     la.push(s.prp.rct ? (s.source.lan === "B" ? 0 : 1) : null);
     lb.push(s.prp.rct ? (s.source.lan === "A" ? 0 : 1) : null);
     ph.push(phaseAt(c, t));
@@ -264,6 +312,7 @@ function frames(
       out.sync = sync;
       out.lan_a = la;
       out.lan_b = lb;
+      out.quality = qa;
       break;
   }
   return out;

@@ -5,6 +5,7 @@ import { generateBig } from "./generate.ts";
 import { withIndex, type FullReport } from "./report.ts";
 import { synthSeries } from "./series.ts";
 import { buildTimeline } from "./timeline.ts";
+import { Q_RESERVED } from "../src/lib/qbits.ts";
 
 const pair = withIndex(
   JSON.parse(readFileSync(new URL("./fixtures/pair.json", import.meta.url), "utf8")) as FullReport,
@@ -62,6 +63,39 @@ describe("synthSeries", () => {
   it("корзин не больше px", () => {
     const s = synthSeries(pair, 0, "phase", null, null, 300, false)!;
     expect(s.x.length).toBeLessThanOrEqual(302);
+  });
+});
+
+const xun = withIndex(
+  JSON.parse(readFileSync(new URL("./fixtures/xun.json", import.meta.url), "utf8")) as FullReport,
+);
+
+describe("фикстура xun (quality reserved у AME21)", () => {
+  const ame = xun.streams.find((s) => s.svid === "AME21")!;
+  it("метрики quality и события по каналам 1…8", () => {
+    expect(ame.dataset!.quality.invalid).toBe(ame.dataset!.quality.asdus);
+    const q = xun.events.filter((e) => e.code === "QUALITY");
+    expect(q.map((e) => e.channel)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(xun.events.some((e) => e.flags.includes("common_cause"))).toBe(true);
+    expect(xun.events.some((e) => e.stream === -1 && e.code === "VLAN_PRIORITY")).toBe(true);
+  });
+  it("ряд state: маска reserved с первого события QUALITY", () => {
+    const s = synthSeries(xun, ame.index, "state", null, null, 500, false)!;
+    expect(s.quality).toHaveLength(s.x.length);
+    expect(s.quality!.filter((v) => v != null).every((v) => v === Q_RESERVED)).toBe(true);
+    const clean = xun.streams.find((x) => x.svid !== "AME21")!;
+    const c = synthSeries(xun, clean.index, "state", null, null, 500, false)!;
+    expect(c.quality!.every((v) => v === 0 || v === null)).toBe(true);
+    const d = synthSeries(xun, ame.index, "state", ame.first_ts, ame.first_ts + 5e6, 1000, true)!;
+    expect(d.level_ns).toBe(0);
+    expect(d.quality!.length).toBe(d.x.length);
+  });
+  it("timeline: фильтр по коду", () => {
+    const from = xun.files[0].first_ts;
+    const to = xun.files[0].last_ts;
+    const t = buildTimeline(xun.events, { from, to, px: 100, code: new Set(["QUALITY"]) });
+    expect(t.total).toBe(8);
+    expect(t.rows.map((r) => r.stream)).toEqual([ame.index]);
   });
 });
 

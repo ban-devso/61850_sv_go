@@ -4,7 +4,8 @@
 //
 // Какая фикстура: имя файла или путь содержит «100k» / «big» — генератор
 // на 100 000 событий; «eth0» / «eth1» — пара vodovod eth0+eth1; «dump (1)» /
-// «jitter» — джиттер 4800 Гц; иначе — одиночный eth0.
+// «jitter» — джиттер 4800 Гц; «xun» / «quality» — xun.pcap (quality reserved
+// у AME21, флаг «общая причина» у TIME_JITTER); иначе — одиночный eth0.
 
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -16,7 +17,7 @@ import { summaryOf, withIndex, type FullReport } from "./report.ts";
 import { synthSeries } from "./series.ts";
 import { buildTimeline } from "./timeline.ts";
 
-type Fixture = "pair" | "single" | "jitter" | "big";
+type Fixture = "pair" | "single" | "jitter" | "xun" | "big";
 
 const fixtures = new Map<Fixture, FullReport>();
 
@@ -39,6 +40,7 @@ function pickFixture(names: string[]): Fixture {
   const s = names.join(" ").toLowerCase();
   if (/100k|big/.test(s)) return "big";
   if (/dump \(1\)|jitter/.test(s)) return "jitter";
+  if (/xun|quality/.test(s)) return "xun";
   if (/eth0/.test(s) && /eth1/.test(s)) return "pair";
   return "single";
 }
@@ -190,6 +192,13 @@ function seed(): void {
   create(
     j.files.map((f) => f.name),
     "upload",
+    0,
+    true,
+  );
+  const x = fixture("xun");
+  create(
+    x.files.map((f) => f.path),
+    "local",
     0,
     true,
   );
