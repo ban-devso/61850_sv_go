@@ -19,7 +19,7 @@ import (
 
 // Приёмка этапа 2 на реальных дампах [PLAN, «Приёмка этапа 2», п. 2].
 // Эталон — вывод tools/pyref (svbig.py, svgap2.py, svgaps.py, svphase2.py,
-// svcnt.py, svprp.py) в testdata/golden/real/accept, пересчитывается командой
+// svcnt.py, svprp.py, svident.py) в testdata/golden/real/accept, пересчитывается командой
 //
 //	sh tools/pyref/svaccept.sh
 //
@@ -122,6 +122,8 @@ type accRef struct {
 	pairs []accPair
 	// quality — svquality.py: датасет, quality и HSR по потокам файла.
 	quality map[string][]qualityRefStream
+	// ident — svident.py (identity_realdumps_test.go).
+	ident map[string]*accIdent
 }
 
 // accLines читает строки файла эталона.
@@ -180,6 +182,7 @@ func loadAccRef(t *testing.T) *accRef {
 		cnt: map[string]*accCnt{}, seq: map[string]accSeq{},
 		quality: loadQualityRef(t),
 	}
+	r.ident = loadAccIdent(t)
 	var cur string
 	for _, l := range accLines(t, "svbig.txt") {
 		if name, ok := strings.CutPrefix(l, "== "); ok {
@@ -728,6 +731,7 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 		w[CodeDatasetSizeChange] += s.SizeChanges
 		w[CodeHSRLSDUBad] += s.HSRBad
 	}
+	addIdentCounts(&w, ref.ident[f])
 	return w
 }
 

@@ -17,7 +17,8 @@
 | `svphase.py` | Фаза smpCnt = 0 относительно часов захвата по потокам (медиана по первым 150 000 кадрам файла) |
 | `svphase2.py` | Фаза smpCnt = 0 по участкам между разрывами потока и сравнение групп MU на общих участках — эталон `SMPCNT0_PHASE` по уточнению п. 6 `docs/PLAN.md`: участки (кадры, число отсчётов, φ) и события по файлу и потоку |
 | `svquality.py` | Датасет, quality и HSR по потокам (svID, src MAC, LanId): число ASDU с каждым признаком quality (биты 0–13) всего и по каналам, переходы `QUALITY`, смены длины seqData без смены confRev (`DATASET_SIZE_CHANGE`), кадры HSR и неверный LSDUsize (`HSR_LSDU_BAD`) — эталон `internal/analysis/dataset_realdumps_test.go` |
-| `svaccept.sh` | Эталон приёмки этапа 2: вывод `svbig.py`, `svgap2.py`, `svgaps.py`, `svphase.py`, `svphase2.py`, `svcnt.py`, `svprp.py seqall`, `svprp.py pairs` и `svquality.py` по всем дампам в `testdata/golden/real/accept/` для `internal/analysis/acceptance_realdumps_test.go` |
+| `svident.py` | Конфигурация и идентификация по файлам (этап 5): число ключей потока по priority ≠ ожидаемому, потоки без VLAN, с APPID вне 0x4000–0x7FFF и неверным dst MAC, варианты svID (конфликты), кадры с Simulate, смены confRev, резервные smpSynch, gmIdentity при smpSynch = 2 — эталон `internal/analysis/identity_realdumps_test.go` |
+| `svaccept.sh` | Эталон приёмки этапа 2: вывод `svbig.py`, `svgap2.py`, `svgaps.py`, `svphase.py`, `svphase2.py`, `svcnt.py`, `svprp.py seqall`, `svprp.py pairs`, `svquality.py` и `svident.py` по всем дампам в `testdata/golden/real/accept/` для `internal/analysis/acceptance_realdumps_test.go` |
 | `svgolden.py` | Эталонная сводка разбора по каждому дампу в JSON (`testdata/golden/real/`) для приёмки декодера: потоки, кадры и ASDU, частоты, noASDU, каналы, теги, priority, LanId, LSDUsize |
 
 Запуск:

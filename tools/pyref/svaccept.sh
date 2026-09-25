@@ -1,8 +1,9 @@
 #!/bin/sh
 # Эталон приёмки этапа 2 на реальных дампах (docs/PLAN.md, «Приёмка этапа 2»):
-# вывод svbig.py, svgap2.py, svgaps.py, svphase.py, svphase2.py, svcnt.py
-# svprp.py и svquality.py (этап 5) по всем дампам в каталог эталонов. Его читает
-# internal/analysis/acceptance_realdumps_test.go.
+# вывод svbig.py, svgap2.py, svgaps.py, svphase.py, svphase2.py, svcnt.py,
+# svprp.py, svquality.py и svident.py (этап 5) по всем дампам в каталог
+# эталонов. Его читают internal/analysis/acceptance_realdumps_test.go
+# и тесты групп этапа 5 (*_realdumps_test.go).
 #
 # Запуск из корня репозитория:
 #     sh tools/pyref/svaccept.sh [testdata/real [testdata/golden/real/accept]]
@@ -28,3 +29,4 @@ python3 "$here/svcnt.py" "$here" . >"$out/svcnt.txt"
 python3 "$here/svprp.py" seqall . >"$out/svprp_seqall.jsonl"
 python3 "$here/svprp.py" pairs . >"$out/svprp_pairs.jsonl"
 python3 "$here/svquality.py" . >"$out/svquality.jsonl"
+python3 "$here/svident.py" "$here" . >"$out/svident.jsonl"
