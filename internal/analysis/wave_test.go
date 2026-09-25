@@ -149,6 +149,27 @@ func TestWaveformRawAndGap(t *testing.T) {
 	}
 }
 
+// TestWaveformDuplicateGap: дубль кадра через 27 мкс — разрыв, x точки
+// разрыва между отсчётами, ось x не убывает.
+func TestWaveformDuplicateGap(t *testing.T) {
+	t.Parallel()
+	fx := runSeries(t, svtest.Generate(waveStream("MU1", 400, wavePhase),
+		svtest.Defect{Kind: svtest.DefectDuplicate, At: 200}))
+	s := fx.stream(t, "MU1", LANNone)
+	w, err := fx.res.Waveform(context.Background(), WaveQuery{Stream: s, From: sampleAt(190), To: sampleAt(210), Open: fx.open})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w.Samples != 22 || len(w.X) != 23 {
+		t.Fatalf("отсчётов %d, точек %d", w.Samples, len(w.X))
+	}
+	for k := 1; k < len(w.X); k++ {
+		if w.X[k] < w.X[k-1] {
+			t.Fatalf("x убывает в точке %d: %d < %d", k, w.X[k], w.X[k-1])
+		}
+	}
+}
+
 func TestWaveformErrors(t *testing.T) {
 	t.Parallel()
 	fx := runSeries(t, svtest.Generate(waveStream("MU1", 400, wavePhase)))

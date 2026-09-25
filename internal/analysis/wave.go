@@ -171,10 +171,9 @@ func (r *Result) Waveform(ctx context.Context, q WaveQuery) (*Waveform, error) {
 // вставляется точка без значений — линия графика прерывается.
 func (w *Waveform) samples(s *SampleSet, value func(i, c int) float64) {
 	nan := math.NaN()
-	per := s.periodNs()
 	for i := range s.TS {
 		if i > 0 && !s.Continuous(i) {
-			w.X = append(w.X, s.TS[i-1]+int64(per))
+			w.X = append(w.X, gapX(s.TS[i-1], s.TS[i], s.periodNs()))
 			for c := range s.Channels {
 				w.Min[c] = append(w.Min[c], nan)
 				w.Max[c] = append(w.Max[c], nan)
@@ -193,6 +192,16 @@ func (w *Waveform) samples(s *SampleSet, value func(i, c int) float64) {
 		w.SmpCnt = append(w.SmpCnt, int32(s.Cnt[i]))
 		w.Frame = append(w.Frame, s.Frame[i])
 	}
+}
+
+// gapX — x точки разрыва между отсчётами с метками prev и next: через
+// период после prev, но не дальше середины (дубль, пропуск smpCnt без
+// паузы) — x не убывает.
+func gapX(prev, next int64, per float64) int64 {
+	if next <= prev {
+		return prev
+	}
+	return prev + min(int64(per), (next-prev)/2)
 }
 
 // buckets — прореживание min/max по корзинам времени.

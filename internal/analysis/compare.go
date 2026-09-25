@@ -202,7 +202,7 @@ func (c *Comparison) fill(sa, sb *SampleSet, pa, pb []int, px int) {
 		for k, i := range pa {
 			if k > 0 && (pa[k-1] != i-1 || !sa.Continuous(i)) {
 				// Разрыв пар: точка без значений.
-				c.X = append(c.X, sa.TS[pa[k-1]]+int64(sa.periodNs()))
+				c.X = append(c.X, gapX(sa.TS[pa[k-1]], sa.TS[i], sa.periodNs()))
 				for ch := range n {
 					c.Min[ch] = append(c.Min[ch], math.NaN())
 					c.Max[ch] = append(c.Max[ch], math.NaN())
