@@ -162,6 +162,7 @@ func (c *Config) Validate() error {
 	add(nonNegDur("start_artifact", c.StartArtifact))
 	add(positiveDur("jitter_min", c.JitterMin))
 	add(positiveDur("jitter_aggregate", c.JitterAggregate))
+	add(greaterOne("jitter_delay_max_frames", c.JitterDelayMaxFrames))
 	add(positiveDur("phase_warn", c.PhaseWarn))
 	add(positiveDur("phase_error", c.PhaseError))
 	if c.PhaseError < c.PhaseWarn {
@@ -239,6 +240,9 @@ var configDocs = map[string]string{
 	"jitter_min": "TIME_JITTER: |dt − Δt_frame| ≥ max(jitter_min, Δt_frame)\n" +
 		"(эвристика) [02, 3.4], [05, 11.6].",
 	"jitter_aggregate": "TIME_JITTER: агрегация за это время [02, 3.4], [05, 11.6].",
+	"jitter_delay_max_frames": "Задержка кадра без потерь (dt > k·Δt_frame при непрерывном smpCnt,\n" +
+		"не целые секунды, не PUBLISHER_PAUSE) — TIME_JITTER при dt не больше\n" +
+		"этого числа Δt_frame, дольше — STREAM_LOST (эвристика) [PLAN, уточнения п. 7].",
 	"phase_warn": "SMPCNT0_PHASE W: размах φ синхронных потоков или скачок φ больше\n" +
 		"этого значения (эвристика) [02, 3.4], [05, 11.5].",
 	"phase_error":  "SMPCNT0_PHASE E: размах φ больше этого значения (эвристика) [02, 3.4].",

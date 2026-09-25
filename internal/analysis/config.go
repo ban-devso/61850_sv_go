@@ -38,6 +38,11 @@ type Config struct {
 	// за JitterAggregate (эвристика) [02, 3.4], [05, 11.6].
 	JitterMin       time.Duration `yaml:"jitter_min"`
 	JitterAggregate time.Duration `yaml:"jitter_aggregate"`
+	// JitterDelayMaxFrames — предел задержки кадра без потерь: переход
+	// с dt > k·Δt_frame при непрерывном smpCnt (не целые секунды, не
+	// PUBLISHER_PAUSE) — TIME_JITTER, если dt ≤ JitterDelayMaxFrames·Δt_frame,
+	// иначе STREAM_LOST (эвристика) [PLAN, уточнения п. 7].
+	JitterDelayMaxFrames float64 `yaml:"jitter_delay_max_frames"`
 
 	// SMPCNT0_PHASE: W — размах φ синхронных потоков или скачок φ потока
 	// > PhaseWarn; E — размах > PhaseError; скачки ищутся в окне PhaseWindow
@@ -90,6 +95,8 @@ func DefaultConfig() Config {
 
 		JitterMin:       300 * time.Microsecond, // [02, 3.4], [05, 10] (DigSubAnalyzer)
 		JitterAggregate: 5 * time.Second,        // [02, 3.4], [05, 10]
+
+		JitterDelayMaxFrames: 10, // эвристика [PLAN, уточнения п. 7]
 
 		PhaseWarn:   time.Millisecond,      // [02, 3.4]
 		PhaseError:  10 * time.Millisecond, // [02, 3.4]

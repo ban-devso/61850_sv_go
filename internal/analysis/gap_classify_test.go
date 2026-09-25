@@ -406,6 +406,45 @@ func TestGapFrameDelay(t *testing.T) {
 	}
 }
 
+// TestGapFrameDelayLimit: задержка кадра без потерь по счётчику длиннее
+// JitterDelayMaxFrames·Δt_frame (10 по умолчанию) — STREAM_LOST, а не
+// TIME_JITTER [PLAN, уточнения п. 7].
+func TestGapFrameDelayLimit(t *testing.T) {
+	tests := []struct {
+		name string
+		cfg  svtest.StreamConfig
+		dt   int64 // интервал после задержки
+		want Code
+	}{
+		{"4000/1: dt 10·Δt — TIME_JITTER", lreStream(12000), 2_500_000, CodeTimeJitter},
+		{"4000/1: dt 10·Δt + 1 мкс — STREAM_LOST", lreStream(12000), 2_501_000, CodeStreamLost},
+		{"4000/1: dt 0,5 с — STREAM_LOST", lreStream(12000), 500_000_000, CodeStreamLost},
+		{"4000/1: dt 1,005 с — STREAM_LOST", lreStream(12000), 1_005_000_000, CodeStreamLost},
+		{"4800/2: dt 1,3 мс — TIME_JITTER", rateStream(4800, 2, 0, 12000), 1_300_000, CodeTimeJitter},
+		{"4800/2: dt 0,5 с — STREAM_LOST", rateStream(4800, 2, 0, 12000), 500_000_000, CodeStreamLost},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rate := max(tt.cfg.Rate, 4000)
+			frameDt := int64(time.Second) * int64(max(tt.cfg.NoASDU, 1)) / int64(rate)
+			d := time.Duration(tt.dt - frameDt)
+			res := run(t, DefaultConfig(), svtest.Generate(tt.cfg,
+				svtest.Defect{Kind: svtest.DefectPhaseShift, At: 6000, Dur: d}))
+			wantTimeCodes(t, res, tt.want)
+			if tt.want != CodeStreamLost {
+				return
+			}
+			evs := gapEvents(res)
+			if len(evs) != 1 || evs[0].LostByCnt != 0 || evs[0].Seconds != 0 || absInt64(evs[0].Dt-tt.dt) > 1 {
+				t.Fatalf("события разрыва %+v, ожидается STREAM_LOST без потерь по счётчику, dt %d", evs, tt.dt)
+			}
+			if m := &res.Streams[0].Timing; m.Pauses != 1 || m.Jitter != 0 {
+				t.Errorf("метрики %+v: ожидается 1 пауза, 0 джиттера", m)
+			}
+		})
+	}
+}
+
 // TestGapTimeBack: кадр с меткой назад не даёт разрыва и джиттера ни на
 // своём переходе (dt < 0), ни на следующем (dt завышен) [02, 3.4].
 func TestGapTimeBack(t *testing.T) {
@@ -454,7 +493,13 @@ func TestGapRules(t *testing.T) {
 		{"SeqGap 3, smpCnt непрерывен — не разрыв", 1, 2_000_000, 1, true, 3, false, 0, 0, 7, 0},
 		{"SeqGap 8 — STREAM_LOST", 1, 2_000_000, 8, true, 8, false, CodeStreamLost, 7, 7, 0},
 		{"1 с − 4,9 мс — WHOLE_SECOND_SKIP", 1, 995_100_000, 1, false, 0, false, CodeWholeSecondSkip, 0, 3979, 1},
-		{"1 с + 5 мс, smpCnt непрерывен — не разрыв", 1, 1_005_000_000, 1, false, 0, false, 0, 0, 4019, 0},
+		// Дольше 10·Δt_frame при непрерывном smpCnt — не задержка кадра,
+		// а STREAM_LOST [PLAN, уточнения п. 7].
+		{"dt = 10·Δt, smpCnt непрерывен — не разрыв", 1, 2_500_000, 1, false, 0, false, 0, 0, 9, 0},
+		{"dt > 10·Δt, smpCnt непрерывен — STREAM_LOST", 1, 2_500_001, 1, false, 0, false, CodeStreamLost, 0, 9, 0},
+		{"SeqGap 3, dt > 10·Δt, smpCnt непрерывен — STREAM_LOST", 1, 3_000_000, 1, true, 3, false, CodeStreamLost, 0, 11, 0},
+		{"0,5 с, smpCnt непрерывен — STREAM_LOST", 1, 500_000_000, 1, false, 0, false, CodeStreamLost, 0, 1999, 0},
+		{"1 с + 5 мс, smpCnt непрерывен — STREAM_LOST", 1, 1_005_000_000, 1, false, 0, false, CodeStreamLost, 0, 4019, 0},
 		{"1 с + 5 мс, потеря 20 — STREAM_LOST", 1, 1_005_000_000, 21, false, 0, false, CodeStreamLost, 20, 4019, 0},
 		{"1 с, smpCnt 2 → 0 — WHOLE_SECOND_SKIP", 1, 1_000_365_000, 3998, false, 0, false, CodeWholeSecondSkip, -3, 4000, 1},
 		{"1 с, smpCnt 3996 → 0 — WHOLE_SECOND_SKIP", 1, 1_000_448_000, 4, false, 0, false, CodeWholeSecondSkip, 3, 4001, 1},
@@ -464,6 +509,8 @@ func TestGapRules(t *testing.T) {
 		{"noASDU 2: dt > 3·Δt, потеря 2 — STREAM_LOST", 2, 1_600_000, 3, false, 0, false, CodeStreamLost, 2, 4, 0},
 		{"noASDU 2: dt > 3·Δt, smpCnt непрерывен — не разрыв", 2, 1_600_000, 1, false, 0, false, 0, 0, 4, 0},
 		{"noASDU 2: dt = 3·Δt — не пауза", 2, 1_500_000, 1, false, 0, false, 0, 0, 4, 0},
+		{"noASDU 2: dt = 10·Δt, smpCnt непрерывен — не разрыв", 2, 5_000_000, 1, false, 0, false, 0, 0, 18, 0},
+		{"noASDU 2: dt > 10·Δt, smpCnt непрерывен — STREAM_LOST", 2, 5_000_001, 1, false, 0, false, CodeStreamLost, 0, 18, 0},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

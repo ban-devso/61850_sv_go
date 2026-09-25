@@ -51,6 +51,10 @@ func TestParseConfig(t *testing.T) {
 		{name: "rate_mismatch вне [0, 1]", yaml: "rate_mismatch: -0.1\n", wantErr: "rate_mismatch: -0.1 вне [0, 1]"},
 		{name: "NaN", yaml: "rate_mismatch: .nan\n", wantErr: "rate_mismatch: NaN вне [0, 1]"},
 		{name: "k ≤ 1", yaml: "stream_lost_kn: 1\n", wantErr: "stream_lost_kn: 1 должно быть больше 1"},
+		{
+			name: "предел задержки ≤ 1", yaml: "jitter_delay_max_frames: 0.5\n",
+			wantErr: "jitter_delay_max_frames: 0.5 должно быть больше 1",
+		},
 		{name: "E меньше W", yaml: "phase_warn: 5ms\nphase_error: 2ms\n", wantErr: "phase_error: 2ms меньше phase_warn 5ms"},
 		{name: "целое меньше минимума", yaml: "warmup_max_asdu: 1\n", wantErr: "warmup_max_asdu: 1 меньше 2"},
 		{
@@ -92,6 +96,7 @@ func TestParseConfigFull(t *testing.T) {
 	c.PhaseWarn, c.PhaseError, c.PhaseWindow, c.MaxEvents = 2*time.Millisecond, 20*time.Millisecond, 2*time.Second, 500
 	c.SmpCntRestartMax, c.PhasePeriodTol = 20*time.Millisecond, 30*time.Microsecond
 	c.PhaseWindowMinShare, c.PRPPairWindow = 0.7, 3*time.Millisecond
+	c.JitterDelayMaxFrames = 12
 	data := FormatConfig(&c)
 	got, err := ParseConfig(data)
 	if err != nil {

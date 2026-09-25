@@ -74,10 +74,11 @@ func isTimeGap(cfg *Config, rate int, tr *frameTransition) bool {
 //     «не видит» паузу: lostByTime − lostByCnt = N·частота с допуском
 //     WholeSecondTol·частота + noASDU, то есть smpCnt формально непрерывен
 //     и расходится со временем ровно на N секунд [05, 11.3];
-//     - задержка кадра без потерь: smpCnt непрерывен (lostByCnt = 0) —
-//     не разрыв, а джиттер [PLAN, уточнения п. 7]: pause сбрасывается,
-//     переход идёт в TIME_JITTER и в гистограмму интервалов (timing.go)
-//     как обычный интервал;
+//     - задержка кадра без потерь: smpCnt непрерывен (lostByCnt = 0)
+//     и dt ≤ JitterDelayMaxFrames·Δt_frame — не разрыв, а джиттер [PLAN,
+//     уточнения п. 7]: pause сбрасывается, переход идёт в TIME_JITTER
+//     и в гистограмму интервалов (timing.go) как обычный интервал;
+//     более длинная пауза при непрерывном smpCnt — STREAM_LOST;
 //     - иначе STREAM_LOST.
 //  3. Без паузы — SMPCNT_GAP при шаге счётчика вперёд 1 < CntStep <
 //     частота/2; шаги назад и дубли — группа «счётчик».
@@ -108,7 +109,7 @@ func classifyGap(cfg *Config, rate int, tr *frameTransition) gapClass {
 		g.code = CodePublisherPause
 	case g.pause && g.whole && cntBlind(cfg, rate, tr.NoASDU, &g):
 		g.code = CodeWholeSecondSkip
-	case g.pause && g.lostByCnt == 0:
+	case g.pause && g.lostByCnt == 0 && frameDelay(cfg, rate, tr):
 		g.pause, g.whole, g.seconds = false, false, 0
 	case g.pause:
 		g.code = CodeStreamLost
@@ -117,6 +118,14 @@ func classifyGap(cfg *Config, rate int, tr *frameTransition) gapClass {
 	default:
 	}
 	return g
+}
+
+// frameDelay сообщает, что dt перехода не больше JitterDelayMaxFrames·Δt_frame
+// — предел задержки кадра без потерь [PLAN, уточнения п. 7]; сравнение, как
+// в isTimeGap, без округления Δt_frame.
+func frameDelay(cfg *Config, rate int, tr *frameTransition) bool {
+	n := max(tr.NoASDU, 1)
+	return float64(tr.Dt)*float64(rate) <= cfg.JitterDelayMaxFrames*float64(n)*1e9
 }
 
 // wholeSeconds возвращает ближайшее целое число секунд N ≥ 1 к dt и признак

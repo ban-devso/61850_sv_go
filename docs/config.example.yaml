@@ -50,6 +50,11 @@ jitter_min: "300us"
 # TIME_JITTER: агрегация за это время [02, 3.4], [05, 11.6].
 jitter_aggregate: "5s"
 
+# Задержка кадра без потерь (dt > k·Δt_frame при непрерывном smpCnt,
+# не целые секунды, не PUBLISHER_PAUSE) — TIME_JITTER при dt не больше
+# этого числа Δt_frame, дольше — STREAM_LOST (эвристика) [PLAN, уточнения п. 7].
+jitter_delay_max_frames: 10
+
 # SMPCNT0_PHASE W: размах φ синхронных потоков или скачок φ больше
 # этого значения (эвристика) [02, 3.4], [05, 11.5].
 phase_warn: "1ms"
