@@ -31,14 +31,17 @@ const usageText = `svanalyzer — анализатор дампов SV-пото�
 
 Команды:
   dump     построчный разбор кадров SV (JSON Lines):
-           dump <файл> [--limit N] [--svid ID]
+           dump <файл> [--limit N] [--svid ID] [--prp0]
   analyze  анализ дампа (файлы одного захвата: eth0, eth1, prp0), JSON:
            analyze <файл>... [--json out.json] [--csv events.csv]
+           [--xlsx | --xlsx-path report.xlsx]
            [--tz Europe/Moscow|Local|UTC] [--config cfg.yaml]
            [--print-config]
   serve    локальный web-интерфейс на 127.0.0.1, открывает браузер:
            serve [--addr 127.0.0.1:0] [--no-browser] [--tz Europe/Moscow]
-           [--config cfg.yaml]
+           [--config cfg.yaml] [--no-temp-copy]
+
+Подробно о флагах: svanalyzer <команда> -h
   version  версия сборки
 `
 
