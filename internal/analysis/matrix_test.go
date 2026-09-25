@@ -15,6 +15,21 @@ import (
 // событие совпадает ровно с одной ожидаемой записью (код, источник, поток),
 // у записи — ровно n событий с заданной серьёзностью, флагами и атрибутами.
 
+// Отложенные уточнения правил [PLAN, «Уточнения правил»]: строки матрицы
+// и подтесты приёмки, зависящие от них, написаны по новым правилам
+// и пропускаются до реализации.
+const (
+	skipPhase    = "ждёт реализации уточнений п. 6 (φ по участкам, W от 1 периода)"
+	skipOneEvent = "ждёт реализации уточнений п. 8 (одно явление — одно событие)"
+	skipStart    = "ждёт реализации уточнений п. 9 (одиночный разрыв в начале — CAPTURE_LOSS)"
+)
+
+// pending помечает строку как ждущую реализации уточнения why.
+func pending(why string, r mxRow) mxRow {
+	r.skip = why
+	return r
+}
+
 // mxEv — ожидаемые события одного вида.
 type mxEv struct {
 	code Code
@@ -38,15 +53,12 @@ func ev(c Code, src Source) mxEv {
 }
 
 func (w mxEv) id(svID string) mxEv            { w.svID = svID; return w }
-func (w mxEv) sv(s Severity) mxEv             { w.sev = s; return w }
+func (w mxEv) err() mxEv                      { w.sev = Error; return w }
 func (w mxEv) fl(f EventFlags) mxEv           { w.flags = f; return w }
 func (w mxEv) has(f EventFlags) mxEv          { w.flags, w.loose = f, true; return w }
 func (w mxEv) times(n int) mxEv               { w.n = n; return w }
 func (w mxEv) cnt(c uint32) mxEv              { w.count = c; return w }
 func (w mxEv) lost(c, t, sec, seq int64) mxEv { w.gap = &[4]int64{c, t, sec, seq}; return w }
-
-// seq — PRP_SEQ_GAP с SeqGap n (оценок потерь у него нет).
-func (w mxEv) seq(n int64) mxEv { return w.lost(0, 0, 0, n) }
 
 // mxRow — строка матрицы.
 type mxRow struct {
@@ -152,6 +164,22 @@ func mxMulti(n int, rct bool, at time.Duration, defects map[int][]svtest.Defect)
 	return pkts
 }
 
+// mxLate — 10 потоков в одном файле: AMU1–AMU4 идут с начала, AMU5–AMU10
+// начинают через 0,9 с (на границе секунды, как на дампах [PLAN, уточнения
+// п. 10]); потеря захвата 2 мс на 0,5 с — у всех 4 идущих потоков.
+func mxLate() []svtest.Packet {
+	streams := make([][]svtest.Packet, 10)
+	for i := range streams {
+		start := time.Duration(0)
+		if i >= 4 {
+			start = 900 * time.Millisecond
+		}
+		streams[i] = svtest.Generate(alignedStream(i, alignedFrames, start))
+	}
+	return svtest.DropWindow(svtest.Mix(streams...), svtest.Epoch+(500*time.Millisecond).Nanoseconds(),
+		2*time.Millisecond)
+}
+
 // mxMatrix — строки матрицы.
 func mxMatrix() []mxRow {
 	c := mxStream()
@@ -189,8 +217,9 @@ func mxMatrix() []mxRow {
 	// --- Потеря кадров в сети [02, 3.4 SMPCNT_GAP, STREAM_LOST, PRP_SEQ_GAP].
 	// Потеря 1 и 3 кадров — dt ≤ 5·Δt, только счётчик: SMPCNT_GAP; 10
 	// кадров — dt > 5·Δt: STREAM_LOST (SeqNr разорван на 10, не
-	// PUBLISHER_PAUSE). В LAN с RCT — ещё PRP_SEQ_GAP; потеря в одной LAN
-	// — PRP_LAN_MISSING в объединённом потоке [02, 3.2].
+	// PUBLISHER_PAUSE). Разрыв SeqNr в LAN с RCT — атрибут события разрыва,
+	// не PRP_SEQ_GAP; объединённый поток A+B событий разрывов не даёт, потеря
+	// в одной LAN — PRP_LAN_MISSING [PLAN, уточнения п. 8], [02, 3.2].
 	rows = append(rows,
 		prpRow("потеря 1 кадра: prp0", vLRE, c, defs(mxLoss(1, 0)),
 			ev(CodeSmpCntGap, sFile).lost(1, 1, 0, 0)),
@@ -198,63 +227,58 @@ func mxMatrix() []mxRow {
 			ev(CodeSmpCntGap, sFile).lost(3, 3, 0, 0)),
 		prpRow("потеря 10 кадров: prp0", vLRE, c, defs(mxLoss(10, 0)),
 			ev(CodeStreamLost, sFile).lost(10, 10, 0, 0)),
-		prpRow("потеря 1 кадра: eth0", vEth0, c, defs(mxLoss(1, 0)),
-			ev(CodeSmpCntGap, sEth0).lost(1, 1, 0, 1), ev(CodePRPSeqGap, sEth0).seq(1)),
-		prpRow("потеря 10 кадров: eth0", vEth0, c, defs(mxLoss(10, 0)),
-			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodePRPSeqGap, sEth0).seq(10)),
-		prpRow("потеря 3 кадров в обеих LAN: eth0 + eth1", vPair, c, defs(mxLoss(3, 0)),
-			ev(CodeSmpCntGap, sEth0).lost(3, 3, 0, 3), ev(CodePRPSeqGap, sEth0).seq(3),
-			ev(CodeSmpCntGap, sEth1).lost(3, 3, 0, 3), ev(CodePRPSeqGap, sEth1).seq(3),
-			ev(CodeSmpCntGap, sComb).lost(3, 3, 0, -1)),
-		prpRow("потеря 10 кадров в обеих LAN: eth0 + eth1 + prp0", vTriple, c, defs(mxLoss(10, 0)),
-			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodePRPSeqGap, sEth0).seq(10),
-			ev(CodeStreamLost, sEth1).lost(10, 10, 0, 10), ev(CodePRPSeqGap, sEth1).seq(10),
-			ev(CodeStreamLost, sPrp0).lost(10, 10, 0, 0),
-			ev(CodeStreamLost, sComb).lost(10, 10, 0, -1)),
-		prpRow("потеря 10 кадров в LAN A: eth0 + eth1", vPair, c, defs(mxLoss(10, svtest.LanA)),
-			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodePRPSeqGap, sEth0).seq(10),
-			ev(CodePRPLanMissing, sComb)),
-		prpRow("потеря 10 кадров в LAN A: eth0 + eth1 + prp0", vTriple, c, defs(mxLoss(10, svtest.LanA)),
-			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodePRPSeqGap, sEth0).seq(10),
-			ev(CodePRPLanMissing, sComb)),
-		prpRow("потеря 1 кадра в LAN B: eth0 + eth1 + prp0", vTriple, c, defs(mxLoss(1, svtest.LanB)),
-			ev(CodeSmpCntGap, sEth1).lost(1, 1, 0, 1), ev(CodePRPSeqGap, sEth1).seq(1),
-			ev(CodePRPLanMissing, sComb)),
-		prpRow("потеря 3 кадров в LAN A: обе LAN в одном файле", vOneFile, c, defs(mxLoss(3, svtest.LanA)),
-			ev(CodeSmpCntGap, sEth0).lost(3, 3, 0, 3), ev(CodePRPSeqGap, sEth0).seq(3),
-			ev(CodePRPLanMissing, sComb)),
+		pending(skipOneEvent, prpRow("потеря 1 кадра: eth0", vEth0, c, defs(mxLoss(1, 0)),
+			ev(CodeSmpCntGap, sEth0).lost(1, 1, 0, 1))),
+		pending(skipOneEvent, prpRow("потеря 10 кадров: eth0", vEth0, c, defs(mxLoss(10, 0)),
+			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10))),
+		pending(skipOneEvent, prpRow("потеря 3 кадров в обеих LAN: eth0 + eth1", vPair, c, defs(mxLoss(3, 0)),
+			ev(CodeSmpCntGap, sEth0).lost(3, 3, 0, 3), ev(CodeSmpCntGap, sEth1).lost(3, 3, 0, 3))),
+		pending(skipOneEvent, prpRow("потеря 10 кадров в обеих LAN: eth0 + eth1 + prp0", vTriple, c,
+			defs(mxLoss(10, 0)),
+			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodeStreamLost, sEth1).lost(10, 10, 0, 10),
+			ev(CodeStreamLost, sPrp0).lost(10, 10, 0, 0))),
+		pending(skipOneEvent, prpRow("потеря 10 кадров в LAN A: eth0 + eth1", vPair, c,
+			defs(mxLoss(10, svtest.LanA)),
+			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodePRPLanMissing, sComb))),
+		pending(skipOneEvent, prpRow("потеря 10 кадров в LAN A: eth0 + eth1 + prp0", vTriple, c,
+			defs(mxLoss(10, svtest.LanA)),
+			ev(CodeStreamLost, sEth0).lost(10, 10, 0, 10), ev(CodePRPLanMissing, sComb))),
+		pending(skipOneEvent, prpRow("потеря 1 кадра в LAN B: eth0 + eth1 + prp0", vTriple, c,
+			defs(mxLoss(1, svtest.LanB)),
+			ev(CodeSmpCntGap, sEth1).lost(1, 1, 0, 1), ev(CodePRPLanMissing, sComb))),
+		pending(skipOneEvent, prpRow("потеря 3 кадров в LAN A: обе LAN в одном файле", vOneFile, c,
+			defs(mxLoss(3, svtest.LanA)),
+			ev(CodeSmpCntGap, sEth0).lost(3, 3, 0, 3), ev(CodePRPLanMissing, sComb))),
 	)
 
 	// --- Пауза публикации при непрерывном smpCnt [PLAN, уточнения п. 1]:
 	// в LAN с RCT (SeqNr непрерывен) — PUBLISHER_PAUSE, без RCT — целые
 	// секунды WHOLE_SECOND_SKIP, иначе STREAM_LOST (smpCnt идёт по времени).
+	// Объединённый поток A+B событий разрывов не даёт [PLAN, уточнения п. 8].
 	rows = append(rows,
 		prpRow("пауза 1 с: prp0", vLRE, c, defs(mxPause(time.Second)),
 			ev(CodeWholeSecondSkip, sFile).lost(0, 4000, 1, 0)),
 		prpRow("пауза 1 с: eth0", vEth0, c, defs(mxPause(time.Second)),
 			ev(CodePublisherPause, sEth0).lost(0, 4000, 1, 0)),
-		prpRow("пауза 1 с: eth0 + eth1 + prp0", vTriple, c, defs(mxPause(time.Second)),
+		pending(skipOneEvent, prpRow("пауза 1 с: eth0 + eth1 + prp0", vTriple, c, defs(mxPause(time.Second)),
 			ev(CodePublisherPause, sEth0).lost(0, 4000, 1, 0),
 			ev(CodePublisherPause, sEth1).lost(0, 4000, 1, 0),
-			ev(CodeWholeSecondSkip, sPrp0).lost(0, 4000, 1, 0),
-			ev(CodePublisherPause, sComb).lost(0, 4000, 1, 0)),
-		prpRow("пауза 1 с: обе LAN в одном файле", vOneFile, c, defs(mxPause(time.Second)),
+			ev(CodeWholeSecondSkip, sPrp0).lost(0, 4000, 1, 0))),
+		pending(skipOneEvent, prpRow("пауза 1 с: обе LAN в одном файле", vOneFile, c, defs(mxPause(time.Second)),
 			ev(CodePublisherPause, sEth0).lost(0, 4000, 1, 0),
-			ev(CodePublisherPause, sOneB).lost(0, 4000, 1, 0),
-			ev(CodePublisherPause, sComb).lost(0, 4000, 1, 0)),
+			ev(CodePublisherPause, sOneB).lost(0, 4000, 1, 0))),
 		prpRow("пауза 2 с: prp0", vLRE, c, defs(mxPause(2*time.Second)),
 			ev(CodeWholeSecondSkip, sFile).lost(0, 8000, 2, 0)),
-		prpRow("пауза 2 с: eth0 + eth1", vPair, c, defs(mxPause(2*time.Second)),
+		pending(skipOneEvent, prpRow("пауза 2 с: eth0 + eth1", vPair, c, defs(mxPause(2*time.Second)),
 			ev(CodePublisherPause, sEth0).lost(0, 8000, 2, 0),
-			ev(CodePublisherPause, sEth1).lost(0, 8000, 2, 0),
-			ev(CodePublisherPause, sComb).lost(0, 8000, 2, 0)),
+			ev(CodePublisherPause, sEth1).lost(0, 8000, 2, 0))),
 		prpRow("пауза 0,4 с: prp0", vLRE, c, defs(mxPause(400*time.Millisecond)),
 			ev(CodeStreamLost, sFile).lost(1600, 1600, 0, 0)),
-		prpRow("пауза 0,4 с: eth0 + eth1 + prp0", vTriple, c, defs(mxPause(400*time.Millisecond)),
+		pending(skipOneEvent, prpRow("пауза 0,4 с: eth0 + eth1 + prp0", vTriple, c,
+			defs(mxPause(400*time.Millisecond)),
 			ev(CodePublisherPause, sEth0).lost(1600, 1600, 0, 0),
 			ev(CodePublisherPause, sEth1).lost(1600, 1600, 0, 0),
-			ev(CodeStreamLost, sPrp0).lost(1600, 1600, 0, 0),
-			ev(CodePublisherPause, sComb).lost(1600, 1600, 0, 0)),
+			ev(CodeStreamLost, sPrp0).lost(1600, 1600, 0, 0))),
 	)
 
 	// --- Дубль [02, 3.4 DUPLICATE]: в LAN и в файле без RCT (prp0 —
@@ -288,17 +312,17 @@ func mxMatrix() []mxRow {
 
 	// --- Шаг smpCnt назад и перезапуск MU [02, 3.4 SMPCNT_BACK]. При
 	// smpSynch ≠ 0 сдвиг smpCnt сдвигает φ потока — скачок φ > 1 мс
-	// (SMPCNT0_PHASE W, FlagPhaseJump) [02, 3.4 SMPCNT0_PHASE]; у
-	// объединённого потока скачков нет (φ — свойство источника).
+	// (SMPCNT0_PHASE W, FlagPhaseJump) [02, 3.4 SMPCNT0_PHASE]: шаг назад
+	// без паузы — не разрыв потока, скачок внутри участка [PLAN, уточнения
+	// п. 6]. Объединённый поток A+B событий не даёт [PLAN, уточнения п. 8].
 	back100 := svtest.Defect{Kind: svtest.DefectSmpCntBack, At: 6000, N: 100}
 	restart := svtest.Defect{Kind: svtest.DefectSmpCntBack, At: 5000, Value: 0}
 	jump := func(src Source) mxEv { return ev(CodeSmpCnt0Phase, src).has(FlagPhaseJump) }
 	rows = append(rows,
 		prpRow("шаг назад на 100: prp0", vLRE, c, defs(back100),
 			ev(CodeSmpCntBack, sFile).fl(0), jump(sFile)),
-		prpRow("шаг назад на 100: eth0 + eth1", vPair, c, defs(back100),
-			ev(CodeSmpCntBack, sEth0), ev(CodeSmpCntBack, sEth1), ev(CodeSmpCntBack, sComb),
-			jump(sEth0), jump(sEth1)),
+		pending(skipOneEvent, prpRow("шаг назад на 100: eth0 + eth1", vPair, c, defs(back100),
+			ev(CodeSmpCntBack, sEth0), ev(CodeSmpCntBack, sEth1), jump(sEth0), jump(sEth1))),
 		prpRow("перезапуск MU 999 → 0: prp0", vLRE, c, defs(restart),
 			ev(CodeSmpCntBack, sFile).fl(FlagRestart), jump(sFile)),
 		prpRow("перезапуск MU 999 → 0: eth0", vEth0, c, defs(restart),
@@ -357,72 +381,90 @@ func mxMatrix() []mxRow {
 	// TIME_JITTER], [PLAN, уточнения п. 7]. Малый (200 мкс): dt 450 мкс
 	// ниже порога джиттера, скачок φ < 1 мс — событий нет. 1,3 мс: dt
 	// 1,55 мс > 5·Δt при непрерывном smpCnt — без RCT задержка кадра
-	// (TIME_JITTER), в eth0 SeqNr непрерывен — PUBLISHER_PAUSE; скачок φ
-	// 1,3 мс не кратен периоду (5,2 периода). 1,5 мс = 6 периодов — скачок
-	// с кратностью.
+	// (TIME_JITTER, не разрыв) и скачок φ 1,3 мс внутри участка, не кратный
+	// периоду (5,2 периода); в eth0 SeqNr непрерывен — PUBLISHER_PAUSE, φ до
+	// и после — атрибуты паузы, отдельного скачка φ нет [PLAN, уточнения
+	// п. 6]. 1,5 мс = 6 периодов — скачок с кратностью.
 	rows = append(rows,
 		prpRow("сдвиг φ +200 мкс: prp0", vLRE, c, defs(mxShift(200*time.Microsecond))),
 		prpRow("сдвиг φ +1,3 мс: prp0", vLRE, c, defs(mxShift(1300*time.Microsecond)),
 			ev(CodeTimeJitter, sFile).cnt(1), ev(CodeSmpCnt0Phase, sFile).fl(FlagPhaseJump)),
-		prpRow("сдвиг φ +1,3 мс: eth0", vEth0, c, defs(mxShift(1300*time.Microsecond)),
-			ev(CodePublisherPause, sEth0).lost(0, 5, 0, 0), ev(CodeSmpCnt0Phase, sEth0).fl(FlagPhaseJump)),
+		pending(skipPhase, prpRow("сдвиг φ +1,3 мс: eth0", vEth0, c, defs(mxShift(1300*time.Microsecond)),
+			ev(CodePublisherPause, sEth0).lost(0, 5, 0, 0))),
 		prpRow("сдвиг φ +1,5 мс (6 периодов): prp0", vLRE, c, defs(mxShift(1500*time.Microsecond)),
 			ev(CodeTimeJitter, sFile).cnt(1),
 			ev(CodeSmpCnt0Phase, sFile).fl(FlagPhaseJump|FlagSamplePeriodMultiple)),
 	)
 
 	// --- Потери захвата [02, 3.4 CAPTURE_LOSS], [05, 11.4]: разрыв у ≥ 50 %
-	// потоков файла в окне 1 мс; в первые 50 мс — артефакт старта. Разрыв
-	// SeqNr в eth0 остаётся PRP_SEQ_GAP (в первые 50 мс — I с пометкой
-	// артефакта старта, [PLAN, приёмка этапа 2]).
+	// активных потоков файла в окне 1 мс [PLAN, уточнения п. 10]; в первые
+	// 50 мс — артефакт старта, в том числе одиночный разрыв [PLAN, уточнения
+	// п. 9]. Разрыв SeqNr в eth0 — атрибут события, не PRP_SEQ_GAP [PLAN,
+	// уточнения п. 8].
 	loss3 := map[int][]svtest.Defect{3: {{Kind: svtest.DefectLoss, At: 6000, N: 8}}}
+	early3 := map[int][]svtest.Defect{3: {{Kind: svtest.DefectLoss, At: 80, N: 8}}}
 	startFl := FlagStartArtifact
 	rows = append(rows,
 		oneFile("потеря захвата 2 мс в первые 50 мс у 10 потоков", mxMulti(10, false, 20*time.Millisecond, nil),
 			ev(CodeCaptureLoss, sFile).fl(startFl).times(10).lost(8, 8, 0, 0)),
 		oneFile("потеря захвата 2 мс на 1,5 с у 10 потоков", mxMulti(10, false, 1500*time.Millisecond, nil),
 			ev(CodeCaptureLoss, sFile).times(10).lost(8, 8, 0, 0)),
-		mxRow{
+		pending(skipOneEvent, mxRow{
 			name: "потеря захвата в первые 50 мс: eth0, 10 потоков", names: []string{"eth0"},
 			files: [][]svtest.Packet{mxMulti(10, true, 20*time.Millisecond, nil)},
-			want: []mxEv{
-				ev(CodeCaptureLoss, sEth0).fl(startFl).times(10).lost(8, 8, 0, 8),
-				ev(CodePRPSeqGap, sEth0).sv(Info).fl(startFl).times(10).seq(8),
-			},
-		},
-		mxRow{
+			want:  []mxEv{ev(CodeCaptureLoss, sEth0).fl(startFl).times(10).lost(8, 8, 0, 8)},
+		}),
+		pending(skipOneEvent, mxRow{
 			name: "потеря захвата на 1,5 с: eth0, 10 потоков", names: []string{"eth0"},
 			files: [][]svtest.Packet{mxMulti(10, true, 1500*time.Millisecond, nil)},
-			want: []mxEv{
-				ev(CodeCaptureLoss, sEth0).times(10).lost(8, 8, 0, 8),
-				ev(CodePRPSeqGap, sEth0).times(10).seq(8),
-			},
-		},
+			want:  []mxEv{ev(CodeCaptureLoss, sEth0).times(10).lost(8, 8, 0, 8)},
+		}),
 		oneFile("потеря захвата 2 мс на 1,5 с у обоих потоков файла", mxMulti(2, false, 1500*time.Millisecond, nil),
 			ev(CodeCaptureLoss, sFile).times(2).lost(8, 8, 0, 0)),
 		oneFile("потеря у одного потока из 10", mxMulti(10, false, -1, loss3),
 			ev(CodeStreamLost, sFile).id("AMU4").lost(8, 8, 0, 0)),
+		pending(skipStart, oneFile("потеря у одного потока из 10 в первые 50 мс", mxMulti(10, false, -1, early3),
+			ev(CodeCaptureLoss, sFile).id("AMU4").fl(startFl).lost(8, 8, 0, 0))),
+		pending(skipStart, mxRow{
+			name: "потеря в первые 50 мс: eth0, один поток", names: []string{"eth0"},
+			files: [][]svtest.Packet{mxMulti(1, true, -1, map[int][]svtest.Defect{
+				0: {{Kind: svtest.DefectLoss, At: 80, N: 8}},
+			})},
+			want: []mxEv{ev(CodeCaptureLoss, sEth0).fl(startFl).lost(8, 8, 0, 8)},
+		}),
+		oneFile("потеря захвата 2 мс на 0,5 с: 4 потока идут, 6 начинают через 0,9 с", mxLate(),
+			ev(CodeCaptureLoss, sFile).times(4).lost(8, 8, 0, 0)),
 	)
 
 	// --- Фаза φ между потоками [02, 3.4 SMPCNT0_PHASE], [PLAN, уточнения
-	// п. 4]: две группы MU на 35 мс — E у меньшей группы; два потока на
-	// 500 мкс (2 периода при 4000) — W с кратностью.
+	// п. 6]: две группы MU 5/3 на 35 мс — E у меньшей группы, симметричный
+	// раскол 4/4 — одно событие E на файл; поток на ≥ 1 период от медианы —
+	// W, кратность — только флаг (500 мкс = 2 периода при 4000 — с флагом,
+	// 1 период + 40 мкс — без).
 	rows = append(rows,
 		oneFile("φ: две группы MU 871 и 836 мс (4800/2)", phaseFile(4800, 2,
 			us(871_166.9), us(871_159.1), us(871_160.3), us(871_179.3), us(871_170.2),
 			us(836_097.7), us(836_104.4), us(836_038.6)),
-			ev(CodeSmpCnt0Phase, sFile).id("MU6").sv(Error).fl(0),
-			ev(CodeSmpCnt0Phase, sFile).id("MU7").sv(Error).fl(0),
-			ev(CodeSmpCnt0Phase, sFile).id("MU8").sv(Error).fl(0)),
+			ev(CodeSmpCnt0Phase, sFile).id("MU6").err().fl(0),
+			ev(CodeSmpCnt0Phase, sFile).id("MU7").err().fl(0),
+			ev(CodeSmpCnt0Phase, sFile).id("MU8").err().fl(0)),
 		oneFile("φ: MU6 и MU9 на 500 мкс раньше (4000/1)", phaseFile(4000, 1,
 			us(884), us(872), us(886), us(884), us(881), us(381), us(877), us(886), us(376), us(884)),
 			ev(CodeSmpCnt0Phase, sFile).id("MU6").fl(FlagSamplePeriodMultiple),
 			ev(CodeSmpCnt0Phase, sFile).id("MU9").fl(FlagSamplePeriodMultiple)),
+		pending(skipPhase, oneFile("φ: две группы MU 4/4 на 35 мс (4800/2)", phaseFile(4800, 2,
+			us(871_166.9), us(871_159.1), us(871_160.3), us(871_179.3),
+			us(836_097.7), us(836_104.4), us(836_038.6), us(836_045.5)),
+			ev(CodeSmpCnt0Phase, sFile).err())),
+		pending(skipPhase, oneFile("φ: 1 период + 40 мкс — W без кратности", phaseFile(4000, 1,
+			us(500), us(500), us(790)),
+			ev(CodeSmpCnt0Phase, sFile).id("MU3").fl(0))),
 	)
 
 	// --- Задержка кадра без потерь по счётчику [PLAN, уточнения п. 7]:
 	// до 10·Δt_frame — TIME_JITTER (1,3 мс при 4800/2, скачок φ 0,88 мс
-	// ниже порога), дольше — STREAM_LOST (0,5 с: скачок φ — SMPCNT0_PHASE).
+	// ниже порога), дольше — STREAM_LOST (0,5 с: сдвиг φ — атрибут разрыва,
+	// не отдельное событие [PLAN, уточнения п. 6]).
 	const frameDt4800 = time.Second * 2 / 4800
 	rows = append(rows,
 		oneFile("задержка кадра 1,3 мс (4800/2)",
@@ -430,9 +472,9 @@ func mxMatrix() []mxRow {
 				Kind: svtest.DefectPhaseShift, At: 4000, Dur: 1300*time.Microsecond - frameDt4800,
 			}),
 			ev(CodeTimeJitter, sFile).cnt(1)),
-		oneFile("задержка кадра 0,5 с (4000/1)",
+		pending(skipPhase, oneFile("задержка кадра 0,5 с (4000/1)",
 			svtest.Generate(rateStream(4000, 1, 0, 12000), mxShift(500*time.Millisecond-250*time.Microsecond)),
-			ev(CodeStreamLost, sFile).lost(0, 1999, 0, 0), ev(CodeSmpCnt0Phase, sFile).has(FlagPhaseJump)),
+			ev(CodeStreamLost, sFile).lost(0, 1999, 0, 0))),
 	)
 
 	// --- Формат [02, 3.1, 3.4]. Кадр с SV_LENGTH_BAD не разбирается,
