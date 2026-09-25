@@ -140,6 +140,7 @@ func (r *Reader) readSHB(first bool) error {
 		return bad(fmt.Sprintf("версия pcapng %d", major))
 	}
 	r.ifaces = r.ifaces[:0]
+	r.sections++
 	return nil
 }
 

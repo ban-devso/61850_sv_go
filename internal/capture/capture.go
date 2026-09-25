@@ -67,7 +67,20 @@ type Frame struct {
 	Iface int
 	// Source — индекс источника при слиянии (Merger), иначе 0.
 	Source int
+	// Offset — смещение записи кадра в файле: заголовка записи pcap или
+	// начала блока pcapng (для OpenAt).
+	Offset int64
 }
+
+// Position — позиция кадра в файле: смещение записи и номер кадра.
+// С неё OpenAt начинает чтение.
+type Position struct {
+	Offset int64
+	Num    uint64
+}
+
+// Position возвращает позицию кадра для OpenAt.
+func (f *Frame) Position() Position { return Position{Offset: f.Offset, Num: f.Num} }
 
 // Stats — счётчики чтения.
 type Stats struct {

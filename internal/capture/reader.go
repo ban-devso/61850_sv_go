@@ -62,6 +62,10 @@ type Reader struct {
 	num    uint64 // номер последней прочитанной записи кадра
 	lastTS int64
 	stats  Stats
+	// base — смещение в файле, с которого читает cnt (OpenAt), иначе 0.
+	base int64
+	// sections — прочитано секций pcapng (SHB).
+	sections int
 }
 
 // NewReader определяет формат по magic и читает заголовок файла.
@@ -131,6 +135,7 @@ func (r *Reader) Next(f *Frame) error {
 			ok  bool
 			err error
 		)
+		off := r.pos()
 		if r.pcapng {
 			ok, err = r.nextNg(f)
 		} else {
@@ -143,6 +148,7 @@ func (r *Reader) Next(f *Frame) error {
 		if !ok {
 			continue
 		}
+		f.Offset = off
 		r.stats.Frames++
 		if f.TS < r.lastTS {
 			r.stats.Backwards++
@@ -155,9 +161,17 @@ func (r *Reader) Next(f *Frame) error {
 // Stats возвращает счётчики чтения.
 func (r *Reader) Stats() Stats {
 	s := r.stats
-	s.BytesRead = r.cnt.n - int64(r.br.Buffered()) + int64(r.pending)
+	s.BytesRead = r.consumed()
 	return s
 }
+
+// consumed — байт, отданных читателем с начала чтения (с base).
+func (r *Reader) consumed() int64 {
+	return r.cnt.n - int64(r.br.Buffered()) + int64(r.pending)
+}
+
+// pos — смещение в файле следующей записи или блока.
+func (r *Reader) pos() int64 { return r.base + r.consumed() }
 
 // nextPcap читает запись pcap; ok = false — кадр пропущен (не Ethernet).
 func (r *Reader) nextPcap(f *Frame) (ok bool, err error) {
