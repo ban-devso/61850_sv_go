@@ -149,8 +149,9 @@ type frameObs struct {
 	HasRCT    bool
 	LSDUOK    bool // LSDUsize RCT верный
 	Simulate  bool
-	// Back — метка кадра меньше предыдущей метки файла (CAPTURE_TIME_BACK):
-	// отрицательный dt другим детекторам не использовать [02, 3.4].
+	// Back — метка кадра меньше предыдущей метки файла (CAPTURE_TIME_BACK)
+	// или предыдущего кадра потока: отрицательный dt и завышенный dt
+	// следующего перехода другим детекторам не использовать [02, 3.4].
 	Back bool
 
 	// first и nValid — положение ASDU кадра в буфере прогрева.
@@ -564,6 +565,11 @@ func (s *stream) transition(fr *frameObs, asdus []asduObs) frameTransition {
 	p := &s.prevFrame
 	tr.Prev, tr.PrevASDU = p, &s.prevASDU
 	tr.Dt = fr.TS - p.TS
+	if tr.Dt < 0 {
+		// Метка назад в потоке без отката метки файла: копия другой LAN
+		// того же файла идёт следом за откатившейся копией.
+		fr.Back = true
+	}
 	tr.CntStep = modStep(int(asdus[0].SmpCnt), int(s.prevASDU.SmpCnt), s.rate)
 	if p.HasRCT && fr.HasRCT && p.File == fr.File && p.LAN == fr.LAN {
 		tr.HasSeq = true

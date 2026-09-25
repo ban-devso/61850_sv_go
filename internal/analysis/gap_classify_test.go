@@ -460,6 +460,24 @@ func TestGapTimeBack(t *testing.T) {
 			}
 		})
 	}
+	// Обе LAN в одном файле: метка назад у копий A и B кадра 6000. Метка
+	// файла откатывается только на копии A; копия B идёт следом с той же
+	// меткой, но в потоке LAN B её dt < 0, и завышенный dt следующего
+	// перехода тоже не используется.
+	for _, d := range []time.Duration{time.Millisecond, 3 * time.Millisecond} {
+		t.Run(d.String()+" A+B в одном файле", func(t *testing.T) {
+			c := svtest.StreamLE("AMU1", 12000)
+			res := run(t, DefaultConfig(), svtest.Generate(c,
+				svtest.Defect{Kind: svtest.DefectTimeBack, At: 6000, Dur: d}))
+			wantTimeCodes(t, res, CodeCaptureTimeBack)
+			for _, lan := range []LAN{LANA, LANB} {
+				if m := mustStream(t, res, "AMU1", Source{0, lan}); m.Timing.NegativeDt != 1 || m.Timing.Jitter != 0 {
+					t.Errorf("LAN %v: отрицательных dt %d, джиттер %d; ожидается 1 и 0",
+						lan, m.Timing.NegativeDt, m.Timing.Jitter)
+				}
+			}
+		})
+	}
 }
 
 // TestGapRules — правила классификатора на переходах без кадров.
