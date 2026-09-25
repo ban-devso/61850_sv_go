@@ -120,6 +120,8 @@ type accRef struct {
 	cnt   map[string]*accCnt
 	seq   map[string]accSeq
 	pairs []accPair
+	// quality — svquality.py: датасет, quality и HSR по потокам файла.
+	quality map[string][]qualityRefStream
 }
 
 // accLines читает строки файла эталона.
@@ -176,6 +178,7 @@ func loadAccRef(t *testing.T) *accRef {
 		big: map[string]*accBig{}, early: map[string]int{}, breaks: map[string]map[uint64]bool{},
 		segs: map[string][]accSeg{}, phase: map[string]map[string]accPhaseEv{},
 		cnt: map[string]*accCnt{}, seq: map[string]accSeq{},
+		quality: loadQualityRef(t),
 	}
 	var cur string
 	for _, l := range accLines(t, "svbig.txt") {
@@ -717,6 +720,14 @@ func accExpectedCounts(cfg *Config, ref *accRef, f string) [NumCodes]uint64 {
 	}
 	w[CodePRPSeqGap] = accSeqGaps(ref, f)
 	w[CodeTimeJitter] = uint64(accJitter[f]) //nolint:gosec // ≥ 0
+	// Датасет, quality и HSR (svquality.py): QUALITY — переходы по каналам.
+	for _, s := range ref.quality[f] {
+		for _, n := range s.QualityEvents {
+			w[CodeQuality] += n
+		}
+		w[CodeDatasetSizeChange] += s.SizeChanges
+		w[CodeHSRLSDUBad] += s.HSRBad
+	}
 	return w
 }
 
