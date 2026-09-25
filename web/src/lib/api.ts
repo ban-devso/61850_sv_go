@@ -3,6 +3,11 @@
 import type {
   AnalysisListItem,
   AnalysisSummary,
+  Basis,
+  CompareResponse,
+  PhasorsResponse,
+  RmsResponse,
+  WaveformResponse,
   IssueFilter,
   IssuesResponse,
   Metric,
@@ -334,6 +339,100 @@ export async function getTimeline(
 ): Promise<Timeline> {
   const t = await getTimelineRaw(id, px, undefined, undefined, signal, codes);
   return { marks: timelineMarks(t), total: t.total };
+}
+
+// ── Этап 6 [06, «Этап 6»] ─────────────────────────────────────────────
+
+function wq(params: Record<string, string | number | boolean | undefined>): URLSearchParams {
+  const q = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined || v === false) continue;
+    q.set(k, v === true ? "1" : String(v));
+  }
+  return q;
+}
+
+export function getWaveform(
+  id: string,
+  stream: number,
+  from: number,
+  to: number,
+  px: number,
+  signal?: AbortSignal,
+): Promise<WaveformResponse> {
+  const q = wq({ stream, from: Math.floor(from), to: Math.ceil(to), px: Math.round(px) });
+  return json(`${base(id)}/waveform?${q}`, { signal });
+}
+
+export function getRms(
+  id: string,
+  stream: number,
+  from: number,
+  to: number,
+  px: number,
+  ref: number | undefined,
+  signal?: AbortSignal,
+): Promise<RmsResponse> {
+  const q = wq({ stream, from: Math.floor(from), to: Math.ceil(to), px: Math.round(px), ref });
+  return json(`${base(id)}/rms?${q}`, { signal });
+}
+
+export interface PhasorQuery {
+  streams: number[];
+  at: number;
+  periods?: number;
+  basis?: Basis;
+  /** Опорный канал: поток и канал с 0. */
+  ref?: { stream: number; channel: number };
+}
+
+export function phasorsQuery(p: PhasorQuery): URLSearchParams {
+  return wq({
+    stream: p.streams.join(","),
+    at: Math.round(p.at),
+    periods: p.periods && p.periods !== 1 ? p.periods : undefined,
+    basis: p.basis && p.basis !== "smpcnt" ? p.basis : undefined,
+    ref: p.ref ? `${p.ref.stream}:${p.ref.channel}` : undefined,
+  });
+}
+
+export function getPhasors(
+  id: string,
+  p: PhasorQuery,
+  signal?: AbortSignal,
+): Promise<PhasorsResponse> {
+  return json(`${base(id)}/phasors?${phasorsQuery(p)}`, { signal });
+}
+
+export function getCompare(
+  id: string,
+  a: number,
+  b: number,
+  from: number,
+  to: number,
+  px: number,
+  signal?: AbortSignal,
+): Promise<CompareResponse> {
+  const q = wq({ a, b, from: Math.floor(from), to: Math.ceil(to), px: Math.round(px) });
+  return json(`${base(id)}/compare?${q}`, { signal });
+}
+
+/** Адрес фрагмента pcap [06, «Фрагмент pcap»]; stream — только кадры потока. */
+export function pcapUrl(id: string, from: number, to: number, stream?: number): string {
+  const q = wq({ from: Math.floor(from), to: Math.ceil(to), stream });
+  return `${base(id)}/pcap?${q}`;
+}
+
+/**
+ * Проверка фрагмента перед скачиванием: пределы сервер проверяет до
+ * ответа (400/409 приходят сразу), поэтому запрос прерывается, как только
+ * пришли заголовки 200, — тело скачивает ссылка (а не fetch в память).
+ */
+export async function probePcap(url: string): Promise<void> {
+  const ctl = new AbortController();
+  const res = await fetch(url, { signal: ctl.signal });
+  if (!res.ok) throw await errorOf(res);
+  ctl.abort();
 }
 
 export interface RangeCounts {

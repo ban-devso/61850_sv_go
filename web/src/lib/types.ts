@@ -370,3 +370,131 @@ export interface TimelineRow {
   W?: number[];
   I?: number[];
 }
+
+// ── Этап 6 [06, «Этап 6»] ─────────────────────────────────────────────
+
+/** Фаза канала по 9-2LE: A, B, C, N; "" — не известна (не 8 каналов). */
+export type Phase = "A" | "B" | "C" | "N" | "";
+
+/** Канал датасета; index — номер в seqData с 0. */
+export interface WaveChannel {
+  index: number;
+  name: string;
+  /** "A", "V" (масштаб 9-2LE) или "raw". */
+  unit: string;
+  phase: Phase;
+}
+
+/** Ряд значений каналов: отсчёты (bucket_ns 0) или корзины min/max. */
+export interface WaveSeries {
+  bucket_ns: number;
+  x: number[];
+  /** min[канал][точка]; null — разрыв или пустая корзина. */
+  min: (number | null)[][];
+  max: (number | null)[][];
+}
+
+export interface WaveformResponse extends WaveSeries {
+  stream: number;
+  data_stream: number;
+  from: number;
+  to: number;
+  rate: number;
+  no_asdu: number;
+  scaled: boolean;
+  scale_note?: string;
+  channels: WaveChannel[];
+  samples: number;
+  quality: (number | null)[];
+  smp_cnt?: (number | null)[];
+  frame?: (number | null)[];
+}
+
+export interface FreqInfo {
+  ref: number;
+  x: number[];
+  hz: (number | null)[];
+  mean: number | null;
+  min: number | null;
+  max: number | null;
+  rejected: number;
+}
+
+export interface RmsResponse extends WaveSeries {
+  stream: number;
+  data_stream: number;
+  from: number;
+  to: number;
+  rate: number;
+  grid: number;
+  window: number;
+  scaled: boolean;
+  scale_note?: string;
+  channels: WaveChannel[];
+  /** Среднее RMS по полным окнам, по каналам. */
+  mean: (number | null)[];
+  freq: FreqInfo;
+}
+
+export type Basis = "smpcnt" | "frame";
+
+export interface PhasorStream {
+  stream: number;
+  data_stream: number;
+  sv_id: string;
+  synced: boolean;
+  phase_us: number | null;
+  scaled: boolean;
+  channels: WaveChannel[];
+  samples: number;
+  expected: number;
+  mag: (number | null)[];
+  angle: (number | null)[];
+  raw_angle: (number | null)[];
+  error?: string;
+}
+
+export interface PhasorsResponse {
+  at: number;
+  window_ns: number;
+  grid: number;
+  periods: number;
+  basis: Basis;
+  ref: { stream: number; channel: number };
+  streams: PhasorStream[];
+  warnings: string[];
+}
+
+export interface CompareStats {
+  n: number;
+  mean: number | null;
+  std: number | null;
+  min: number | null;
+  max: number | null;
+}
+
+export interface CompareDiff {
+  max_abs: number | null;
+  rms: number | null;
+  rms_a: number | null;
+}
+
+export interface CompareResponse extends WaveSeries {
+  a: number;
+  b: number;
+  data_a: number;
+  data_b: number;
+  from: number;
+  to: number;
+  rate: number;
+  scaled: boolean;
+  scale_note?: string;
+  channels: WaveChannel[];
+  pairs: number;
+  only_a: number;
+  only_b: number;
+  unpaired: number | null;
+  delay_us: CompareStats;
+  diff: CompareDiff[];
+  warnings: string[];
+}
