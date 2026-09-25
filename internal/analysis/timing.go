@@ -129,11 +129,13 @@ func (t *timingStream) onTransition(e *Engine, s *stream, tr *frameTransition) {
 
 // addJitter добавляет переход с джиттером в окно агрегации потока: окно
 // длиной JitterAggregate от первого перехода; переход за окном закрывает
-// его (событие с Count переходов и худшим dt) и открывает новое.
+// его (событие с Count переходов, худшим dt в Dt, наименьшим и наибольшим
+// dt в Before и After) и открывает новое.
 func (t *timingStream) addJitter(e *Engine, s *stream, tr *frameTransition, dev int64) {
 	if t.winOpen && tr.Cur.TS-t.win.StartTS < e.cfg.JitterAggregate.Nanoseconds() {
 		t.win.Count++
 		t.win.EndFrame, t.win.EndTS = tr.Cur.Num, tr.Cur.TS
+		t.win.Before, t.win.After = min(t.win.Before, tr.Dt), max(t.win.After, tr.Dt)
 		if dev > t.winDev {
 			t.win.Dt, t.winDev = tr.Dt, dev
 		}
@@ -142,6 +144,7 @@ func (t *timingStream) addJitter(e *Engine, s *stream, tr *frameTransition, dev 
 	t.flushJitter(e)
 	t.win = tr.event(s, CodeTimeJitter)
 	t.win.SeqGap = 0
+	t.win.Before, t.win.After = tr.Dt, tr.Dt
 	t.winDev, t.winOpen = dev, true
 }
 

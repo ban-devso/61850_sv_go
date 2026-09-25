@@ -187,7 +187,8 @@ func (f EventFlags) MarshalJSON() ([]byte, error) {
 //	                   PhaseBefore/PhaseAfter — φ участков до и после
 //	DUPLICATE          Before/After — smpCnt, Dt — интервал до дубля
 //	CAPTURE_TIME_BACK  Dt — шаг метки назад (< 0)
-//	TIME_JITTER        Dt — интервал с наибольшим отклонением, Count — кадров
+//	TIME_JITTER        Dt — интервал с наибольшим отклонением, Before/After —
+//	                   наименьший и наибольший интервал окна, Count — кадров
 //	SYNC_CHANGE        Before/After — smpSynch; FlagSyncLost / FlagSyncRestored
 //	SMPCNT0_PHASE      Before — φ потока, After — медиана φ группы, Dt —
 //	                   расхождение Before − After; без потока (Stream

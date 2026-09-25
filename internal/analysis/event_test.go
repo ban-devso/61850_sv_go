@@ -93,6 +93,13 @@ func TestEventMessage(t *testing.T) {
 			"TIME_JITTER", ev(CodeTimeJitter, func(e *Event) { e.Dt = 2520 * int64(time.Microsecond) }),
 			"нерегулярный интервал кадров: dt 2,5 мс",
 		},
+		{"TIME_JITTER окно: наименьший и наибольший dt", ev(CodeTimeJitter, func(e *Event) {
+			e.Before, e.After, e.Dt, e.Count = 900_000, 1_400_000, 1_400_000, 20
+			e.EndTS = e.StartTS + 4*int64(time.Second)
+		}), "нерегулярный интервал кадров: dt 0,9…1,4 мс — 20 раз с 2022-11-01 12:00:01.123456 по 12:00:05.123456 UTC"},
+		{"TIME_JITTER окно в мкс", ev(CodeTimeJitter, func(e *Event) {
+			e.Before, e.After, e.Dt = 600_000, 900_000, 900_000
+		}), "нерегулярный интервал кадров: dt 600…900 мкс"},
 		{"PUBLISHER_PAUSE 2 → 0 с φ", ev(CodePublisherPause, func(e *Event) {
 			e.Before, e.After, e.LostByCnt, e.LostByTime, e.Dt = 2, 0, -3, 4001, 1000500*int64(time.Microsecond)
 			e.PhaseBefore, e.PhaseAfter, e.HasPhase = -120_000, 760_000, true

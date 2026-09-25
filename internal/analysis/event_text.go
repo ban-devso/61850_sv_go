@@ -54,7 +54,13 @@ func (e *Event) describe(b *strings.Builder) {
 	case CodeCaptureTimeBack:
 		fmt.Fprintf(b, "метка времени кадра назад на %s", FormatDuration(e.Dt))
 	case CodeTimeJitter:
-		fmt.Fprintf(b, "нерегулярный интервал кадров: dt %s", FormatDuration(e.Dt))
+		// Before и After — наименьший и наибольший dt окна агрегации.
+		b.WriteString("нерегулярный интервал кадров: dt ")
+		if e.Before > 0 && e.After > e.Before {
+			b.WriteString(formatRange(e.Before, e.After))
+		} else {
+			b.WriteString(FormatDuration(e.Dt))
+		}
 	case CodeSyncChange:
 		what := "потеря"
 		if e.Flags.Has(FlagSyncRestored) || !e.Flags.Has(FlagSyncLost) && e.After != 0 {
@@ -127,7 +133,11 @@ func (e *Event) describePause(b *strings.Builder) {
 	if e.SeqGap != 0 {
 		fmt.Fprintf(b, ", разрыв PRP SeqNr %d", e.SeqGap)
 	}
-	fmt.Fprintf(b, ", потеряно ≈ %d %s", e.LostByTime, samples(e.LostByTime))
+	// Потери — по времени (≥ 0); LostByCnt со знаком (счётчик назад через
+	// паузу) в текст не выводится: переход smpCnt виден выше.
+	if e.LostByTime > 0 {
+		fmt.Fprintf(b, ", потеряно ≈ %d %s", e.LostByTime, samples(e.LostByTime))
+	}
 	if e.HasPhase {
 		fmt.Fprintf(b, ", φ %s → %s", FormatPhase(e.PhaseBefore), FormatPhase(e.PhaseAfter))
 	}
@@ -278,6 +288,22 @@ func formatSigned(ns int64) string {
 		return "+" + FormatPhase(ns)
 	}
 	return FormatPhase(ns)
+}
+
+// formatRange форматирует диапазон длительностей lo…hi в единицах hi:
+// «0,9…1,4 мс», «600…900 мкс».
+func formatRange(lo, hi int64) string {
+	h := FormatDuration(hi)
+	unit := h[strings.LastIndexByte(h, ' '):]
+	l := FormatDuration(lo)
+	switch {
+	case strings.HasSuffix(l, unit):
+		l = strings.TrimSuffix(l, unit)
+	case unit == " мс" && lo < int64(time.Millisecond):
+		l = decimal(roundDiv(lo, 100*int64(time.Microsecond)), 1)
+	default:
+	}
+	return l + "…" + h
 }
 
 // roundDiv — n / d с округлением половины вверх (n ≥ 0, d > 0).
