@@ -25,6 +25,8 @@ type analyzeOptions struct {
 	paths       []string
 	jsonPath    string // "" — JSON в stdout
 	csvPath     string // "" — без CSV событий
+	xlsx        bool   // xlsx рядом с первым дампом (defaultXLSXPath)
+	xlsxPath    string // "" — без xlsx или, при xlsx, рядом с дампом
 	configPath  string // "" — пороги по умолчанию
 	tz          string // пояс времён отчёта: IANA, Local, UTC
 	printConfig bool
@@ -32,7 +34,8 @@ type analyzeOptions struct {
 
 // runAnalyze выполняет `svanalyzer analyze`: файлы — один захват с разных
 // интерфейсов (eth0/eth1/prp0), сливаются по времени [PLAN 2.7]. JSON
-// отчёта — в --json или в out, CSV событий — в --csv, сводка — в журнал.
+// отчёта — в --json или в out, CSV событий — в --csv, xlsx — рядом
+// с первым дампом (--xlsx) или в --xlsx-path, сводка — в журнал.
 func runAnalyze(ctx context.Context, args []string, out, errOut io.Writer, log *slog.Logger) error {
 	opts, err := parseAnalyzeArgs(args, errOut)
 	if errors.Is(err, flag.ErrHelp) {
@@ -77,8 +80,36 @@ func runAnalyze(ctx context.Context, args []string, out, errOut io.Writer, log *
 			return fmt.Errorf("analyze: запись CSV: %w", err)
 		}
 	}
+	if path := opts.xlsxFile(); path != "" {
+		if err := writeOutput(path, nil, rep.WriteXLSX); err != nil {
+			return fmt.Errorf("analyze: запись xlsx: %w", err)
+		}
+		log.Info("xlsx записан", "path", path)
+	}
 	logSummary(log, rep, st, elapsed)
 	return nil
+}
+
+// xlsxFile — путь xlsx: --xlsx-path, при одном --xlsx — рядом с первым
+// дампом; "" — xlsx не нужен.
+func (o *analyzeOptions) xlsxFile() string {
+	switch {
+	case o.xlsxPath != "":
+		return o.xlsxPath
+	case o.xlsx:
+		return defaultXLSXPath(o.paths[0])
+	default:
+		return ""
+	}
+}
+
+// defaultXLSXPath — xlsx в каталоге дампа с именем, как у legacy-версии:
+// «61850_9_2_pcap_<имя дампа>.xlsx», но без расширения дампа (legacy
+// оставляет его: «…_eth0.pcap.xlsx»). При нескольких файлах — по первому.
+func defaultXLSXPath(dump string) string {
+	name := filepath.Base(dump)
+	name = strings.TrimSuffix(name, filepath.Ext(name))
+	return filepath.Join(filepath.Dir(dump), "61850_9_2_pcap_"+name+".xlsx")
 }
 
 // loadLocation возвращает пояс по имени флага --tz: "Local" (по умолчанию)
@@ -170,6 +201,9 @@ func parseAnalyzeArgs(args []string, errOut io.Writer) (analyzeOptions, error) {
 	fs.SetOutput(errOut)
 	fs.StringVar(&opts.jsonPath, "json", "", "записать JSON отчёта в `файл` (по умолчанию — stdout)")
 	fs.StringVar(&opts.csvPath, "csv", "", "записать события в CSV-`файл` (UTF-8 с BOM, разделитель «;»)")
+	fs.BoolVar(&opts.xlsx, "xlsx", false,
+		"записать xlsx-отчёт рядом с первым дампом: 61850_9_2_pcap_<имя дампа>.xlsx")
+	fs.StringVar(&opts.xlsxPath, "xlsx-path", "", "записать xlsx-отчёт в `файл` (включает --xlsx)")
 	fs.StringVar(&opts.tz, "tz", "Local",
 		"часовой `пояс` времён отчёта: имя IANA (Europe/Moscow), Local — пояс машины, UTC")
 	fs.StringVar(&opts.configPath, "config", "", "пороги анализа из YAML-`файла` (docs/config.example.yaml)")
@@ -177,7 +211,7 @@ func parseAnalyzeArgs(args []string, errOut io.Writer) (analyzeOptions, error) {
 	fs.Usage = func() {
 		_, _ = fmt.Fprintln(fs.Output(),
 			"Использование: svanalyzer analyze <файл>... [--json out.json] [--csv events.csv] "+
-				"[--tz Europe/Moscow] [--config cfg.yaml]")
+				"[--xlsx | --xlsx-path report.xlsx] [--tz Europe/Moscow] [--config cfg.yaml]")
 		fs.PrintDefaults()
 	}
 	for {

@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/xuri/excelize/v2"
+
 	"github.com/ban-devso/61850_sv_go/internal/svtest"
 )
 
@@ -282,6 +284,62 @@ func TestAnalyzeCSV(t *testing.T) {
 	}
 }
 
+// TestAnalyzeXLSX: --xlsx пишет отчёт рядом с первым дампом под именем
+// legacy, --xlsx-path — по явному пути; путь — в журнале.
+func TestAnalyzeXLSX(t *testing.T) {
+	eth0, eth1 := analyzePair(t)
+	jsonPath := filepath.Join(t.TempDir(), "o.json")
+	explicit := filepath.Join(t.TempDir(), "отчёт.xlsx")
+	tests := []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"рядом с дампом", []string{"--xlsx"}, filepath.Join(filepath.Dir(eth0), "61850_9_2_pcap_eth0.xlsx")},
+		{"явный путь", []string{"--xlsx-path", explicit}, explicit},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{eth0, eth1, "--json", jsonPath, "--tz", "Europe/Moscow"}, tt.args...)
+			_, errOut, err := runAnalyzeCmd(t, t.Context(), args...)
+			if err != nil {
+				t.Fatalf("%v; stderr: %s", err, errOut)
+			}
+			if !strings.Contains(errOut, "xlsx записан") || !strings.Contains(errOut, tt.want) {
+				t.Errorf("нет пути %s в журнале: %s", tt.want, errOut)
+			}
+			f, err := excelize.OpenFile(tt.want)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = f.Close() }()
+			if got := strings.Join(f.GetSheetList(), ","); got != "Потоки,Ошибки,Предупреждения,Информация" {
+				t.Errorf("листы %s", got)
+			}
+			rows, err := f.GetRows("Потоки")
+			if err != nil || len(rows) < 2 || !strings.Contains(strings.Join(rows[2], ""), "Europe/Moscow") {
+				t.Errorf("лист «Потоки»: %q, %v", rows, err)
+			}
+		})
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(explicit), "61850_9_2_pcap_eth0.xlsx")); err == nil {
+		t.Error("xlsx по явному пути записан и рядом с дампом")
+	}
+}
+
+func TestXLSXPath(t *testing.T) {
+	tests := []struct{ dump, want string }{
+		{"/d/eth0_dump_01_48_22_01-11-2022.pcap", "/d/61850_9_2_pcap_eth0_dump_01_48_22_01-11-2022.xlsx"},
+		{"dump (1).pcapng", "61850_9_2_pcap_dump (1).xlsx"},
+		{"/d/xun", "/d/61850_9_2_pcap_xun.xlsx"},
+	}
+	for _, tt := range tests {
+		if got := defaultXLSXPath(tt.dump); got != filepath.FromSlash(tt.want) {
+			t.Errorf("%s: %s, ожидается %s", tt.dump, got, tt.want)
+		}
+	}
+}
+
 func TestAnalyzeConfig(t *testing.T) {
 	eth0, _ := analyzePair(t)
 	dir := t.TempDir()
@@ -337,6 +395,11 @@ func TestAnalyzeErrors(t *testing.T) {
 			[]string{eth0, "--json", filepath.Join(dir, "o.json"), "--csv", filepath.Join(dir, "нет", "e.csv")},
 			"запись CSV",
 		},
+		{
+			"xlsx в несуществующий каталог",
+			[]string{eth0, "--json", filepath.Join(dir, "o.json"), "--xlsx-path", filepath.Join(dir, "нет", "r.xlsx")},
+			"запись xlsx",
+		},
 		{"неизвестный пояс", []string{eth0, "--tz", "Mars/Olympus"}, `неизвестный часовой пояс "Mars/Olympus"`},
 		{"пояс смещением", []string{eth0, "--tz", "+03:00"}, "неизвестный часовой пояс"},
 		{"пояс без значения", []string{eth0, "--tz"}, "flag needs an argument"},
@@ -369,7 +432,7 @@ func TestAnalyzeHelp(t *testing.T) {
 	if err != nil || out != "" {
 		t.Errorf("err %v, stdout %q", err, out)
 	}
-	for _, flag := range []string{"-json", "-csv", "-tz", "-config"} {
+	for _, flag := range []string{"-json", "-csv", "-xlsx", "-xlsx-path", "-tz", "-config"} {
 		if !strings.Contains(errOut, flag) {
 			t.Errorf("справка без %s: %s", flag, errOut)
 		}
