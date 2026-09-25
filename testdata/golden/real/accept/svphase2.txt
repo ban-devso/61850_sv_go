@@ -1,0 +1,1242 @@
+== dump (1).pcap
+  seg AME5 9c:d3:32:01:41:1c none start=1 end=41 n=6 phi=-163887.7
+  seg AME5 9c:d3:32:01:41:1c none start=51 end=47635 n=5943 phi=-163902.3
+  seg AME6 9c:d3:32:01:41:1d none start=2 end=42 n=6 phi=-163880.7
+  seg AME6 9c:d3:32:01:41:1d none start=52 end=47636 n=5943 phi=-163895.7
+  seg AME3 9c:d3:32:01:41:3a none start=3 end=44 n=6 phi=-128822.7
+  seg AME3 9c:d3:32:01:41:3a none start=53 end=47629 n=5942 phi=-128839.7
+  seg AME2 9c:d3:32:01:41:13 none start=4 end=43 n=6 phi=-128829.7
+  seg AME2 9c:d3:32:01:41:13 none start=54 end=47637 n=5943 phi=-128841.0
+  seg AME1 9c:d3:32:01:41:19 none start=5 end=45 n=6 phi=-128822.7
+  seg AME1 9c:d3:32:01:41:19 none start=55 end=47631 n=5942 phi=-128833.0
+  seg AME4 9c:d3:32:01:41:1b none start=6 end=46 n=6 phi=-128813.7
+  seg AME4 9c:d3:32:01:41:1b none start=56 end=47632 n=5942 phi=-128820.7
+  seg AME7 9c:d3:32:01:41:14 none start=7 end=47 n=6 phi=-163947.7
+  seg AME7 9c:d3:32:01:41:14 none start=49 end=47633 n=5943 phi=-163961.3
+  seg AME8 9c:d3:32:01:41:14 none start=8 end=48 n=6 phi=-163942.7
+  seg AME8 9c:d3:32:01:41:14 none start=50 end=47634 n=5943 phi=-163954.3
+  int 49 47637 streams=8 median=-163895.7 spread=35140.7
+  ev * sev=E mult=0 split=1 count=1 phi=-128839.7 group=-163895.7 d=35056.0
+== dump.pcap
+  seg svpotok1 9c:d3:32:00:a6:e4 none start=1 end=4563 n=2280 phi=3203.0
+  seg svpotok2 9c:d3:32:00:a6:e4 none start=2 end=4564 n=2280 phi=3280.0
+  int 1 4564 streams=2 median=3203.0 spread=77.0
+== dumps/eth0_dump_23_36_27_29-10-2022.pcap
+  seg AMU8 9c:d3:32:00:ab:86 A start=1 end=10 n=10 phi=419.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=11 end=43584 n=7567 phi=425.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=79621 end=80599 n=99 phi=891.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=3586 end=80593 n=8100 phi=376.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=3587 end=80597 n=8100 phi=381.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=3589 end=80592 n=8099 phi=872.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=3592 end=80596 n=8099 phi=877.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=3593 end=80591 n=8098 phi=884.0
+  seg AMU5 9c:d3:32:00:a6:db A start=3594 end=80594 n=8099 phi=882.0
+  seg AMU3 9c:d3:32:00:a6:df A start=3595 end=80584 n=8098 phi=884.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=3596 end=80595 n=8099 phi=883.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=3597 end=80598 n=8099 phi=885.0
+  int 3586 80598 streams=9 median=882.0 spread=509.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=376.0 group=882.0 d=-506.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=381.0 group=882.0 d=-501.0
+== dumps/eth0_dump_23_36_29_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=343 n=39 phi=874.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=352 end=112616 n=11552 phi=872.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=2 end=345 n=39 phi=887.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=356 end=112615 n=11551 phi=884.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=3 end=344 n=39 phi=880.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=354 end=112620 n=11552 phi=877.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=4 end=349 n=39 phi=388.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=358 end=112611 n=11551 phi=381.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=5 end=348 n=39 phi=888.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=360 end=112614 n=11551 phi=886.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=6 end=347 n=39 phi=378.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=357 end=112617 n=11552 phi=376.0
+  seg AMU5 9c:d3:32:00:a6:db A start=7 end=346 n=39 phi=883.0
+  seg AMU5 9c:d3:32:00:a6:db A start=355 end=112618 n=11552 phi=881.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=8 end=351 n=39 phi=889.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=359 end=112619 n=11552 phi=884.0
+  seg AMU3 9c:d3:32:00:a6:df A start=9 end=350 n=39 phi=888.0
+  seg AMU3 9c:d3:32:00:a6:df A start=353 end=112612 n=11551 phi=884.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=29897 end=112613 n=8270 phi=886.0
+  int 352 112620 streams=10 median=881.0 spread=510.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=381.0 group=881.0 d=-500.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=376.0 group=881.0 d=-505.0
+== dumps/eth0_dump_23_37_49_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=110101 n=11661 phi=933.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=2 end=110102 n=11661 phi=934.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=3 end=110103 n=11661 phi=436.0
+  seg AMU5 9c:d3:32:00:a6:db A start=4 end=110105 n=11661 phi=937.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=5 end=110106 n=11661 phi=938.0
+  seg AMU3 9c:d3:32:00:a6:df A start=6 end=110104 n=11661 phi=938.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=7 end=110098 n=11660 phi=439.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=8 end=110107 n=11661 phi=943.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=26160 end=110100 n=8392 phi=374.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=26161 end=110099 n=8392 phi=372.0
+  int 1 110107 streams=10 median=933.0 spread=571.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=436.0 group=933.0 d=-497.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=439.0 group=933.0 d=-494.0
+  ev AMU2 sev=W mult=0 split=0 count=1 phi=374.0 group=933.0 d=-559.0
+  ev AMU4 sev=W mult=0 split=0 count=1 phi=372.0 group=933.0 d=-561.0
+== dumps/eth0_dump_23_37_57_29-10-2022.pcap
+  seg AMU4 9c:d3:32:00:a6:cd A start=1 end=88167 n=11731 phi=369.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=2 end=88168 n=11731 phi=370.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=3 end=54130 n=7528 phi=925.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=86155 end=88170 n=203 phi=356.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=4 end=54131 n=7528 phi=426.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=86151 end=88171 n=203 phi=608.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=14124 end=88169 n=8203 phi=354.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=14125 end=88172 n=8203 phi=358.0
+  seg AMU3 9c:d3:32:00:a6:df A start=14126 end=88166 n=8202 phi=360.0
+  seg AMU5 9c:d3:32:00:a6:db A start=14127 end=88162 n=8202 phi=359.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=14128 end=88165 n=8202 phi=609.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=14129 end=88164 n=8202 phi=364.0
+  int 1 88172 streams=8 median=360.0 spread=255.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=609.0 group=360.0 d=249.0
+== dumps/eth0_dump_23_37_59_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=110107 n=11678 phi=354.0
+  seg AMU5 9c:d3:32:00:a6:db A start=2 end=110102 n=11677 phi=362.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=3 end=110103 n=11677 phi=612.0
+  seg AMU3 9c:d3:32:00:a6:df A start=4 end=110100 n=11677 phi=363.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=5 end=110110 n=11678 phi=362.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=6 end=110104 n=11677 phi=366.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=7 end=110106 n=11677 phi=370.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=8 end=110105 n=11677 phi=371.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=26804 end=110109 n=8329 phi=607.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=26808 end=110108 n=8329 phi=355.0
+  int 1 110110 streams=10 median=363.0 spread=258.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=612.0 group=363.0 d=249.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=607.0 group=363.0 d=244.0
+== dumps/eth0_dump_23_38_21_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=113901 n=11718 phi=322.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=2 end=113903 n=11718 phi=326.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=3 end=113902 n=11718 phi=324.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=4 end=113896 n=11717 phi=331.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=5 end=113898 n=11717 phi=330.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=6 end=113895 n=11717 phi=584.0
+  seg AMU5 9c:d3:32:00:a6:db A start=7 end=113897 n=11717 phi=334.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=8 end=113900 n=11717 phi=337.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=9 end=113899 n=11717 phi=588.0
+  seg AMU3 9c:d3:32:00:a6:df A start=29815 end=113894 n=8406 phi=576.0
+  int 1 113903 streams=10 median=331.0 spread=266.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=584.0 group=331.0 d=253.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=588.0 group=331.0 d=257.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=576.0 group=331.0 d=245.0
+== dumps/eth0_dump_23_39_15_29-10-2022.pcap
+  seg AMU2 9c:d3:32:00:a6:bc A start=1 end=43364 n=7343 phi=263.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=79392 end=83162 n=378 phi=407.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=3355 end=83153 n=8378 phi=385.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=3356 end=83154 n=8378 phi=391.0
+  seg AMU3 9c:d3:32:00:a6:df A start=3357 end=83155 n=8378 phi=644.0
+  seg AMU5 9c:d3:32:00:a6:db A start=3358 end=83160 n=8378 phi=398.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=3359 end=83159 n=8378 phi=642.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=3360 end=83158 n=8378 phi=396.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=3361 end=83157 n=8378 phi=396.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=3362 end=83161 n=8378 phi=401.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=3372 end=83156 n=8377 phi=893.0
+  int 3355 83161 streams=9 median=398.0 spread=508.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=644.0 group=398.0 d=246.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=642.0 group=398.0 d=244.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=893.0 group=398.0 d=495.0
+== dumps/eth0_dump_23_39_17_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=113897 n=11739 phi=383.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=2 end=113903 n=11739 phi=393.0
+  seg AMU3 9c:d3:32:00:a6:df A start=3 end=113889 n=11738 phi=640.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=4 end=113900 n=11739 phi=639.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=5 end=113902 n=11739 phi=891.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=6 end=113895 n=11738 phi=395.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=7 end=113898 n=11739 phi=387.0
+  seg AMU5 9c:d3:32:00:a6:db A start=8 end=113899 n=11739 phi=395.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=9 end=113901 n=11739 phi=399.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=31699 end=113896 n=8218 phi=399.0
+  int 1 113903 streams=10 median=395.0 spread=508.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=640.0 group=395.0 d=245.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=639.0 group=395.0 d=244.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=891.0 group=395.0 d=496.0
+== dumps/eth0_dump_23_45_31_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=71320 n=7478 phi=430.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=75340 end=76740 n=141 phi=605.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=2 end=71323 n=7478 phi=432.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=75346 end=76748 n=141 phi=618.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=3 end=71324 n=7478 phi=933.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=75342 end=76742 n=141 phi=363.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=4 end=71321 n=7478 phi=681.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=75344 end=76741 n=141 phi=360.0
+  seg AMU3 9c:d3:32:00:a6:df A start=5 end=71326 n=7478 phi=684.0
+  seg AMU3 9c:d3:32:00:a6:df A start=75349 end=76743 n=141 phi=368.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=6 end=71322 n=7478 phi=434.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=75343 end=76746 n=141 phi=620.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=7 end=71325 n=7478 phi=437.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=75347 end=76747 n=141 phi=621.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=8 end=71327 n=7478 phi=437.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=75341 end=76744 n=141 phi=613.0
+  seg AMU5 9c:d3:32:00:a6:db A start=9 end=71328 n=7478 phi=439.0
+  seg AMU5 9c:d3:32:00:a6:db A start=75345 end=76745 n=141 phi=620.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=31320 end=76739 n=8140 phi=615.0
+== dumps/eth0_dump_23_45_33_29-10-2022.pcap
+  seg AMU1 9c:d3:32:00:a6:b8 A start=1 end=86927 n=11670 phi=619.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=3321 end=86928 n=8359 phi=602.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=3322 end=86929 n=8359 phi=609.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=3323 end=86930 n=8359 phi=358.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=3324 end=86926 n=8358 phi=612.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=3325 end=86932 n=8359 phi=355.0
+  seg AMU5 9c:d3:32:00:a6:db A start=3326 end=86933 n=8359 phi=613.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=3327 end=86931 n=8359 phi=610.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=3328 end=86925 n=8358 phi=614.0
+  seg AMU3 9c:d3:32:00:a6:df A start=3330 end=86921 n=8358 phi=363.0
+  int 1 86933 streams=10 median=609.0 spread=264.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=358.0 group=609.0 d=-251.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=355.0 group=609.0 d=-254.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=363.0 group=609.0 d=-246.0
+== dumps/eth0_dump_23_54_13_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=280 n=32 phi=-474.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=289 end=31065 n=3420 phi=-477.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=59097 end=88088 n=4142 phi=380.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=2 end=282 n=32 phi=-469.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=291 end=59089 n=7420 phi=-466.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=87103 end=88092 n=142 phi=395.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=3 end=284 n=32 phi=-468.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=293 end=59090 n=7420 phi=-468.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=87104 end=88086 n=141 phi=393.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=4 end=286 n=32 phi=-714.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=295 end=59091 n=7420 phi=-713.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=87105 end=88085 n=141 phi=395.0
+  seg AMU3 9c:d3:32:00:a6:df A start=5 end=288 n=32 phi=-711.0
+  seg AMU3 9c:d3:32:00:a6:df A start=294 end=31073 n=3420 phi=-713.0
+  seg AMU3 9c:d3:32:00:a6:df A start=59100 end=88090 n=4142 phi=387.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=6 end=281 n=32 phi=-720.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=290 end=87092 n=11420 phi=-723.0
+  seg AMU5 9c:d3:32:00:a6:db A start=7 end=283 n=32 phi=-467.0
+  seg AMU5 9c:d3:32:00:a6:db A start=292 end=87093 n=11420 phi=-468.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=8 end=285 n=32 phi=-466.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=297 end=87094 n=11420 phi=-468.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=9 end=287 n=32 phi=-463.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=296 end=31072 n=3420 phi=-465.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=59099 end=88091 n=4142 phi=386.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=31080 end=88089 n=8142 phi=389.0
+== dumps/eth0_dump_23_54_16_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=176 n=26 phi=386.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=183 end=106339 n=11667 phi=382.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=2 end=177 n=26 phi=387.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=184 end=106340 n=11667 phi=383.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=3 end=178 n=26 phi=390.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=186 end=106341 n=11667 phi=386.0
+  seg AMU3 9c:d3:32:00:a6:df A start=4 end=179 n=26 phi=391.0
+  seg AMU3 9c:d3:32:00:a6:df A start=185 end=106342 n=11667 phi=386.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=5 end=180 n=26 phi=396.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=188 end=106333 n=11666 phi=390.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=6 end=181 n=26 phi=396.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=189 end=106335 n=11666 phi=392.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=7 end=182 n=26 phi=395.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=187 end=106334 n=11666 phi=391.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=24810 end=106338 n=8151 phi=395.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=24811 end=106336 n=8151 phi=397.0
+  seg AMU5 9c:d3:32:00:a6:db A start=24812 end=106337 n=8151 phi=397.0
+  int 183 106342 streams=10 median=390.0 spread=15.0
+== dumps/eth0_dump_23_54_34_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=112615 n=11611 phi=383.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=2 end=112616 n=11611 phi=385.0
+  seg AMU5 9c:d3:32:00:a6:db A start=3 end=112617 n=11611 phi=387.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=4 end=112621 n=11611 phi=391.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=5 end=112618 n=11611 phi=390.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=6 end=112620 n=11611 phi=393.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=7 end=112619 n=11611 phi=392.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=8 end=112622 n=11611 phi=396.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=9 end=112623 n=11611 phi=399.0
+  seg AMU3 9c:d3:32:00:a6:df A start=31787 end=112624 n=8082 phi=401.0
+  int 1 112624 streams=10 median=391.0 spread=18.0
+== dumps/eth1_dump_23_36_27_29-10-2022.pcap
+  seg AMU8 9c:d3:32:00:ab:86 B start=1 end=43594 n=7583 phi=458.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=79631 end=80590 n=97 phi=920.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=3592 end=80593 n=8099 phi=411.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=3593 end=80599 n=8099 phi=414.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=3595 end=80592 n=8098 phi=863.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=3598 end=80595 n=8098 phi=912.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=3599 end=80600 n=8098 phi=915.0
+  seg AMU5 9c:d3:32:00:a6:db B start=3600 end=80597 n=8098 phi=915.0
+  seg AMU3 9c:d3:32:00:a6:df B start=3601 end=80594 n=8098 phi=915.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=3602 end=80596 n=8098 phi=915.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=3603 end=80598 n=8098 phi=915.0
+  int 3592 80600 streams=9 median=915.0 spread=504.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=411.0 group=915.0 d=-504.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=414.0 group=915.0 d=-501.0
+== dumps/eth1_dump_23_36_29_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=307 n=35 phi=864.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=316 end=112617 n=11557 phi=864.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=2 end=309 n=35 phi=412.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=317 end=112618 n=11557 phi=412.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=3 end=313 n=35 phi=916.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=323 end=112611 n=11556 phi=915.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=4 end=314 n=35 phi=415.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=322 end=112616 n=11556 phi=415.0
+  seg AMU3 9c:d3:32:00:a6:df B start=5 end=315 n=35 phi=915.0
+  seg AMU3 9c:d3:32:00:a6:df B start=324 end=112613 n=11556 phi=915.0
+  seg AMU5 9c:d3:32:00:a6:db B start=6 end=312 n=35 phi=915.0
+  seg AMU5 9c:d3:32:00:a6:db B start=320 end=112614 n=11556 phi=915.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=7 end=311 n=35 phi=915.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=319 end=112608 n=11556 phi=915.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=8 end=310 n=35 phi=912.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=318 end=112610 n=11556 phi=912.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=9 end=308 n=35 phi=916.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=321 end=112615 n=11556 phi=915.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=29978 end=112612 n=8262 phi=917.0
+  int 316 112618 streams=10 median=915.0 spread=505.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=412.0 group=915.0 d=-503.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=415.0 group=915.0 d=-500.0
+== dumps/eth1_dump_23_37_49_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=225 n=29 phi=904.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=240 end=110104 n=11633 phi=917.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=2 end=110105 n=11663 phi=921.0
+  seg AMU5 9c:d3:32:00:a6:db B start=3 end=110108 n=11663 phi=953.0
+  seg AMU3 9c:d3:32:00:a6:df B start=4 end=110098 n=11662 phi=928.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=5 end=110097 n=11662 phi=456.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=6 end=110107 n=11663 phi=425.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=7 end=110100 n=11662 phi=967.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=8 end=110106 n=11663 phi=951.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=26223 end=110102 n=8386 phi=382.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=26224 end=110103 n=8386 phi=382.0
+  int 2 110108 streams=10 median=917.0 spread=585.0
+  ev AMU6 sev=W mult=0 split=0 count=1 phi=456.0 group=917.0 d=-461.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=425.0 group=917.0 d=-492.0
+  ev AMU4 sev=W mult=0 split=0 count=1 phi=382.0 group=917.0 d=-535.0
+  ev AMU2 sev=W mult=0 split=0 count=1 phi=382.0 group=917.0 d=-535.0
+== dumps/eth1_dump_23_37_57_29-10-2022.pcap
+  seg AMU8 9c:d3:32:00:ab:86 B start=1 end=54198 n=7545 phi=940.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=86218 end=88166 n=196 phi=393.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=2 end=54199 n=7545 phi=446.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=86220 end=88167 n=196 phi=644.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=3 end=88164 n=11740 phi=397.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=4 end=88163 n=11740 phi=397.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=14192 end=88165 n=8196 phi=345.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=14193 end=88170 n=8196 phi=394.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=14194 end=88169 n=8196 phi=644.0
+  seg AMU3 9c:d3:32:00:a6:df B start=14195 end=88161 n=8195 phi=395.0
+  seg AMU5 9c:d3:32:00:a6:db B start=14196 end=88168 n=8196 phi=395.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=14197 end=88171 n=8196 phi=396.0
+  int 3 88171 streams=8 median=395.0 spread=299.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=644.0 group=395.0 d=249.0
+== dumps/eth1_dump_23_37_59_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=110107 n=11680 phi=346.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=2 end=110103 n=11679 phi=645.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=3 end=110104 n=11679 phi=396.0
+  seg AMU5 9c:d3:32:00:a6:db B start=4 end=110101 n=11679 phi=397.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=5 end=110102 n=11679 phi=397.0
+  seg AMU3 9c:d3:32:00:a6:df B start=6 end=110110 n=11680 phi=396.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=7 end=110106 n=11679 phi=399.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=8 end=110105 n=11679 phi=399.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=26883 end=110108 n=8321 phi=393.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=26885 end=110109 n=8321 phi=644.0
+  int 1 110110 streams=10 median=397.0 spread=299.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=645.0 group=397.0 d=248.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=644.0 group=397.0 d=247.0
+== dumps/eth1_dump_23_38_21_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=172 n=20 phi=317.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=188 end=113898 n=11697 phi=313.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=2 end=174 n=20 phi=333.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=189 end=113899 n=11697 phi=358.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=3 end=113900 n=11718 phi=361.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=4 end=113897 n=11717 phi=363.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=5 end=113894 n=11717 phi=614.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=6 end=113892 n=11717 phi=363.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=7 end=113895 n=11717 phi=366.0
+  seg AMU5 9c:d3:32:00:a6:db B start=8 end=113893 n=11717 phi=365.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=9 end=113896 n=11717 phi=616.0
+  seg AMU3 9c:d3:32:00:a6:df B start=29803 end=113891 n=8407 phi=611.0
+  int 3 113900 streams=10 median=363.0 spread=303.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=614.0 group=363.0 d=251.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=616.0 group=363.0 d=253.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=611.0 group=363.0 d=248.0
+== dumps/eth1_dump_23_39_15_29-10-2022.pcap
+  seg AMU2 9c:d3:32:00:a6:bc B start=1 end=43385 n=7367 phi=273.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=79414 end=83159 n=376 phi=431.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=3380 end=83155 n=8376 phi=377.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=3381 end=83156 n=8376 phi=675.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=3382 end=83160 n=8376 phi=426.0
+  seg AMU3 9c:d3:32:00:a6:df B start=3383 end=83157 n=8376 phi=678.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=3384 end=83158 n=8376 phi=427.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=3385 end=83161 n=8376 phi=428.0
+  seg AMU5 9c:d3:32:00:a6:db B start=3386 end=83151 n=8375 phi=430.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=3387 end=83163 n=8376 phi=430.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=3397 end=83162 n=8375 phi=929.0
+  int 3380 83163 streams=9 median=430.0 spread=552.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=675.0 group=430.0 d=245.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=678.0 group=430.0 d=248.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=929.0 group=430.0 d=499.0
+== dumps/eth1_dump_23_39_17_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=112618 n=11611 phi=375.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=2 end=112621 n=11611 phi=673.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=3 end=112622 n=11611 phi=926.0
+  seg AMU3 9c:d3:32:00:a6:df B start=4 end=112620 n=11611 phi=675.0
+  seg AMU5 9c:d3:32:00:a6:db B start=5 end=112616 n=11610 phi=428.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=6 end=112615 n=11610 phi=428.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=7 end=112619 n=11611 phi=423.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=8 end=112613 n=11610 phi=426.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=9 end=112612 n=11610 phi=425.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=31682 end=112617 n=8092 phi=428.0
+  int 1 112622 streams=10 median=428.0 spread=551.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=673.0 group=428.0 d=245.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=926.0 group=428.0 d=498.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=675.0 group=428.0 d=247.0
+== dumps/eth1_dump_23_45_31_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=71689 n=7519 phi=410.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=75707 end=76747 n=105 phi=595.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=2 end=71692 n=7519 phi=921.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=75711 end=76748 n=105 phi=398.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=3 end=71690 n=7519 phi=670.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=75710 end=76738 n=104 phi=394.0
+  seg AMU3 9c:d3:32:00:a6:df B start=4 end=71695 n=7519 phi=675.0
+  seg AMU3 9c:d3:32:00:a6:df B start=75714 end=76739 n=104 phi=398.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=5 end=71691 n=7519 phi=425.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=75709 end=76741 n=104 phi=648.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=6 end=71696 n=7519 phi=428.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=75708 end=76745 n=104 phi=646.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=7 end=71693 n=7519 phi=423.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=75712 end=76743 n=104 phi=647.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=8 end=71694 n=7519 phi=428.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=75715 end=76742 n=104 phi=649.0
+  seg AMU5 9c:d3:32:00:a6:db B start=9 end=71697 n=7519 phi=444.0
+  seg AMU5 9c:d3:32:00:a6:db B start=75713 end=76740 n=104 phi=651.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=31689 end=76746 n=8104 phi=624.0
+== dumps/eth1_dump_23_45_33_29-10-2022.pcap
+  seg AMU1 9c:d3:32:00:a6:b8 B start=1 end=86926 n=11694 phi=647.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=3348 end=86927 n=8356 phi=594.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=3349 end=86928 n=8356 phi=643.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=3350 end=86930 n=8356 phi=644.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=3351 end=86929 n=8356 phi=392.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=3352 end=86919 n=8355 phi=394.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=3353 end=86932 n=8356 phi=644.0
+  seg AMU5 9c:d3:32:00:a6:db B start=3354 end=86923 n=8355 phi=647.0
+  seg AMU3 9c:d3:32:00:a6:df B start=3355 end=86922 n=8355 phi=395.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=3356 end=86931 n=8356 phi=645.0
+  int 1 86932 streams=10 median=643.0 spread=255.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=392.0 group=643.0 d=-251.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=394.0 group=643.0 d=-249.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=395.0 group=643.0 d=-248.0
+== dumps/eth1_dump_23_54_13_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=31067 n=3452 phi=-484.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=59097 end=88091 n=4142 phi=418.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=2 end=87094 n=11452 phi=-701.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=3 end=59088 n=7452 phi=-438.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=87106 end=88088 n=141 phi=426.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=4 end=87096 n=11452 phi=-436.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=5 end=31070 n=3452 phi=-433.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=59099 end=88094 n=4142 phi=423.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=6 end=59089 n=7452 phi=-436.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=87105 end=88095 n=142 phi=427.0
+  seg AMU5 9c:d3:32:00:a6:db B start=7 end=87095 n=11452 phi=-434.0
+  seg AMU3 9c:d3:32:00:a6:df B start=8 end=31074 n=3452 phi=-683.0
+  seg AMU3 9c:d3:32:00:a6:df B start=59100 end=88093 n=4142 phi=423.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=9 end=59092 n=7452 phi=-682.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=87107 end=88090 n=141 phi=428.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=31082 end=88092 n=8142 phi=421.0
+== dumps/eth1_dump_23_54_16_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=169 n=25 phi=377.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=176 end=106334 n=11670 phi=374.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=2 end=171 n=25 phi=423.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=177 end=106335 n=11670 phi=421.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=3 end=170 n=25 phi=425.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=178 end=106339 n=11670 phi=422.0
+  seg AMU3 9c:d3:32:00:a6:df B start=4 end=172 n=25 phi=425.0
+  seg AMU3 9c:d3:32:00:a6:df B start=179 end=106336 n=11670 phi=423.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=5 end=173 n=25 phi=426.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=182 end=106337 n=11670 phi=424.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=6 end=174 n=25 phi=426.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=181 end=106338 n=11670 phi=424.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=7 end=175 n=25 phi=427.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=180 end=106330 n=11669 phi=425.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=24866 end=106331 n=8145 phi=425.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=24867 end=106332 n=8145 phi=426.0
+  seg AMU5 9c:d3:32:00:a6:db B start=24868 end=106333 n=8145 phi=427.0
+  int 176 106339 streams=10 median=424.0 spread=53.0
+== dumps/eth1_dump_23_54_34_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=127 n=15 phi=374.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=144 end=113903 n=11729 phi=375.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=2 end=113905 n=11745 phi=422.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=3 end=113898 n=11744 phi=425.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=4 end=113904 n=11745 phi=424.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=5 end=113896 n=11744 phi=425.0
+  seg AMU5 9c:d3:32:00:a6:db B start=6 end=113895 n=11744 phi=423.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=7 end=113900 n=11744 phi=427.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=8 end=113901 n=11744 phi=428.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=9 end=113899 n=11744 phi=426.0
+  seg AMU3 9c:d3:32:00:a6:df B start=32227 end=113902 n=8166 phi=429.0
+  int 2 113905 streams=10 median=425.0 spread=54.0
+== dumps/prp0_dump_23_36_27_29-10-2022.pcap
+  seg AMU8 9c:d3:32:00:ab:86 none start=1 end=43622 n=7615 phi=425.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=79664 end=80913 n=126 phi=891.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=3629 end=80906 n=8127 phi=376.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=3630 end=80908 n=8127 phi=381.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=3632 end=80915 n=8127 phi=863.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=3635 end=80909 n=8126 phi=877.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=3636 end=80907 n=8126 phi=884.0
+  seg AMU5 9c:d3:32:00:a6:db none start=3637 end=80911 n=8126 phi=882.0
+  seg AMU3 9c:d3:32:00:a6:df none start=3638 end=80912 n=8126 phi=884.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=3639 end=80910 n=8126 phi=883.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=3640 end=80914 n=8126 phi=885.0
+  int 3629 80915 streams=9 median=882.0 spread=509.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=376.0 group=882.0 d=-506.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=381.0 group=882.0 d=-501.0
+== dumps/prp0_dump_23_36_29_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=113073 n=11642 phi=864.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=2 end=113074 n=11643 phi=376.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=3 end=113067 n=11641 phi=886.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=4 end=113069 n=11641 phi=381.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=5 end=113068 n=11641 phi=877.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=6 end=113064 n=11641 phi=884.0
+  seg AMU5 9c:d3:32:00:a6:db none start=7 end=113075 n=11642 phi=881.0
+  seg AMU3 9c:d3:32:00:a6:df none start=8 end=113076 n=11642 phi=884.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=9 end=113071 n=11641 phi=884.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=30415 end=113072 n=8264 phi=886.0
+  int 1 113076 streams=10 median=881.0 spread=510.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=376.0 group=881.0 d=-505.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=381.0 group=881.0 d=-500.0
+== dumps/prp0_dump_23_37_49_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=65 n=9 phi=903.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=73 end=110576 n=11714 phi=917.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=2 end=66 n=9 phi=913.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=74 end=110577 n=11714 phi=920.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=3 end=70 n=9 phi=416.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=76 end=110580 n=11714 phi=423.0
+  seg AMU5 9c:d3:32:00:a6:db none start=4 end=68 n=9 phi=917.0
+  seg AMU5 9c:d3:32:00:a6:db none start=78 end=110579 n=11714 phi=926.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=5 end=67 n=9 phi=916.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=79 end=110582 n=11714 phi=925.0
+  seg AMU3 9c:d3:32:00:a6:df none start=6 end=69 n=9 phi=918.0
+  seg AMU3 9c:d3:32:00:a6:df none start=77 end=110578 n=11714 phi=926.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=7 end=71 n=9 phi=421.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=75 end=110581 n=11714 phi=429.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=8 end=72 n=9 phi=922.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=80 end=110583 n=11714 phi=941.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=26757 end=110575 n=8380 phi=374.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=26758 end=110574 n=8380 phi=372.0
+  int 73 110583 streams=10 median=917.0 spread=569.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=423.0 group=917.0 d=-494.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=429.0 group=917.0 d=-488.0
+  ev AMU2 sev=W mult=0 split=0 count=1 phi=374.0 group=917.0 d=-543.0
+  ev AMU4 sev=W mult=0 split=0 count=1 phi=372.0 group=917.0 d=-545.0
+== dumps/prp0_dump_23_37_57_29-10-2022.pcap
+  seg AMU2 9c:d3:32:00:a6:bc none start=1 end=87212 n=11649 phi=370.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=2 end=87213 n=11649 phi=369.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=3 end=54220 n=7551 phi=916.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=86250 end=87215 n=98 phi=356.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=4 end=54221 n=7551 phi=426.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=86246 end=87216 n=98 phi=608.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=14223 end=87214 n=8098 phi=345.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=14224 end=87217 n=8098 phi=358.0
+  seg AMU3 9c:d3:32:00:a6:df none start=14225 end=87221 n=8098 phi=360.0
+  seg AMU5 9c:d3:32:00:a6:db none start=14226 end=87220 n=8098 phi=359.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=14227 end=87219 n=8098 phi=609.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=14228 end=87218 n=8098 phi=364.0
+  int 1 87221 streams=8 median=360.0 spread=264.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=609.0 group=360.0 d=249.0
+== dumps/prp0_dump_23_37_59_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=110576 n=11733 phi=346.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=2 end=110581 n=11733 phi=362.0
+  seg AMU5 9c:d3:32:00:a6:db none start=3 end=110583 n=11733 phi=362.0
+  seg AMU3 9c:d3:32:00:a6:df none start=4 end=110580 n=11733 phi=363.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=5 end=110579 n=11733 phi=612.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=6 end=110582 n=11733 phi=366.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=7 end=110574 n=11732 phi=370.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=8 end=110575 n=11732 phi=371.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=27145 end=110578 n=8342 phi=607.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=27149 end=110577 n=8342 phi=355.0
+  int 1 110583 streams=10 median=363.0 spread=266.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=612.0 group=363.0 d=249.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=607.0 group=363.0 d=244.0
+== dumps/prp0_dump_23_38_21_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=113071 n=11638 phi=313.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=2 end=113072 n=11638 phi=325.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=3 end=113073 n=11638 phi=321.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=4 end=113075 n=11638 phi=330.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=5 end=113066 n=11637 phi=331.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=6 end=113068 n=11637 phi=583.0
+  seg AMU5 9c:d3:32:00:a6:db none start=7 end=113076 n=11638 phi=334.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=8 end=113069 n=11637 phi=337.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=9 end=113070 n=11637 phi=588.0
+  seg AMU3 9c:d3:32:00:a6:df none start=30106 end=113074 n=8295 phi=576.0
+  int 1 113076 streams=10 median=331.0 spread=275.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=583.0 group=331.0 d=252.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=588.0 group=331.0 d=257.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=576.0 group=331.0 d=245.0
+== dumps/prp0_dump_23_39_15_29-10-2022.pcap
+  seg AMU2 9c:d3:32:00:a6:bc none start=1 end=43393 n=7375 phi=263.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=79428 end=82206 n=279 phi=407.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=3393 end=82199 n=8279 phi=377.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=3394 end=82202 n=8279 phi=391.0
+  seg AMU3 9c:d3:32:00:a6:df none start=3395 end=82207 n=8279 phi=644.0
+  seg AMU5 9c:d3:32:00:a6:db none start=3396 end=82201 n=8279 phi=398.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=3397 end=82200 n=8279 phi=642.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=3398 end=82203 n=8279 phi=396.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=3399 end=82205 n=8279 phi=396.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=3400 end=82197 n=8278 phi=401.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=3410 end=82204 n=8278 phi=893.0
+  int 3393 82207 streams=9 median=398.0 spread=516.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=644.0 group=398.0 d=246.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=642.0 group=398.0 d=244.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=893.0 group=398.0 d=495.0
+== dumps/prp0_dump_23_39_17_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=109 n=13 phi=377.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=118 end=113070 n=11646 phi=375.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=2 end=112 n=13 phi=640.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=121 end=113076 n=11646 phi=639.0
+  seg AMU3 9c:d3:32:00:a6:df none start=3 end=111 n=13 phi=642.0
+  seg AMU3 9c:d3:32:00:a6:df none start=120 end=113072 n=11646 phi=640.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=4 end=113 n=13 phi=893.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=125 end=113077 n=11646 phi=891.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=5 end=110 n=13 phi=389.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=124 end=113071 n=11646 phi=387.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=6 end=114 n=13 phi=397.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=123 end=113078 n=11646 phi=395.0
+  seg AMU5 9c:d3:32:00:a6:db none start=7 end=117 n=13 phi=399.0
+  seg AMU5 9c:d3:32:00:a6:db none start=122 end=113074 n=11646 phi=395.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=8 end=115 n=13 phi=399.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=119 end=113073 n=11646 phi=393.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=9 end=116 n=13 phi=403.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=126 end=113075 n=11646 phi=399.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=31976 end=113079 n=8109 phi=399.0
+  int 118 113079 streams=10 median=395.0 spread=516.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=639.0 group=395.0 d=244.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=640.0 group=395.0 d=245.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=891.0 group=395.0 d=496.0
+== dumps/prp0_dump_23_45_31_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=91 n=11 phi=391.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=100 end=71964 n=7539 phi=410.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=75988 end=77038 n=106 phi=595.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=2 end=94 n=11 phi=401.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=103 end=71968 n=7539 phi=414.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=75994 end=77046 n=106 phi=618.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=3 end=92 n=11 phi=653.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=101 end=71965 n=7539 phi=663.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=75992 end=77042 n=106 phi=360.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=4 end=93 n=11 phi=902.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=102 end=71967 n=7539 phi=915.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=75990 end=77044 n=106 phi=364.0
+  seg AMU3 9c:d3:32:00:a6:df none start=5 end=96 n=11 phi=655.0
+  seg AMU3 9c:d3:32:00:a6:df none start=106 end=71970 n=7539 phi=666.0
+  seg AMU3 9c:d3:32:00:a6:df none start=75997 end=77040 n=106 phi=370.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=6 end=99 n=11 phi=407.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=104 end=71966 n=7539 phi=416.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=75991 end=77043 n=106 phi=621.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=7 end=97 n=11 phi=408.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=107 end=71969 n=7539 phi=421.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=75995 end=77045 n=106 phi=622.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=8 end=95 n=11 phi=409.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=105 end=71971 n=7539 phi=421.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=75989 end=77039 n=106 phi=613.0
+  seg AMU5 9c:d3:32:00:a6:db none start=9 end=98 n=11 phi=411.0
+  seg AMU5 9c:d3:32:00:a6:db none start=108 end=71972 n=7539 phi=426.0
+  seg AMU5 9c:d3:32:00:a6:db none start=75993 end=77041 n=106 phi=620.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=31972 end=77037 n=8105 phi=615.0
+== dumps/prp0_dump_23_45_33_29-10-2022.pcap
+  seg AMU1 9c:d3:32:00:a6:b8 none start=1 end=87261 n=11732 phi=619.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=3357 end=87252 n=8388 phi=594.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=3358 end=87254 n=8388 phi=609.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=3359 end=87253 n=8388 phi=358.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=3360 end=87255 n=8388 phi=612.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=3361 end=87256 n=8388 phi=355.0
+  seg AMU5 9c:d3:32:00:a6:db none start=3362 end=87257 n=8388 phi=613.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=3363 end=87260 n=8388 phi=610.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=3364 end=87259 n=8388 phi=614.0
+  seg AMU3 9c:d3:32:00:a6:df none start=3366 end=87258 n=8388 phi=363.0
+  int 1 87261 streams=10 median=609.0 spread=264.0
+  ev AMU6 sev=W mult=1 split=0 count=1 phi=358.0 group=609.0 d=-251.0
+  ev AMU9 sev=W mult=1 split=0 count=1 phi=355.0 group=609.0 d=-254.0
+  ev AMU3 sev=W mult=1 split=0 count=1 phi=363.0 group=609.0 d=-246.0
+== dumps/prp0_dump_23_54_13_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=31383 n=3487 phi=-484.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=59410 end=88384 n=4139 phi=380.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=2 end=87408 n=11487 phi=-723.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=3 end=59402 n=7487 phi=-466.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=87419 end=88382 n=138 phi=395.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=4 end=59403 n=7487 phi=-468.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=87420 end=88381 n=138 phi=393.0
+  seg AMU5 9c:d3:32:00:a6:db none start=5 end=87409 n=11487 phi=-468.0
+  seg AMU3 9c:d3:32:00:a6:df none start=6 end=31391 n=3487 phi=-713.0
+  seg AMU3 9c:d3:32:00:a6:df none start=59413 end=88386 n=4139 phi=387.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=7 end=31390 n=3487 phi=-465.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=59412 end=88387 n=4139 phi=386.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=8 end=59404 n=7487 phi=-713.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=87421 end=88383 n=138 phi=395.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=9 end=87410 n=11487 phi=-468.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=31398 end=88385 n=8139 phi=389.0
+== dumps/prp0_dump_23_54_16_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=176 n=26 phi=377.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=183 end=105512 n=11597 phi=374.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=2 end=178 n=26 phi=387.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=184 end=105513 n=11597 phi=383.0
+  seg AMU3 9c:d3:32:00:a6:df none start=3 end=179 n=26 phi=389.0
+  seg AMU3 9c:d3:32:00:a6:df none start=185 end=105505 n=11596 phi=387.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=4 end=177 n=26 phi=389.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=189 end=105504 n=11596 phi=386.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=5 end=180 n=26 phi=393.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=187 end=105508 n=11596 phi=392.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=6 end=181 n=26 phi=393.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=186 end=105506 n=11596 phi=390.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=7 end=182 n=26 phi=393.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=188 end=105507 n=11596 phi=391.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=25075 end=105509 n=8042 phi=395.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=25076 end=105511 n=8042 phi=397.0
+  seg AMU5 9c:d3:32:00:a6:db none start=25077 end=105510 n=8042 phi=397.0
+  int 183 105513 streams=10 median=390.0 spread=23.0
+== dumps/prp0_dump_23_54_34_29-10-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=113068 n=11663 phi=375.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=2 end=113069 n=11663 phi=385.0
+  seg AMU5 9c:d3:32:00:a6:db none start=3 end=113070 n=11663 phi=387.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=4 end=113072 n=11663 phi=392.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=5 end=113071 n=11663 phi=390.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=6 end=113074 n=11663 phi=393.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=7 end=113075 n=11663 phi=391.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=8 end=113073 n=11663 phi=396.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=9 end=113076 n=11663 phi=399.0
+  seg AMU3 9c:d3:32:00:a6:df none start=32264 end=113067 n=8079 phi=401.0
+  int 1 113076 streams=10 median=391.0 spread=26.0
+== tavriya/RAS/dumps/eth0_dump_01_34_53_01-11-2022.pcap
+  seg AMU8 9c:d3:32:00:a0:e3 A start=1 end=101026 n=11607 phi=371.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=2 end=101027 n=11607 phi=377.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=3 end=101029 n=11607 phi=382.0
+  seg AMU7 9c:d3:32:00:ec:be A start=4 end=101028 n=11607 phi=378.0
+  seg AMU4 9c:d3:32:00:a6:ed A start=5 end=101031 n=11607 phi=385.0
+  seg AMU6 9c:d3:32:00:a6:c5 A start=6 end=101030 n=11607 phi=381.0
+  seg AMU2 9c:d3:32:00:a6:ea A start=7 end=101033 n=11607 phi=384.0
+  seg AMU3 9c:d3:32:00:a6:b9 A start=8 end=101032 n=11607 phi=384.0
+  seg AMU5 9c:d3:32:00:a6:b4 A start=27828 end=101025 n=8131 phi=389.0
+  int 1 101033 streams=9 median=382.0 spread=18.0
+== tavriya/RAS/dumps/eth1_dump_01_34_53_01-11-2022.pcap
+  seg AMU8 9c:d3:32:00:a0:e3 B start=1 end=100799 n=11583 phi=404.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=2 end=100798 n=11583 phi=420.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=3 end=100800 n=11583 phi=416.0
+  seg AMU2 9c:d3:32:00:a6:ea B start=4 end=100801 n=11583 phi=424.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=5 end=100796 n=11583 phi=415.0
+  seg AMU7 9c:d3:32:00:ec:be B start=6 end=100797 n=11583 phi=413.0
+  seg AMU3 9c:d3:32:00:a6:b9 B start=7 end=100802 n=11583 phi=425.0
+  seg AMU4 9c:d3:32:00:a6:ed B start=8 end=100803 n=11583 phi=426.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=27904 end=100795 n=8097 phi=434.0
+  int 1 100803 streams=9 median=420.0 spread=30.0
+== tavriya/RAS/dumps/prp0_dump_01_34_53_01-11-2022.pcap
+  seg AMU8 9c:d3:32:00:a0:e3 none start=1 end=89 n=12 phi=371.0
+  seg AMU8 9c:d3:32:00:a0:e3 none start=97 end=102058 n=11717 phi=371.0
+  seg AMU4 9c:d3:32:00:a6:ed none start=2 end=92 n=12 phi=379.0
+  seg AMU4 9c:d3:32:00:a6:ed none start=103 end=102055 n=11716 phi=385.0
+  seg AMU6 9c:d3:32:00:a6:c5 none start=3 end=93 n=12 phi=377.0
+  seg AMU6 9c:d3:32:00:a6:c5 none start=101 end=102061 n=11717 phi=381.0
+  seg AMU9 9c:d3:32:00:ac:0d none start=4 end=91 n=12 phi=377.0
+  seg AMU9 9c:d3:32:00:ac:0d none start=98 end=102052 n=11716 phi=377.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=5 end=90 n=12 phi=381.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=102 end=102060 n=11717 phi=382.0
+  seg AMU2 9c:d3:32:00:a6:ea none start=6 end=96 n=12 phi=381.0
+  seg AMU2 9c:d3:32:00:a6:ea none start=100 end=102062 n=11717 phi=384.0
+  seg AMU3 9c:d3:32:00:a6:b9 none start=7 end=94 n=12 phi=380.0
+  seg AMU3 9c:d3:32:00:a6:b9 none start=104 end=102056 n=11716 phi=384.0
+  seg AMU7 9c:d3:32:00:ec:be none start=8 end=95 n=12 phi=382.0
+  seg AMU7 9c:d3:32:00:ec:be none start=99 end=102059 n=11717 phi=378.0
+  seg AMU5 9c:d3:32:00:a6:b4 none start=28320 end=102057 n=8191 phi=389.0
+  int 97 102062 streams=9 median=382.0 spread=18.0
+== tavriya_upd_01/RAS/dumps/eth0_dump_09_33_51_05-11-2022.pcap
+  seg AMU8 9c:d3:32:00:a0:e3 A start=1 end=33 n=9 phi=830.0
+  seg AMU8 9c:d3:32:00:a0:e3 A start=37 end=41443 n=7347 phi=827.0
+  seg AMU8 9c:d3:32:00:a0:e3 A start=69477 end=71817 n=261 phi=374.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=2 end=35 n=9 phi=335.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=38 end=13440 n=3347 phi=332.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=41456 end=71824 n=4262 phi=370.0
+  seg AMU4 9c:d3:32:00:a6:ed A start=3 end=34 n=9 phi=835.0
+  seg AMU4 9c:d3:32:00:a6:ed A start=39 end=41444 n=7347 phi=831.0
+  seg AMU4 9c:d3:32:00:a6:ed A start=69478 end=71818 n=261 phi=376.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=4 end=36 n=9 phi=838.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=40 end=13442 n=3347 phi=835.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=41455 end=71823 n=4262 phi=367.0
+  seg AMU2 9c:d3:32:00:a6:ea A start=13445 end=71819 n=8262 phi=384.0
+  seg AMU7 9c:d3:32:00:ec:be A start=13446 end=71825 n=8262 phi=384.0
+  seg AMU3 9c:d3:32:00:a6:b9 A start=13447 end=71821 n=8262 phi=385.0
+  seg AMU6 9c:d3:32:00:a6:c5 A start=13448 end=71820 n=8262 phi=385.0
+  seg AMU5 9c:d3:32:00:a6:b4 A start=13449 end=71822 n=8262 phi=385.0
+  int 13445 71825 streams=7 median=384.0 spread=18.0
+== tavriya_upd_01/RAS/dumps/eth0_dump_09_33_53_05-11-2022.pcap
+  seg AMU3 9c:d3:32:00:a6:b9 A start=1 end=211 n=31 phi=362.0
+  seg AMU3 9c:d3:32:00:a6:b9 A start=218 end=98282 n=11670 phi=357.0
+  seg AMU6 9c:d3:32:00:a6:c5 A start=2 end=214 n=31 phi=363.0
+  seg AMU6 9c:d3:32:00:a6:c5 A start=224 end=98283 n=11670 phi=358.0
+  seg AMU2 9c:d3:32:00:a6:ea A start=3 end=213 n=31 phi=360.0
+  seg AMU2 9c:d3:32:00:a6:ea A start=220 end=98280 n=11670 phi=355.0
+  seg AMU7 9c:d3:32:00:ec:be A start=4 end=212 n=31 phi=363.0
+  seg AMU7 9c:d3:32:00:ec:be A start=219 end=98278 n=11669 phi=365.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=5 end=215 n=31 phi=368.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=222 end=98284 n=11670 phi=363.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=6 end=216 n=31 phi=372.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=223 end=98277 n=11669 phi=366.0
+  seg AMU5 9c:d3:32:00:a6:b4 A start=7 end=217 n=31 phi=365.0
+  seg AMU5 9c:d3:32:00:a6:b4 A start=221 end=98281 n=11670 phi=360.0
+  seg AMU8 9c:d3:32:00:a0:e3 A start=24757 end=98276 n=8167 phi=367.0
+  seg AMU4 9c:d3:32:00:a6:ed A start=24758 end=98279 n=8167 phi=369.0
+  int 218 98284 streams=9 median=363.0 spread=14.0
+== tavriya_upd_01/RAS/dumps/eth0_dump_23_22_33_05-11-2022.pcap
+  seg AMU9 9c:d3:32:00:ac:0d A start=1 end=51758 n=7290 phi=340.0
+  seg AMU9 9c:d3:32:00:ac:0d A start=67792 end=70564 n=309 phi=376.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=2 end=51760 n=7290 phi=344.0
+  seg AMU1 9c:d3:32:00:a6:d0 A start=67794 end=70557 n=308 phi=378.0
+  seg AMU6 9c:d3:32:00:a6:c5 A start=3 end=51761 n=7290 phi=347.0
+  seg AMU6 9c:d3:32:00:a6:c5 A start=67795 end=70558 n=308 phi=379.0
+  seg AMU2 9c:d3:32:00:a6:ea A start=4 end=19758 n=3290 phi=350.0
+  seg AMU2 9c:d3:32:00:a6:ea A start=51769 end=70563 n=4309 phi=370.0
+  seg AMU5 9c:d3:32:00:a6:b4 A start=5 end=51759 n=7290 phi=346.0
+  seg AMU5 9c:d3:32:00:a6:b4 A start=67793 end=70556 n=308 phi=378.0
+  seg AMU8 9c:d3:32:00:a0:e3 A start=6 end=51762 n=7290 phi=350.0
+  seg AMU8 9c:d3:32:00:a0:e3 A start=67791 end=70562 n=309 phi=370.0
+  seg AMU7 9c:d3:32:00:ec:be A start=19765 end=70560 n=8309 phi=369.0
+  seg AMU3 9c:d3:32:00:a6:b9 A start=19766 end=70561 n=8309 phi=372.0
+  seg AMU4 9c:d3:32:00:a6:ed A start=19767 end=70559 n=8309 phi=371.0
+== tavriya_upd_01/RAS/dumps/eth1_dump_09_33_51_05-11-2022.pcap
+  seg AMU8 9c:d3:32:00:a0:e3 B start=1 end=41522 n=7376 phi=847.0
+  seg AMU8 9c:d3:32:00:a0:e3 B start=69554 end=71819 n=253 phi=419.0
+  seg AMU4 9c:d3:32:00:a6:ed B start=2 end=41523 n=7376 phi=854.0
+  seg AMU4 9c:d3:32:00:a6:ed B start=69555 end=71823 n=253 phi=425.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=3 end=13519 n=3376 phi=355.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=41535 end=71820 n=4253 phi=411.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=4 end=13521 n=3376 phi=880.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=41534 end=71821 n=4253 phi=409.0
+  seg AMU2 9c:d3:32:00:a6:ea B start=13524 end=71824 n=8254 phi=388.0
+  seg AMU7 9c:d3:32:00:ec:be B start=13525 end=71818 n=8253 phi=391.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=13526 end=71816 n=8253 phi=392.0
+  seg AMU3 9c:d3:32:00:a6:b9 B start=13527 end=71817 n=8253 phi=393.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=13528 end=71822 n=8253 phi=395.0
+  int 13524 71824 streams=7 median=393.0 spread=23.0
+== tavriya_upd_01/RAS/dumps/eth1_dump_09_33_53_05-11-2022.pcap
+  seg AMU2 9c:d3:32:00:a6:ea B start=1 end=204 n=30 phi=394.0
+  seg AMU2 9c:d3:32:00:a6:ea B start=213 end=97290 n=11563 phi=391.0
+  seg AMU7 9c:d3:32:00:ec:be B start=2 end=207 n=30 phi=395.0
+  seg AMU7 9c:d3:32:00:ec:be B start=211 end=97293 n=11563 phi=396.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=3 end=208 n=30 phi=399.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=214 end=97285 n=11562 phi=397.0
+  seg AMU3 9c:d3:32:00:a6:b9 B start=4 end=206 n=30 phi=398.0
+  seg AMU3 9c:d3:32:00:a6:b9 B start=215 end=97291 n=11563 phi=394.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=5 end=205 n=30 phi=397.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=212 end=97292 n=11563 phi=395.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=6 end=210 n=30 phi=412.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=217 end=97288 n=11562 phi=409.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=7 end=209 n=30 phi=408.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=216 end=97284 n=11562 phi=407.0
+  seg AMU8 9c:d3:32:00:a0:e3 B start=24834 end=97287 n=8048 phi=408.0
+  seg AMU4 9c:d3:32:00:a6:ed B start=24835 end=97289 n=8048 phi=414.0
+  int 211 97293 streams=9 median=397.0 spread=23.0
+== tavriya_upd_01/RAS/dumps/eth1_dump_23_22_33_05-11-2022.pcap
+  seg AMU9 9c:d3:32:00:ac:0d B start=1 end=343 n=58 phi=368.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=349 end=51998 n=7272 phi=366.0
+  seg AMU9 9c:d3:32:00:ac:0d B start=68032 end=70965 n=327 phi=417.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=2 end=344 n=58 phi=375.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=351 end=51999 n=7272 phi=373.0
+  seg AMU5 9c:d3:32:00:a6:b4 B start=68035 end=70967 n=327 phi=421.0
+  seg AMU2 9c:d3:32:00:a6:ea B start=3 end=347 n=58 phi=382.0
+  seg AMU2 9c:d3:32:00:a6:ea B start=354 end=19996 n=3272 phi=385.0
+  seg AMU2 9c:d3:32:00:a6:ea B start=52009 end=70974 n=4328 phi=416.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=4 end=346 n=58 phi=377.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=353 end=52001 n=7272 phi=374.0
+  seg AMU6 9c:d3:32:00:a6:c5 B start=68033 end=70976 n=328 phi=422.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=5 end=345 n=58 phi=374.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=350 end=52000 n=7272 phi=371.0
+  seg AMU1 9c:d3:32:00:a6:d0 B start=68034 end=70975 n=328 phi=420.0
+  seg AMU8 9c:d3:32:00:a0:e3 B start=6 end=348 n=58 phi=388.0
+  seg AMU8 9c:d3:32:00:a0:e3 B start=352 end=52002 n=7272 phi=382.0
+  seg AMU8 9c:d3:32:00:a0:e3 B start=68031 end=70972 n=328 phi=405.0
+  seg AMU7 9c:d3:32:00:ec:be B start=20003 end=70971 n=8328 phi=385.0
+  seg AMU3 9c:d3:32:00:a6:b9 B start=20004 end=70973 n=8328 phi=395.0
+  seg AMU4 9c:d3:32:00:a6:ed B start=20005 end=70970 n=8328 phi=390.0
+== tavriya_upd_01/RAS/dumps/prp0_dump_09_33_51_05-11-2022.pcap
+  seg AMU8 9c:d3:32:00:a0:e3 none start=1 end=41528 n=7378 phi=827.0
+  seg AMU8 9c:d3:32:00:a0:e3 none start=69559 end=71819 n=252 phi=374.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=2 end=13524 n=3378 phi=332.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=41541 end=71816 n=4252 phi=370.0
+  seg AMU4 9c:d3:32:00:a6:ed none start=3 end=41529 n=7378 phi=831.0
+  seg AMU4 9c:d3:32:00:a6:ed none start=69560 end=71818 n=252 phi=376.0
+  seg AMU9 9c:d3:32:00:ac:0d none start=4 end=13526 n=3378 phi=835.0
+  seg AMU9 9c:d3:32:00:ac:0d none start=41540 end=71814 n=4252 phi=367.0
+  seg AMU2 9c:d3:32:00:a6:ea none start=13529 end=71820 n=8253 phi=362.0
+  seg AMU7 9c:d3:32:00:ec:be none start=13530 end=71812 n=8252 phi=368.0
+  seg AMU6 9c:d3:32:00:a6:c5 none start=13531 end=71821 n=8253 phi=367.0
+  seg AMU3 9c:d3:32:00:a6:b9 none start=13532 end=71822 n=8253 phi=365.0
+  seg AMU5 9c:d3:32:00:a6:b4 none start=13533 end=71817 n=8252 phi=370.0
+  int 13529 71822 streams=7 median=367.0 spread=8.0
+== tavriya_upd_01/RAS/dumps/prp0_dump_09_33_53_05-11-2022.pcap
+  seg AMU6 9c:d3:32:00:a6:c5 none start=1 end=98277 n=11716 phi=358.0
+  seg AMU3 9c:d3:32:00:a6:b9 none start=2 end=98278 n=11716 phi=357.0
+  seg AMU7 9c:d3:32:00:ec:be none start=3 end=98283 n=11716 phi=365.0
+  seg AMU9 9c:d3:32:00:ac:0d none start=4 end=98280 n=11716 phi=363.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=5 end=98281 n=11716 phi=366.0
+  seg AMU5 9c:d3:32:00:a6:b4 none start=6 end=98279 n=11716 phi=360.0
+  seg AMU2 9c:d3:32:00:a6:ea none start=7 end=98276 n=11716 phi=355.0
+  seg AMU8 9c:d3:32:00:a0:e3 none start=25237 end=98282 n=8114 phi=367.0
+  seg AMU4 9c:d3:32:00:a6:ed none start=25238 end=98275 n=8113 phi=369.0
+  int 1 98283 streams=9 median=363.0 spread=14.0
+== tavriya_upd_01/RAS/dumps/prp0_dump_23_22_33_05-11-2022.pcap
+  seg AMU9 9c:d3:32:00:ac:0d none start=1 end=52094 n=7346 phi=340.0
+  seg AMU9 9c:d3:32:00:ac:0d none start=68125 end=70699 n=287 phi=376.0
+  seg AMU6 9c:d3:32:00:a6:c5 none start=2 end=52097 n=7346 phi=347.0
+  seg AMU6 9c:d3:32:00:a6:c5 none start=68128 end=70690 n=286 phi=379.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=3 end=52096 n=7346 phi=344.0
+  seg AMU1 9c:d3:32:00:a6:d0 none start=68127 end=70691 n=286 phi=378.0
+  seg AMU5 9c:d3:32:00:a6:b4 none start=4 end=52095 n=7346 phi=346.0
+  seg AMU5 9c:d3:32:00:a6:b4 none start=68126 end=70700 n=287 phi=379.0
+  seg AMU8 9c:d3:32:00:a0:e3 none start=5 end=52098 n=7346 phi=350.0
+  seg AMU8 9c:d3:32:00:a0:e3 none start=68124 end=70696 n=287 phi=370.0
+  seg AMU2 9c:d3:32:00:a6:ea none start=6 end=20091 n=3346 phi=350.0
+  seg AMU2 9c:d3:32:00:a6:ea none start=52105 end=70697 n=4287 phi=370.0
+  seg AMU7 9c:d3:32:00:ec:be none start=20098 end=70695 n=8287 phi=369.0
+  seg AMU3 9c:d3:32:00:a6:b9 none start=20099 end=70698 n=8287 phi=372.0
+  seg AMU4 9c:d3:32:00:a6:ed none start=20100 end=70694 n=8287 phi=371.0
+== vodovod/RAS/dumps/eth0_dump_01_45_08_01-11-2022.pcap
+  seg AMU4 9c:d3:32:00:ec:bc A start=1 end=185 n=24 phi=582.0
+  seg AMU4 9c:d3:32:00:ec:bc A start=193 end=44477 n=7533 phi=578.0
+  seg AMU4 9c:d3:32:00:ec:bc A start=84495 end=86211 n=157 phi=865.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=2 end=186 n=24 phi=584.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=194 end=28457 n=3533 phi=581.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=44489 end=86216 n=4157 phi=868.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=3 end=187 n=24 phi=586.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=195 end=28458 n=3533 phi=583.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=44491 end=86213 n=4157 phi=872.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=4 end=188 n=24 phi=338.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=196 end=28459 n=3533 phi=336.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=44485 end=86214 n=4158 phi=374.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=5 end=189 n=24 phi=590.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=197 end=28460 n=3533 phi=588.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=44495 end=86217 n=4157 phi=878.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=6 end=190 n=24 phi=592.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=198 end=28461 n=3533 phi=591.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=44493 end=86215 n=4157 phi=874.0
+  seg AMU6 9c:d3:32:00:a6:de A start=7 end=191 n=24 phi=595.0
+  seg AMU6 9c:d3:32:00:a6:de A start=199 end=28463 n=3533 phi=593.0
+  seg AMU6 9c:d3:32:00:a6:de A start=44494 end=86218 n=4157 phi=880.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=8 end=192 n=24 phi=346.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=200 end=28462 n=3533 phi=344.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=44484 end=86207 n=4157 phi=379.0
+  seg AMU11 9c:d3:32:00:cb:d3 A start=28465 end=86209 n=8158 phi=378.0
+  seg AMU8 9c:d3:32:00:a6:e7 A start=28466 end=86212 n=8158 phi=381.0
+  seg AMU3 9c:d3:32:00:ec:bb A start=28469 end=86210 n=8157 phi=879.0
+== vodovod/RAS/dumps/eth0_dump_01_48_22_01-11-2022.pcap
+  seg AMU11 9c:d3:32:00:cb:d3 A start=1 end=91 n=10 phi=407.0
+  seg AMU11 9c:d3:32:00:cb:d3 A start=101 end=50102 n=7398 phi=414.0
+  seg AMU11 9c:d3:32:00:cb:d3 A start=82123 end=84904 n=253 phi=866.0
+  seg AMU4 9c:d3:32:00:ec:bc A start=2 end=92 n=10 phi=908.0
+  seg AMU4 9c:d3:32:00:ec:bc A start=102 end=50103 n=7398 phi=915.0
+  seg AMU4 9c:d3:32:00:ec:bc A start=82113 end=84906 n=254 phi=368.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=3 end=93 n=10 phi=911.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=106 end=34082 n=3398 phi=912.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=50107 end=84907 n=4254 phi=365.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=4 end=97 n=10 phi=417.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=107 end=34084 n=3398 phi=414.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=50119 end=84913 n=4253 phi=876.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=5 end=96 n=10 phi=415.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=103 end=34079 n=3398 phi=414.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=50118 end=84910 n=4253 phi=873.0
+  seg AMU6 9c:d3:32:00:a6:de A start=6 end=94 n=10 phi=917.0
+  seg AMU6 9c:d3:32:00:a6:de A start=108 end=34083 n=3398 phi=919.0
+  seg AMU6 9c:d3:32:00:a6:de A start=50111 end=84909 n=4254 phi=376.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=7 end=95 n=10 phi=913.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=104 end=34080 n=3398 phi=915.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=50108 end=84912 n=4254 phi=370.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=8 end=98 n=10 phi=918.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=105 end=34081 n=3398 phi=917.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=50109 end=84911 n=4254 phi=377.0
+  seg AMU8 9c:d3:32:00:a6:e7 A start=9 end=100 n=10 phi=424.0
+  seg AMU8 9c:d3:32:00:a6:e7 A start=109 end=50104 n=7398 phi=420.0
+  seg AMU8 9c:d3:32:00:a6:e7 A start=82131 end=84914 n=253 phi=890.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=10 end=99 n=10 phi=923.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=110 end=34085 n=3398 phi=923.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=50110 end=84908 n=4254 phi=373.0
+  seg AMU3 9c:d3:32:00:ec:bb A start=34090 end=84905 n=8254 phi=362.0
+== vodovod/RAS/dumps/eth0_dump_01_48_24_01-11-2022.pcap
+  seg AMU3 9c:d3:32:00:ec:bb A start=1 end=118172 n=11685 phi=364.0
+  seg AMU9 9c:d3:32:00:a0:e9 A start=2 end=118174 n=11685 phi=367.0
+  seg AMU2 9c:d3:32:00:ec:ba A start=3 end=118175 n=11685 phi=371.0
+  seg AMU10 9c:d3:32:00:ab:8b A start=4 end=118178 n=11685 phi=874.0
+  seg AMU5 9c:d3:32:00:a6:c6 A start=5 end=118176 n=11685 phi=378.0
+  seg AMU1 9c:d3:32:00:ec:b9 A start=6 end=118177 n=11685 phi=374.0
+  seg AMU6 9c:d3:32:00:a6:de A start=7 end=118168 n=11684 phi=377.0
+  seg AMU7 9c:d3:32:00:a6:e1 A start=8 end=118169 n=11684 phi=877.0
+  seg AMU4 9c:d3:32:00:ec:bc A start=27696 end=118173 n=8224 phi=366.0
+  seg AMU11 9c:d3:32:00:cb:d3 A start=27706 end=118171 n=8223 phi=864.0
+  seg AMU8 9c:d3:32:00:a6:e7 A start=27714 end=118170 n=8222 phi=881.0
+  int 1 118178 streams=11 median=377.0 spread=517.0
+  ev AMU10 sev=W mult=1 split=0 count=1 phi=874.0 group=377.0 d=497.0
+  ev AMU7 sev=W mult=1 split=0 count=1 phi=877.0 group=377.0 d=500.0
+  ev AMU11 sev=W mult=1 split=0 count=1 phi=864.0 group=377.0 d=487.0
+  ev AMU8 sev=W mult=1 split=0 count=1 phi=881.0 group=377.0 d=504.0
+== vodovod/RAS/dumps/eth1_dump_01_45_08_01-11-2022.pcap
+  seg AMU4 9c:d3:32:00:ec:bc B start=1 end=44830 n=7601 phi=571.0
+  seg AMU4 9c:d3:32:00:ec:bc B start=84853 end=86206 n=124 phi=901.0
+  seg AMU9 9c:d3:32:00:a0:e9 B start=2 end=28812 n=3601 phi=619.0
+  seg AMU9 9c:d3:32:00:a0:e9 B start=44842 end=86208 n=4124 phi=902.0
+  seg AMU2 9c:d3:32:00:ec:ba B start=3 end=28813 n=3601 phi=620.0
+  seg AMU2 9c:d3:32:00:ec:ba B start=44844 end=86209 n=4124 phi=904.0
+  seg AMU10 9c:d3:32:00:ab:8b B start=4 end=28814 n=3601 phi=371.0
+  seg AMU10 9c:d3:32:00:ab:8b B start=44838 end=86210 n=4125 phi=405.0
+  seg AMU5 9c:d3:32:00:a6:c6 B start=5 end=28815 n=3601 phi=622.0
+  seg AMU5 9c:d3:32:00:a6:c6 B start=44848 end=86212 n=4124 phi=906.0
+  seg AMU1 9c:d3:32:00:ec:b9 B start=6 end=28816 n=3601 phi=623.0
+  seg AMU1 9c:d3:32:00:ec:b9 B start=44846 end=86211 n=4124 phi=905.0
+  seg AMU6 9c:d3:32:00:a6:de B start=7 end=28818 n=3601 phi=624.0
+  seg AMU6 9c:d3:32:00:a6:de B start=44847 end=86203 n=4123 phi=907.0
+  seg AMU7 9c:d3:32:00:a6:e1 B start=8 end=28817 n=3601 phi=374.0
+  seg AMU7 9c:d3:32:00:a6:e1 B start=44837 end=86201 n=4124 phi=407.0
+  seg AMU11 9c:d3:32:00:cb:d3 B start=28820 end=86204 n=8125 phi=365.0
+  seg AMU8 9c:d3:32:00:a6:e7 B start=28821 end=86207 n=8125 phi=404.0
+  seg AMU3 9c:d3:32:00:ec:bb B start=28824 end=86205 n=8124 phi=865.0
+== vodovod/RAS/dumps/eth1_dump_01_48_22_01-11-2022.pcap
+  seg AMU11 9c:d3:32:00:cb:d3 B start=1 end=50393 n=7437 phi=399.0
+  seg AMU11 9c:d3:32:00:cb:d3 B start=82415 end=84899 n=227 phi=856.0
+  seg AMU4 9c:d3:32:00:ec:bc B start=2 end=50394 n=7437 phi=902.0
+  seg AMU4 9c:d3:32:00:ec:bc B start=82405 end=84900 n=228 phi=400.0
+  seg AMU9 9c:d3:32:00:a0:e9 B start=3 end=34375 n=3437 phi=946.0
+  seg AMU9 9c:d3:32:00:a0:e9 B start=50398 end=84902 n=4228 phi=400.0
+  seg AMU7 9c:d3:32:00:a6:e1 B start=4 end=34376 n=3437 phi=447.0
+  seg AMU7 9c:d3:32:00:a6:e1 B start=50410 end=84908 n=4227 phi=906.0
+  seg AMU10 9c:d3:32:00:ab:8b B start=5 end=34373 n=3437 phi=447.0
+  seg AMU10 9c:d3:32:00:ab:8b B start=50409 end=84904 n=4227 phi=904.0
+  seg AMU2 9c:d3:32:00:ec:ba B start=6 end=34372 n=3437 phi=947.0
+  seg AMU2 9c:d3:32:00:ec:ba B start=50399 end=84907 n=4228 phi=403.0
+  seg AMU5 9c:d3:32:00:a6:c6 B start=7 end=34374 n=3437 phi=948.0
+  seg AMU5 9c:d3:32:00:a6:c6 B start=50400 end=84906 n=4228 phi=406.0
+  seg AMU6 9c:d3:32:00:a6:de B start=8 end=34377 n=3437 phi=949.0
+  seg AMU6 9c:d3:32:00:a6:de B start=50402 end=84903 n=4228 phi=406.0
+  seg AMU8 9c:d3:32:00:a6:e7 B start=9 end=50395 n=7437 phi=450.0
+  seg AMU8 9c:d3:32:00:a6:e7 B start=82423 end=84909 n=227 phi=910.0
+  seg AMU1 9c:d3:32:00:ec:b9 B start=10 end=34378 n=3437 phi=950.0
+  seg AMU1 9c:d3:32:00:ec:b9 B start=50401 end=84905 n=4228 phi=404.0
+  seg AMU3 9c:d3:32:00:ec:bb B start=34383 end=84901 n=8228 phi=353.0
+== vodovod/RAS/dumps/eth1_dump_01_48_24_01-11-2022.pcap
+  seg AMU3 9c:d3:32:00:ec:bb B start=1 end=273 n=35 phi=354.0
+  seg AMU3 9c:d3:32:00:ec:bb B start=280 end=118173 n=11653 phi=354.0
+  seg AMU9 9c:d3:32:00:a0:e9 B start=2 end=266 n=34 phi=361.0
+  seg AMU9 9c:d3:32:00:a0:e9 B start=281 end=118175 n=11653 phi=401.0
+  seg AMU1 9c:d3:32:00:ec:b9 B start=3 end=268 n=34 phi=403.0
+  seg AMU1 9c:d3:32:00:ec:b9 B start=274 end=118169 n=11653 phi=404.0
+  seg AMU10 9c:d3:32:00:ab:8b B start=4 end=270 n=34 phi=904.0
+  seg AMU10 9c:d3:32:00:ab:8b B start=276 end=118167 n=11653 phi=904.0
+  seg AMU6 9c:d3:32:00:a6:de B start=5 end=271 n=34 phi=405.0
+  seg AMU6 9c:d3:32:00:a6:de B start=278 end=118177 n=11654 phi=406.0
+  seg AMU2 9c:d3:32:00:ec:ba B start=6 end=267 n=34 phi=403.0
+  seg AMU2 9c:d3:32:00:ec:ba B start=277 end=118176 n=11654 phi=403.0
+  seg AMU7 9c:d3:32:00:a6:e1 B start=7 end=272 n=34 phi=905.0
+  seg AMU7 9c:d3:32:00:a6:e1 B start=279 end=118165 n=11653 phi=906.0
+  seg AMU5 9c:d3:32:00:a6:c6 B start=8 end=269 n=34 phi=405.0
+  seg AMU5 9c:d3:32:00:a6:c6 B start=275 end=118168 n=11653 phi=406.0
+  seg AMU4 9c:d3:32:00:ec:bc B start=27802 end=118174 n=8214 phi=400.0
+  seg AMU11 9c:d3:32:00:cb:d3 B start=27812 end=118172 n=8213 phi=855.0
+  seg AMU8 9c:d3:32:00:a6:e7 B start=27820 end=118171 n=8212 phi=907.0
+  int 274 118177 streams=11 median=406.0 spread=553.0
+  ev AMU10 sev=W mult=1 split=0 count=1 phi=904.0 group=406.0 d=498.0
+  ev AMU7 sev=W mult=1 split=0 count=1 phi=906.0 group=406.0 d=500.0
+  ev AMU11 sev=W mult=0 split=0 count=1 phi=855.0 group=406.0 d=449.0
+  ev AMU8 sev=W mult=1 split=0 count=1 phi=907.0 group=406.0 d=501.0
+== vodovod/RAS/dumps/prp0_dump_01_48_22_01-11-2022.pcap
+  seg AMU11 9c:d3:32:00:cb:d3 none start=1 end=141 n=15 phi=398.0
+  seg AMU11 9c:d3:32:00:cb:d3 none start=151 end=50417 n=7425 phi=399.0
+  seg AMU11 9c:d3:32:00:cb:d3 none start=82442 end=85533 n=282 phi=856.0
+  seg AMU4 9c:d3:32:00:ec:bc none start=2 end=142 n=15 phi=901.0
+  seg AMU4 9c:d3:32:00:ec:bc none start=152 end=50418 n=7425 phi=902.0
+  seg AMU4 9c:d3:32:00:ec:bc none start=82432 end=85534 n=283 phi=365.0
+  seg AMU7 9c:d3:32:00:a6:e1 none start=3 end=144 n=15 phi=414.0
+  seg AMU7 9c:d3:32:00:a6:e1 none start=157 end=34408 n=3425 phi=414.0
+  seg AMU7 9c:d3:32:00:a6:e1 none start=50434 end=85531 n=4281 phi=876.0
+  seg AMU10 9c:d3:32:00:ab:8b none start=4 end=145 n=15 phi=412.0
+  seg AMU10 9c:d3:32:00:ab:8b none start=153 end=34403 n=3425 phi=414.0
+  seg AMU10 9c:d3:32:00:ab:8b none start=50433 end=85528 n=4281 phi=873.0
+  seg AMU2 9c:d3:32:00:ec:ba none start=5 end=147 n=15 phi=913.0
+  seg AMU2 9c:d3:32:00:ec:ba none start=154 end=34404 n=3425 phi=914.0
+  seg AMU2 9c:d3:32:00:ec:ba none start=50423 end=85525 n=4282 phi=370.0
+  seg AMU5 9c:d3:32:00:a6:c6 none start=6 end=148 n=15 phi=915.0
+  seg AMU5 9c:d3:32:00:a6:c6 none start=156 end=34405 n=3425 phi=917.0
+  seg AMU5 9c:d3:32:00:a6:c6 none start=50424 end=85530 n=4282 phi=377.0
+  seg AMU9 9c:d3:32:00:a0:e9 none start=7 end=143 n=15 phi=912.0
+  seg AMU9 9c:d3:32:00:a0:e9 none start=155 end=34406 n=3425 phi=912.0
+  seg AMU9 9c:d3:32:00:a0:e9 none start=50422 end=85535 n=4283 phi=362.0
+  seg AMU6 9c:d3:32:00:a6:de none start=8 end=146 n=15 phi=916.0
+  seg AMU6 9c:d3:32:00:a6:de none start=158 end=34407 n=3425 phi=919.0
+  seg AMU6 9c:d3:32:00:a6:de none start=50426 end=85529 n=4282 phi=376.0
+  seg AMU1 9c:d3:32:00:ec:b9 none start=9 end=149 n=15 phi=919.0
+  seg AMU1 9c:d3:32:00:ec:b9 none start=159 end=34409 n=3425 phi=923.0
+  seg AMU1 9c:d3:32:00:ec:b9 none start=50425 end=85527 n=4282 phi=373.0
+  seg AMU8 9c:d3:32:00:a6:e7 none start=10 end=150 n=15 phi=420.0
+  seg AMU8 9c:d3:32:00:a6:e7 none start=160 end=50419 n=7425 phi=420.0
+  seg AMU8 9c:d3:32:00:a6:e7 none start=82450 end=85526 n=281 phi=888.0
+  seg AMU3 9c:d3:32:00:ec:bb none start=34414 end=85532 n=8283 phi=353.0
+== vodovod/RAS/dumps/prp0_dump_01_48_24_01-11-2022.pcap
+  seg AMU3 9c:d3:32:00:ec:bb none start=1 end=117656 n=11659 phi=354.0
+  seg AMU9 9c:d3:32:00:a0:e9 none start=2 end=117647 n=11658 phi=366.0
+  seg AMU2 9c:d3:32:00:ec:ba none start=3 end=117652 n=11658 phi=371.0
+  seg AMU7 9c:d3:32:00:a6:e1 none start=4 end=117648 n=11658 phi=877.0
+  seg AMU1 9c:d3:32:00:ec:b9 none start=5 end=117649 n=11658 phi=374.0
+  seg AMU6 9c:d3:32:00:a6:de none start=6 end=117651 n=11658 phi=377.0
+  seg AMU10 9c:d3:32:00:ab:8b none start=7 end=117650 n=11658 phi=874.0
+  seg AMU5 9c:d3:32:00:a6:c6 none start=8 end=117654 n=11658 phi=377.0
+  seg AMU4 9c:d3:32:00:ec:bc none start=28316 end=117657 n=8121 phi=365.0
+  seg AMU11 9c:d3:32:00:cb:d3 none start=28326 end=117655 n=8120 phi=855.0
+  seg AMU8 9c:d3:32:00:a6:e7 none start=28334 end=117653 n=8119 phi=880.0
+  int 1 117657 streams=11 median=377.0 spread=526.0
+  ev AMU7 sev=W mult=1 split=0 count=1 phi=877.0 group=377.0 d=500.0
+  ev AMU10 sev=W mult=1 split=0 count=1 phi=874.0 group=377.0 d=497.0
+  ev AMU11 sev=W mult=0 split=0 count=1 phi=855.0 group=377.0 d=478.0
+  ev AMU8 sev=W mult=1 split=0 count=1 phi=880.0 group=377.0 d=503.0
+== xun.pcap
+  seg AME17 9c:d3:32:01:41:15 none start=1 end=34788 n=4348 phi=118.3
+  seg AME23 9c:d3:32:01:41:37 none start=2 end=34789 n=4348 phi=167.3
+  seg AME18 9c:d3:32:01:41:20 none start=3 end=34790 n=4348 phi=166.3
+  seg AME24 9c:d3:32:01:41:23 none start=4 end=34791 n=4348 phi=169.3
+  seg AME19 9c:d3:32:01:41:33 none start=5 end=34784 n=4347 phi=170.3
+  seg AME21 9c:d3:32:01:41:24 none start=6 end=34786 n=4347 phi=171.3
+  seg AME20 9c:d3:32:01:41:0b none start=7 end=30 n=4 phi=148.0
+  seg AME20 9c:d3:32:01:41:0b none start=46 end=34785 n=4342 phi=192.7
+  seg AME22 9c:d3:32:01:41:12 none start=8 end=34787 n=4347 phi=213.3
+  int 1 34791 streams=8 median=169.3 spread=95.0
+== zavokz_02/RAS/dumps/eth0_dump_14_10_49_01-11-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=113892 n=11730 phi=378.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=2 end=113897 n=11730 phi=386.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=3 end=113899 n=11730 phi=387.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=4 end=113894 n=11730 phi=388.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=5 end=113895 n=11730 phi=387.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=6 end=113893 n=11730 phi=386.0
+  seg AMU3 9c:d3:32:00:a6:df A start=7 end=113885 n=11729 phi=390.0
+  seg AMU5 9c:d3:32:00:a6:db A start=8 end=113898 n=11730 phi=387.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=9 end=113896 n=11730 phi=387.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=30921 end=113891 n=8295 phi=434.0
+  int 1 113899 streams=10 median=387.0 spread=56.0
+== zavokz_02/RAS/dumps/eth0_dump_14_11_07_01-11-2022.pcap
+  seg AMU4 9c:d3:32:00:a6:cd A start=1 end=67538 n=7440 phi=395.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=75561 end=78111 n=256 phi=418.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=2 end=67537 n=7440 phi=391.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=75560 end=78109 n=256 phi=418.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=3 end=67539 n=7440 phi=394.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=75562 end=78110 n=256 phi=417.0
+  seg AMU3 9c:d3:32:00:a6:df A start=4 end=67541 n=7440 phi=398.0
+  seg AMU3 9c:d3:32:00:a6:df A start=75558 end=78114 n=256 phi=416.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=5 end=67540 n=7440 phi=399.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=75563 end=78112 n=256 phi=418.0
+  seg AMU5 9c:d3:32:00:a6:db A start=6 end=67542 n=7440 phi=399.0
+  seg AMU5 9c:d3:32:00:a6:db A start=75559 end=78113 n=256 phi=418.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=7 end=67543 n=7440 phi=400.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=75557 end=78102 n=255 phi=409.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=8 end=67536 n=7439 phi=443.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=75564 end=78106 n=255 phi=674.0
+  seg AMU10 9c:d3:32:00:a0:e5 A start=27533 end=78108 n=8256 phi=406.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=27534 end=78107 n=8255 phi=409.0
+  int 27533 78108 streams=2 median=406.0 spread=3.0
+== zavokz_02/RAS/dumps/eth0_dump_14_11_09_01-11-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 A start=1 end=89966 n=11717 phi=405.0
+  seg AMU2 9c:d3:32:00:a6:bc A start=2 end=89965 n=11716 phi=422.0
+  seg AMU9 9c:d3:32:00:ab:85 A start=6818 end=89968 n=8313 phi=409.0
+  seg AMU3 9c:d3:32:00:a6:df A start=6819 end=89967 n=8313 phi=413.0
+  seg AMU5 9c:d3:32:00:a6:db A start=6820 end=89961 n=8312 phi=414.0
+  seg AMU8 9c:d3:32:00:ab:86 A start=6821 end=89963 n=8312 phi=415.0
+  seg AMU4 9c:d3:32:00:a6:cd A start=6822 end=89959 n=8312 phi=415.0
+  seg AMU6 9c:d3:32:00:a6:c0 A start=6823 end=89969 n=8313 phi=414.0
+  seg AMU7 9c:d3:32:00:ec:bd A start=6824 end=89957 n=8312 phi=414.0
+  seg AMU1 9c:d3:32:00:a6:b8 A start=6825 end=89964 n=8312 phi=670.0
+  int 1 89969 streams=10 median=414.0 spread=265.0
+  ev AMU1 sev=W mult=1 split=0 count=1 phi=670.0 group=414.0 d=256.0
+== zavokz_02/RAS/dumps/eth1_dump_14_10_49_01-11-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=469 n=53 phi=371.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=478 end=113898 n=11678 phi=370.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=2 end=473 n=53 phi=419.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=481 end=113889 n=11677 phi=419.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=3 end=472 n=53 phi=418.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=482 end=113901 n=11678 phi=419.0
+  seg AMU5 9c:d3:32:00:a6:db B start=4 end=477 n=53 phi=421.0
+  seg AMU5 9c:d3:32:00:a6:db B start=486 end=113902 n=11678 phi=422.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=5 end=471 n=53 phi=420.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=480 end=113893 n=11677 phi=420.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=6 end=470 n=53 phi=419.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=484 end=113894 n=11677 phi=420.0
+  seg AMU3 9c:d3:32:00:a6:df B start=7 end=474 n=53 phi=420.0
+  seg AMU3 9c:d3:32:00:a6:df B start=483 end=113903 n=11678 phi=421.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=8 end=475 n=53 phi=421.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=479 end=113899 n=11678 phi=422.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=9 end=476 n=53 phi=419.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=485 end=113900 n=11678 phi=420.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=30960 end=113897 n=8292 phi=465.0
+  int 478 113903 streams=10 median=420.0 spread=95.0
+== zavokz_02/RAS/dumps/eth1_dump_14_11_07_01-11-2022.pcap
+  seg AMU8 9c:d3:32:00:ab:86 B start=1 end=67754 n=7467 phi=414.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=75777 end=78105 n=234 phi=448.0
+  seg AMU3 9c:d3:32:00:a6:df B start=2 end=67757 n=7467 phi=415.0
+  seg AMU3 9c:d3:32:00:a6:df B start=75776 end=78104 n=234 phi=448.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=3 end=67758 n=7467 phi=415.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=75774 end=78103 n=234 phi=445.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=4 end=67759 n=7467 phi=415.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=75781 end=78110 n=234 phi=451.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=5 end=67755 n=7467 phi=414.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=75778 end=78107 n=234 phi=448.0
+  seg AMU5 9c:d3:32:00:a6:db B start=6 end=67760 n=7467 phi=417.0
+  seg AMU5 9c:d3:32:00:a6:db B start=75775 end=78106 n=234 phi=451.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=7 end=67756 n=7467 phi=416.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=75779 end=78108 n=234 phi=447.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=8 end=67753 n=7466 phi=435.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=75780 end=78109 n=234 phi=700.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=27752 end=78102 n=8234 phi=416.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=27753 end=78100 n=8233 phi=443.0
+  int 27752 78102 streams=2 median=416.0 spread=27.0
+== zavokz_02/RAS/dumps/eth1_dump_14_11_09_01-11-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 B start=1 end=43 n=22 phi=398.0
+  seg AMU10 9c:d3:32:00:a0:e5 B start=45 end=89961 n=11692 phi=397.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=2 end=44 n=22 phi=444.0
+  seg AMU2 9c:d3:32:00:a6:bc B start=46 end=89960 n=11691 phi=450.0
+  seg AMU9 9c:d3:32:00:ab:85 B start=6814 end=89964 n=8313 phi=445.0
+  seg AMU5 9c:d3:32:00:a6:db B start=6815 end=89959 n=8312 phi=449.0
+  seg AMU3 9c:d3:32:00:a6:df B start=6816 end=89962 n=8313 phi=447.0
+  seg AMU8 9c:d3:32:00:ab:86 B start=6817 end=89955 n=8312 phi=447.0
+  seg AMU4 9c:d3:32:00:a6:cd B start=6818 end=89965 n=8313 phi=447.0
+  seg AMU7 9c:d3:32:00:ec:bd B start=6819 end=89963 n=8313 phi=447.0
+  seg AMU1 9c:d3:32:00:a6:b8 B start=6820 end=89958 n=8312 phi=699.0
+  seg AMU6 9c:d3:32:00:a6:c0 B start=6821 end=89966 n=8313 phi=449.0
+  int 45 89966 streams=10 median=447.0 spread=302.0
+  ev AMU1 sev=W mult=1 split=0 count=1 phi=699.0 group=447.0 d=252.0
+== zavokz_02/RAS/dumps/prp0_dump_14_10_49_01-11-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=82 n=10 phi=370.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=91 end=113069 n=11641 phi=370.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=2 end=85 n=10 phi=382.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=93 end=113072 n=11641 phi=386.0
+  seg AMU3 9c:d3:32:00:a6:df none start=3 end=90 n=10 phi=388.0
+  seg AMU3 9c:d3:32:00:a6:df none start=95 end=113076 n=11641 phi=390.0
+  seg AMU5 9c:d3:32:00:a6:db none start=4 end=86 n=10 phi=383.0
+  seg AMU5 9c:d3:32:00:a6:db none start=97 end=113074 n=11641 phi=387.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=5 end=88 n=10 phi=383.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=96 end=113077 n=11641 phi=387.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=6 end=87 n=10 phi=386.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=92 end=113070 n=11641 phi=386.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=7 end=89 n=10 phi=387.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=94 end=113071 n=11641 phi=387.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=8 end=83 n=10 phi=383.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=99 end=113075 n=11641 phi=387.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=9 end=84 n=10 phi=383.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=98 end=113073 n=11641 phi=388.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=31250 end=113068 n=8180 phi=431.0
+  int 91 113077 streams=10 median=387.0 spread=61.0
+== zavokz_02/RAS/dumps/prp0_dump_14_11_07_01-11-2022.pcap
+  seg AMU1 9c:d3:32:00:a6:b8 none start=1 end=67784 n=7471 phi=435.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=75818 end=77140 n=133 phi=674.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=2 end=67785 n=7471 phi=391.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=75814 end=77139 n=133 phi=418.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=3 end=67787 n=7471 phi=394.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=75816 end=77148 n=134 phi=418.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=4 end=67786 n=7471 phi=395.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=75815 end=77147 n=134 phi=418.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=5 end=67791 n=7471 phi=400.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=75811 end=77143 n=134 phi=409.0
+  seg AMU5 9c:d3:32:00:a6:db none start=6 end=67790 n=7471 phi=399.0
+  seg AMU5 9c:d3:32:00:a6:db none start=75813 end=77145 n=134 phi=418.0
+  seg AMU3 9c:d3:32:00:a6:df none start=7 end=67789 n=7471 phi=398.0
+  seg AMU3 9c:d3:32:00:a6:df none start=75812 end=77144 n=134 phi=416.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=8 end=67788 n=7472 phi=399.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=75817 end=77146 n=134 phi=419.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=27787 end=77142 n=8134 phi=403.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=27788 end=77141 n=8133 phi=409.0
+  int 27787 77142 streams=2 median=403.0 spread=6.0
+== zavokz_02/RAS/dumps/prp0_dump_14_11_09_01-11-2022.pcap
+  seg AMU10 9c:d3:32:00:a0:e5 none start=1 end=53 n=27 phi=398.0
+  seg AMU10 9c:d3:32:00:a0:e5 none start=55 end=89136 n=11609 phi=397.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=2 end=54 n=27 phi=409.0
+  seg AMU2 9c:d3:32:00:a6:bc none start=56 end=89134 n=11608 phi=422.0
+  seg AMU9 9c:d3:32:00:ab:85 none start=6830 end=89140 n=8229 phi=409.0
+  seg AMU3 9c:d3:32:00:a6:df none start=6831 end=89139 n=8229 phi=413.0
+  seg AMU5 9c:d3:32:00:a6:db none start=6832 end=89138 n=8229 phi=414.0
+  seg AMU8 9c:d3:32:00:ab:86 none start=6833 end=89143 n=8229 phi=415.0
+  seg AMU4 9c:d3:32:00:a6:cd none start=6834 end=89142 n=8229 phi=415.0
+  seg AMU6 9c:d3:32:00:a6:c0 none start=6835 end=89141 n=8229 phi=414.0
+  seg AMU7 9c:d3:32:00:ec:bd none start=6836 end=89137 n=8229 phi=414.0
+  seg AMU1 9c:d3:32:00:a6:b8 none start=6837 end=89144 n=8229 phi=670.0
+  int 55 89144 streams=10 median=414.0 spread=273.0
+  ev AMU1 sev=W mult=1 split=0 count=1 phi=670.0 group=414.0 d=256.0

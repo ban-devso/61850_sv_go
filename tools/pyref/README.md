@@ -13,8 +13,9 @@
 | `svgap2.py` | Разрывы smpCnt с разделением на первые 50 мс и остальное (артефакт старта захвата) |
 | `svbig.py` | Паузы по времени (> 2 мс) и метки времени, идущие назад |
 | `svcnt.py` | Дубли, шаги назад и выход smpCnt за частоту, ошибки формата по потокам (svID, src MAC, LanId) |
-| `svphase.py` | Фаза smpCnt = 0 относительно часов захвата по потокам |
-| `svaccept.sh` | Эталон приёмки этапа 2: вывод `svbig.py`, `svgap2.py`, `svphase.py`, `svcnt.py`, `svprp.py seqall` и `svprp.py pairs` по всем дампам в `testdata/golden/real/accept/` для `internal/analysis/acceptance_realdumps_test.go` |
+| `svphase.py` | Фаза smpCnt = 0 относительно часов захвата по потокам (медиана по первым 150 000 кадрам файла) |
+| `svphase2.py` | Фаза smpCnt = 0 по участкам между разрывами потока и сравнение групп MU на общих участках — эталон `SMPCNT0_PHASE` по уточнению п. 6 `docs/PLAN.md`: участки (кадры, число отсчётов, φ) и события по файлу и потоку |
+| `svaccept.sh` | Эталон приёмки этапа 2: вывод `svbig.py`, `svgap2.py`, `svgaps.py`, `svphase.py`, `svphase2.py`, `svcnt.py`, `svprp.py seqall` и `svprp.py pairs` по всем дампам в `testdata/golden/real/accept/` для `internal/analysis/acceptance_realdumps_test.go` |
 | `svgolden.py` | Эталонная сводка разбора по каждому дампу в JSON (`testdata/golden/real/`) для приёмки декодера: потоки, кадры и ASDU, частоты, noASDU, каналы, теги, priority, LanId, LSDUsize |
 
 Запуск:
