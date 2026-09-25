@@ -266,16 +266,18 @@
 
 ## Этап 5. P1
 
-- [ ] HSR: разбор тега, `HSR_LSDU_BAD`.
-- [ ] Декодирование seqData и quality [02, 3.1 п. 8–9]; детектор `QUALITY`, метрики derived.
-- [ ] `CONFREV_CHANGE`, `DATASET_SIZE_CHANGE`, `SIMULATION`, `SMPSYNCH_RESERVED`.
-- [ ] `VLAN_MISSING`, `VLAN_PRIORITY` (ожидаемое значение в конфиге), `APPID_RANGE`,
+- [x] HSR: разбор тега, `HSR_LSDU_BAD`.
+- [x] Декодирование seqData и quality [02, 3.1 п. 8–9]; детектор `QUALITY`, метрики derived.
+- [x] `CONFREV_CHANGE`, `DATASET_SIZE_CHANGE`, `SIMULATION`, `SMPSYNCH_RESERVED`.
+- [x] `VLAN_MISSING`, `VLAN_PRIORITY` (ожидаемое значение в конфиге), `APPID_RANGE`,
       `DST_MAC_BAD`, `SVID_CONFLICT`.
-- [ ] `PRP_WRONG_LAN`, `PRP_LSDU_BAD` в анализе, `PRP_DUP_LEAK`.
-- [ ] `MU_ASYNC` по gmIdentity и группам φ.
-- [ ] `TIME_JITTER`: флаг «общая причина» — задержки одновременно у многих
-      потоков (на `xun.pcap` и `dump (1).pcap` период 256 мс: хост захвата или
-      коммутатор, а не MU), сопоставление между потоками как у `CAPTURE_LOSS`.
+- [x] `PRP_WRONG_LAN`, `PRP_LSDU_BAD` в анализе, `PRP_DUP_LEAK`.
+- [x] `MU_ASYNC` по gmIdentity и группам φ.
+- [x] `TIME_JITTER`: флаг «общая причина» — задержки одновременно у многих
+      потоков (на `xun.pcap` — у 7 из 8 потоков с периодом 256 мс: хост захвата или
+      коммутатор, а не MU; в `dump (1).pcap` период тот же, но одновременно
+      задерживаются только пары потоков — флага нет), сопоставление между потоками
+      как у `CAPTURE_LOSS`.
 - [ ] UI: полоса quality в карточке потока, фильтры по новым кодам.
 
 ## Этап 6. P2
