@@ -244,10 +244,24 @@ func TestSeriesPyramid(t *testing.T) {
 		if d.Sync[i] != -1 || d.LanA[i] != 0 {
 			t.Fatalf("пауза: sync %d lan_a %d", d.Sync[i], d.LanA[i])
 		}
-		if d.LanA[0] != 1 || d.LanB[0] != -1 {
+		if d.LanA[0] != 1 || d.LanB[0] != 0 {
 			t.Fatalf("поток LAN A: lan_a %d lan_b %d", d.LanA[0], d.LanB[0])
 		}
 	})
+}
+
+func TestSeriesStateNoPRP(t *testing.T) {
+	// Поток без RCT (prp0): наличие кадров LAN не определено — null.
+	fx := runSeries(t, svtest.Generate(leStream("AMU2", macA, 4000)))
+	d := fx.query(t, SeriesQuery{Stream: fx.stream(t, "AMU2", LANNone), Metric: MetricState})
+	for i := range d.X {
+		if d.LanA[i] != -1 || d.LanB[i] != -1 {
+			t.Fatalf("точка %d: lan_a %d lan_b %d", i, d.LanA[i], d.LanB[i])
+		}
+	}
+	if d.Sync[0] != 1 {
+		t.Fatalf("sync %d", d.Sync[0])
+	}
 }
 
 func TestSeriesCombinedState(t *testing.T) {
@@ -305,7 +319,7 @@ func TestSeriesDetail(t *testing.T) {
 			t.Fatalf("dev: шаг %d, %v", d.LevelNs, d.Min)
 		}
 		d = fx.query(t, SeriesQuery{Stream: s, Metric: MetricState, From: frameTS(14999), To: frameTS(15000), Open: fx.open})
-		if len(d.Sync) != 2 || d.Sync[0] != 1 || d.Sync[1] != 2 || d.LanA[0] != 1 || d.LanB[0] != -1 {
+		if len(d.Sync) != 2 || d.Sync[0] != 1 || d.Sync[1] != 2 || d.LanA[0] != 1 || d.LanB[0] != 0 {
 			t.Fatalf("state: %v %v %v", d.Sync, d.LanA, d.LanB)
 		}
 		d = fx.query(t, SeriesQuery{Stream: s, Metric: MetricPhase, From: frameTS(100), To: frameTS(101), Open: fx.open})

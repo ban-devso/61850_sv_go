@@ -88,7 +88,7 @@ type SeriesData struct {
 	Valid    []bool
 	// Для MetricState: Sync — smpSynch последнего кадра корзины (0…3),
 	// −1 — нет кадров; LanA, LanB — 1 были кадры этой LAN, 0 — не было,
-	// −1 — поток без этой LAN (null).
+	// −1 — поток без RCT (null).
 	Sync, LanA, LanB []int8
 	// Frame — номера кадров в файле (только детальный ряд).
 	Frame []uint64
@@ -267,8 +267,8 @@ func (r *Result) pyramid(q *SeriesQuery) *SeriesData {
 func roundNs(v float64) float64 { return math.Round(v*1e3) / 1e3 }
 
 // stateOf заполняет smpSynch и наличие кадров LAN A/B. У потока LAN A
-// (B) — кадры самого потока, другая LAN — null; у объединённого — кадры
-// потоков LAN A и B того же ключа; у потока без PRP обе — null.
+// (B) — кадры самого потока, другая LAN — 0; у объединённого — кадры
+// потоков LAN A и B того же ключа; у потока без RCT обе — null.
 func (r *Result) stateOf(q *SeriesQuery, lvl int, step int64, acc []seriesAcc, d *SeriesData) {
 	n := len(acc)
 	d.Sync, d.LanA, d.LanB = make([]int8, n), make([]int8, n), make([]int8, n)
@@ -288,10 +288,13 @@ func (r *Result) stateOf(q *SeriesQuery, lvl int, step int64, acc []seriesAcc, d
 			}
 		}
 	}
+	none := make([]seriesAcc, n)
 	switch m.Source.LAN {
 	case LANA:
 		fill(d.LanA, acc)
+		fill(d.LanB, none)
 	case LANB:
+		fill(d.LanA, none)
 		fill(d.LanB, acc)
 	case LANAB:
 		for _, lan := range [2]LAN{LANA, LANB} {

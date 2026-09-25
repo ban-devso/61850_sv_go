@@ -195,9 +195,9 @@ func (st *detailScan) state(sync uint8) {
 	a, b := int8(-1), int8(-1)
 	switch st.m.Source.LAN {
 	case LANA:
-		a = 1
+		a, b = 1, 0
 	case LANB:
-		b = 1
+		a, b = 0, 1
 	default:
 	}
 	d.LanA, d.LanB = append(d.LanA, a), append(d.LanB, b)
