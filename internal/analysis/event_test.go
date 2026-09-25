@@ -242,3 +242,80 @@ func TestEventJSONNames(t *testing.T) {
 		t.Error("ParseCode(NOPE) принят")
 	}
 }
+
+// TestEventMessageIn: время интервала в тексте — в заданном поясе
+// с обозначением пояса; Message — то же в UTC.
+func TestEventMessageIn(t *testing.T) {
+	msk, err := time.LoadLocation("Europe/Moscow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixed := time.FixedZone("", 5*3600+30*60)
+	ev := Event{
+		Code: CodeDuplicate, Severity: Error, Count: 17, Before: 3619, Dt: 27 * int64(time.Microsecond),
+		StartTS: evTS, EndTS: time.Date(2022, 11, 1, 12, 0, 5, 456789000, time.UTC).UnixNano(),
+	}
+	// Через полночь в поясе, но не в UTC: конец — с датой.
+	late := ev
+	late.StartTS = time.Date(2022, 11, 1, 20, 59, 59, 0, time.UTC).UnixNano()
+	late.EndTS = time.Date(2022, 11, 1, 21, 0, 1, 0, time.UTC).UnixNano()
+	one := ev
+	one.Count = 1
+	const text = "дубль smpCnt 3619, dt 27 мкс"
+	tests := []struct {
+		name string
+		ev   Event
+		loc  *time.Location
+		want string
+	}{
+		{"UTC", ev, time.UTC, text + " — 17 раз с 2022-11-01 12:00:01.123456 по 12:00:05.456789 UTC"},
+		{"nil — UTC", ev, nil, text + " — 17 раз с 2022-11-01 12:00:01.123456 по 12:00:05.456789 UTC"},
+		{"МСК", ev, msk, text + " — 17 раз с 2022-11-01 15:00:01.123456 по 15:00:05.456789 MSK"},
+		{"смещение без имени", ev, fixed, text + " — 17 раз с 2022-11-01 17:30:01.123456 по 17:30:05.456789 +05:30"},
+		{
+			"полночь в поясе", late, msk,
+			text + " — 17 раз с 2022-11-01 23:59:59.000000 по 2022-11-02 00:00:01.000000 MSK",
+		},
+		{"одно событие", one, msk, text},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := tt.ev.MessageIn(tt.loc); got != tt.want {
+				t.Errorf("MessageIn()\n%q\nожидается\n%q", got, tt.want)
+			}
+		})
+	}
+	if ev.Message() != ev.MessageIn(time.UTC) {
+		t.Errorf("Message() %q ≠ MessageIn(UTC)", ev.Message())
+	}
+}
+
+func TestFormatTimeIn(t *testing.T) {
+	msk, err := time.LoadLocation("Europe/Moscow")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Пауза AMU9, кадр 50107 [05, 11.3]: 2022-11-01 01:48:24,000363 МСК.
+	ts := time.Date(2022, 10, 31, 22, 48, 24, 363123, time.UTC).UnixNano()
+	tests := []struct {
+		loc        *time.Location
+		want, zone string
+	}{
+		{time.UTC, "2022-10-31 22:48:24.000363", "UTC"},
+		{nil, "2022-10-31 22:48:24.000363", "UTC"},
+		{msk, "2022-11-01 01:48:24.000363", "MSK"},
+		{time.FixedZone("", -3*3600), "2022-10-31 19:48:24.000363", "-03:00"},
+		{time.FixedZone("+03", 3*3600), "2022-11-01 01:48:24.000363", "+03:00"},
+	}
+	for _, tt := range tests {
+		if got := FormatTimeIn(ts, tt.loc); got != tt.want {
+			t.Errorf("FormatTimeIn(%v) = %q, ожидается %q", tt.loc, got, tt.want)
+		}
+		if got := ZoneLabel(ts, tt.loc); got != tt.zone {
+			t.Errorf("ZoneLabel(%v) = %q, ожидается %q", tt.loc, got, tt.zone)
+		}
+	}
+	if FormatTime(ts) != FormatTimeIn(ts, time.UTC) {
+		t.Error("FormatTime ≠ FormatTimeIn(UTC)")
+	}
+}

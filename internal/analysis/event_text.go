@@ -11,9 +11,15 @@ import (
 // «агрегация/метрики/CLI». Значения полей по кодам — комментарий к Event.
 
 // Message возвращает описание события на русском; для интервала (Count > 1)
-// добавляются число повторов и время начала и конца (UTC). Аллоцирует;
+// добавляются число повторов и время начала и конца в UTC. Аллоцирует;
 // вызывается при выводе, а не на горячем пути.
-func (e *Event) Message() string {
+func (e *Event) Message() string { return e.MessageIn(time.UTC) }
+
+// MessageIn — Message со временем интервала в поясе loc (nil — UTC)
+// и обозначением пояса по концу интервала (ZoneLabel): «… с 2022-11-01
+// 01:48:24.000363 по 01:48:25.000000 MSK».
+func (e *Event) MessageIn(loc *time.Location) string {
+	loc = orUTC(loc)
 	var b strings.Builder
 	e.describe(&b)
 	if e.Count > 1 {
@@ -21,14 +27,15 @@ func (e *Event) Message() string {
 		b.WriteString(strconv.FormatUint(uint64(e.Count), 10))
 		b.WriteString(plural(int64(e.Count), " раз", " раза", " раз"))
 		b.WriteString(" с ")
-		b.WriteString(FormatTime(e.StartTS))
+		b.WriteString(FormatTimeIn(e.StartTS, loc))
 		b.WriteString(" по ")
-		if sameDay(e.StartTS, e.EndTS) {
-			b.WriteString(time.Unix(0, e.EndTS).UTC().Format(clockLayout))
+		if sameDay(e.StartTS, e.EndTS, loc) {
+			b.WriteString(time.Unix(0, e.EndTS).In(loc).Format(clockLayout))
 		} else {
-			b.WriteString(FormatTime(e.EndTS))
+			b.WriteString(FormatTimeIn(e.EndTS, loc))
 		}
-		b.WriteString(" UTC")
+		b.WriteByte(' ')
+		b.WriteString(ZoneLabel(e.EndTS, loc))
 	}
 	return b.String()
 }
@@ -232,8 +239,8 @@ func plural(n int64, one, few, many string) string {
 	}
 }
 
-// Форматы времени событий: UTC с датой и микросекундами (часовой пояс —
-// открытое решение этапа 3).
+// Форматы времени событий: дата и микросекунды (точность pcap); пояс
+// задаёт вызывающий [PLAN, открытые решения: часовой пояс].
 const (
 	timeLayout  = "2006-01-02 15:04:05.000000"
 	clockLayout = "15:04:05.000000"
@@ -241,13 +248,34 @@ const (
 
 // FormatTime форматирует метку (нс Unix) как «2006-01-02 15:04:05.000000»
 // в UTC.
-func FormatTime(ts int64) string {
-	return time.Unix(0, ts).UTC().Format(timeLayout)
+func FormatTime(ts int64) string { return FormatTimeIn(ts, time.UTC) }
+
+// FormatTimeIn — FormatTime в поясе loc (nil — UTC), без обозначения пояса.
+func FormatTimeIn(ts int64, loc *time.Location) string {
+	return time.Unix(0, ts).In(orUTC(loc)).Format(timeLayout)
 }
 
-func sameDay(a, b int64) bool {
-	ya, ma, da := time.Unix(0, a).UTC().Date()
-	yb, mb, db := time.Unix(0, b).UTC().Date()
+// ZoneLabel — обозначение пояса loc (nil — UTC) в момент ts: сокращение
+// («MSK», «UTC»), а если его нет (пояс задан смещением или база даёт
+// только «+03») — смещение «+03:00».
+func ZoneLabel(ts int64, loc *time.Location) string {
+	t := time.Unix(0, ts).In(orUTC(loc))
+	if name, _ := t.Zone(); name != "" && name[0] != '+' && name[0] != '-' {
+		return name
+	}
+	return t.Format("-07:00")
+}
+
+func orUTC(loc *time.Location) *time.Location {
+	if loc == nil {
+		return time.UTC
+	}
+	return loc
+}
+
+func sameDay(a, b int64, loc *time.Location) bool {
+	ya, ma, da := time.Unix(0, a).In(loc).Date()
+	yb, mb, db := time.Unix(0, b).In(loc).Date()
 	return ya == yb && ma == mb && da == db
 }
 
