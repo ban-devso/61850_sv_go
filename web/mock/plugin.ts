@@ -6,6 +6,8 @@
 // на 100 000 событий; «eth0» / «eth1» — пара vodovod eth0+eth1; «dump (1)» /
 // «jitter» — джиттер 4800 Гц; «xun» / «quality» — xun.pcap (quality reserved
 // у AME21, флаг «общая причина» у TIME_JITTER); иначе — одиночный eth0.
+// Этап 6 (waveform, rms, phasors, compare, pcap) — синтетические синусы
+// (mock/wave.ts); у загрузки (detail false) — 409, как без временной копии.
 
 import { readFileSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -16,6 +18,7 @@ import { generateBig } from "./generate.ts";
 import { summaryOf, withIndex, type FullReport } from "./report.ts";
 import { synthSeries } from "./series.ts";
 import { buildTimeline } from "./timeline.ts";
+import { MockError, mockCompare, mockPcap, mockPhasors, mockRms, mockWaveform } from "./wave.ts";
 
 type Fixture = "pair" | "single" | "jitter" | "xun" | "big";
 
@@ -271,6 +274,80 @@ function csv(r: FullReport): string {
   return "﻿" + rows.join("\r\n") + "\r\n";
 }
 
+/** Эндпоинты этапа 6 [06, «Этап 6»] на синтетических синусах. */
+function wave(a: Analysis, r: FullReport, sub: string, p: URLSearchParams, res: ServerResponse) {
+  if (!a.detail)
+    return err(
+      res,
+      409,
+      "нет данных файла: анализ загрузки без временной копии (serve --no-temp-copy или ошибка " +
+        "записи копии) — осциллограмма и фрагмент недоступны",
+    );
+  const int = (k: string, required = true): number | null => {
+    const v = p.get(k);
+    if (v === null || v === "") {
+      if (required) throw new MockError(400, `${k}: обязательный параметр`);
+      return null;
+    }
+    const n = Number(v);
+    if (!Number.isInteger(n))
+      throw new MockError(400, `${k}: ожидается целое число, получено "${v}"`);
+    return n;
+  };
+  try {
+    const px = int("px", false) ?? 1000;
+    switch (sub) {
+      case "waveform":
+        return send(res, 200, mockWaveform(r, int("stream")!, int("from")!, int("to")!, px));
+      case "rms":
+        return send(
+          res,
+          200,
+          mockRms(r, int("stream")!, int("from")!, int("to")!, px, int("ref", false)),
+        );
+      case "phasors": {
+        const streams = (p.get("stream") ?? "")
+          .split(",")
+          .filter(Boolean)
+          .map((v) => Number(v));
+        const [rs, rc] = (p.get("ref") ?? ":").split(":");
+        const basis = p.get("basis") === "frame" ? "frame" : "smpcnt";
+        return send(
+          res,
+          200,
+          mockPhasors(r, streams, int("at")!, int("periods", false) ?? 1, basis, {
+            stream: rs ? Number(rs) : -1,
+            channel: rc ? Number(rc) : -1,
+          }),
+        );
+      }
+      case "compare":
+        return send(res, 200, mockCompare(r, int("a")!, int("b")!, int("from")!, int("to")!, px));
+      case "pcap": {
+        const from = int("from")!;
+        const to = int("to")!;
+        if (to - from > 60e9)
+          throw new MockError(
+            400,
+            `интервал слишком длинный: ${((to - from) / 1e9).toFixed(3)} с, не больше 1m0s — сократите интервал`,
+          );
+        const st = int("stream", false);
+        const svid = st === null ? "" : `_${r.streams.find((s) => s.index === st)?.svid ?? st}`;
+        const name = `${(a.files[0] ?? "dump").replace(/\.[^.]+$/, "")}_${Math.round((to - from) / 1e6)}ms${svid}.pcap`;
+        res.writeHead(200, {
+          "Content-Type": "application/vnd.tcpdump.pcap",
+          "Content-Disposition": `attachment; filename=${name.replace(/[^A-Za-z0-9._-]/g, "_")}`,
+          "Cache-Control": "no-store",
+        });
+        return void res.end(mockPcap());
+      }
+    }
+  } catch (e) {
+    if (e instanceof MockError) return err(res, e.status, e.message);
+    throw e;
+  }
+}
+
 async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
   seed();
   const url = new URL(req.url ?? "/", "http://mock");
@@ -412,6 +489,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
         buildTimeline(r.events, { from, to, px, sev: set("sev"), code: set("code") }),
       );
     }
+    case "waveform":
+    case "rms":
+    case "phasors":
+    case "compare":
+    case "pcap":
+      return wave(a, r, sub, url.searchParams, res);
     case "export.json":
       return send(res, 200, r, {
         "Content-Disposition": `attachment; filename="61850_9_2_pcap_${a.name}.json"`,
