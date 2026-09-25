@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, type Theme } from "../lib/state.svelte";
   import * as api from "../lib/api";
+  import { plural } from "../lib/codes";
   import { fmtN, formatBytes, formatDuration, formatTs } from "../lib/time";
 
   const s = $derived(app.summary!);
@@ -38,7 +39,8 @@
         <span>длительность {formatDuration(span[1] - span[0])}</span>
       {/if}
       <span>
-        {r.files.length === 1 ? "1 файл" : `${r.files.length} файла`} · {formatBytes(size)}
+        {r.files.length}
+        {plural(r.files.length, "файл", "файла", "файлов")} · {formatBytes(size)}
       </span>
       <span>{fmtN(svFrames)} кадров SV</span>
       {#if r.overflow}
