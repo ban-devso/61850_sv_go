@@ -59,6 +59,10 @@
     phase: null,
   };
 
+  // Детальный ряд (кадры поштучно) — только анализ с диска и поток одного
+  // файла: у объединённого A+B сервер отдаёт пирамиду [06, «Ряды»]
+  const detail = () => !!app.summary?.detail && stream.source.file >= 0;
+
   function full(): Range {
     return [stream.first_ts, Math.max(stream.last_ts, stream.first_ts + 1e6)];
   }
@@ -166,7 +170,7 @@
     onzoom(r[0] <= f[0] + 1e3 && r[1] >= f[1] - 1e3 ? null : r);
     clearTimeout(timer);
     timer = setTimeout(() => {
-      if (needsRefetch(loaded, r[0], r[1], plotWidth(), !!app.summary?.detail)) load(r);
+      if (needsRefetch(loaded, r[0], r[1], plotWidth(), detail())) load(r);
       else redrawAll();
     }, 200);
   }
@@ -546,7 +550,7 @@
         const u = charts[0];
         if (!u || u.scales.x.min == null || u.scales.x.max == null) return;
         const r: Range = [abs(u.scales.x.min), abs(u.scales.x.max)];
-        if (needsRefetch(loaded, r[0], r[1], plotWidth(), !!app.summary?.detail)) load(r);
+        if (needsRefetch(loaded, r[0], r[1], plotWidth(), detail())) load(r);
       }, 250);
     });
     ro.observe(elDt);
@@ -591,7 +595,8 @@
   {#if error}<span class="err">Ряды не загрузились: {error}</span>
   {:else if loading}Загрузка рядов…
   {:else}{levelText}{#if levelNs !== 0 && app.summary?.source === "upload"}
-      · для загруженного файла детальнее 1 мс не бывает{/if}{/if}
+      · для загруженного файла детальнее 1 мс не бывает{:else if levelNs !== 0 && stream.source.file < 0}
+      · у объединённого потока A+B детальнее 1 мс не бывает{/if}{/if}
 </p>
 
 <style>
