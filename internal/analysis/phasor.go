@@ -69,7 +69,10 @@ type PhasorStream struct {
 	Stream, Data int
 	SvID         string
 	// Synced — у всех отсчётов окна smpSynch ≠ 0.
-	Synced   bool
+	Synced bool
+	// PhaseUs — φ потока около окна (samples.go), мкс; разность углов по
+	// шкалам smpCnt и меток кадров — 360°·f·Δφ. NaN — не посчитана.
+	PhaseUs  float64
 	Scaled   bool
 	Channels []Channel
 	// Samples и Expected — отсчётов в окне и ожидается (N·частота/f).
@@ -155,6 +158,10 @@ func (r *Result) phasorStream(ctx context.Context, q *PhasorQuery, st, grid int,
 		return out
 	}
 	ps.Mag, ps.Angle, ps.RawAngle = nan(), nan(), nan()
+	ps.PhaseUs = math.NaN()
+	if phi, ok := s.Phase(); ok {
+		ps.PhaseUs = float64(phi) / 1e3
+	}
 	idx, ts := s.window(q.Basis, q.At, q.At+win)
 	ps.Samples = len(idx)
 	for k, i := range idx {
