@@ -18,4 +18,4 @@ __pycache__/
 .DS_Store
 
 # Рабочие копии агентов
-/.claude/worktrees/
+/.claude
