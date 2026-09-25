@@ -25,7 +25,7 @@ type seriesFixture struct {
 
 // runSeries анализирует файлы (каждый — pcap на диске) с Options.Series
 // и Options.SeekIndex.
-func runSeries(t *testing.T, files ...[]svtest.Packet) *seriesFixture {
+func runSeries(t testing.TB, files ...[]svtest.Packet) *seriesFixture {
 	t.Helper()
 	fx := &seriesFixture{}
 	srcs := make([]capture.Source, len(files))
@@ -326,4 +326,30 @@ func TestSeriesDetail(t *testing.T) {
 // требование — 0 аллокаций на кадр.
 func BenchmarkEngineFeedSeries(b *testing.B) {
 	benchmarkEngineFeed(b, Options{Series: true, SeekIndex: true})
+}
+
+// BenchmarkSeries — запросы ряда по потоку 4000/1 длиной 60 с: весь поток,
+// 1 с на 1000 точек, state на 4000 точек и детальный ряд 10 мс по файлу.
+func BenchmarkSeries(b *testing.B) {
+	fx := runSeries(b, svtest.Generate(ethStream("AMU1", macA, 240_000)))
+	mid := svtest.Epoch + 30*secNs
+	for _, tc := range []struct {
+		name string
+		q    SeriesQuery
+	}{
+		{"весь поток", SeriesQuery{Metric: MetricDt}},
+		{"1 с на 1000 точек", SeriesQuery{Metric: MetricPhase, From: mid, To: mid + secNs}},
+		{"state 60 с на 4000", SeriesQuery{Metric: MetricState, Px: SeriesPxMax}},
+		{"детальный 10 мс", SeriesQuery{Metric: MetricDt, From: mid, To: mid + 10*msNs, Open: fx.open}},
+	} {
+		b.Run(tc.name, func(b *testing.B) {
+			b.ReportAllocs()
+			for b.Loop() {
+				d, err := fx.res.Series(context.Background(), tc.q)
+				if err != nil || len(d.X) == 0 {
+					b.Fatal(err)
+				}
+			}
+		})
+	}
 }
